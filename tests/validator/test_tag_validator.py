@@ -3,6 +3,7 @@ from functools import partial
 
 from hed.errors import ErrorContext, ErrorHandler
 from hed.errors.error_types import DefinitionErrors, ValidationErrors
+from hed.models.definition_dict import DefinitionDict
 from hed.models.hed_string import HedString
 from hed.schema.hed_schema_io import load_schema_version
 from hed.validator import HedValidator
@@ -1343,6 +1344,97 @@ class TestReleased850Units(unittest.TestCase):
     def test_deprecated_unit_prefix_is_not_accepted(self):
         self.assertEqual(self.codes("Quantity/$5"), [ValidationErrors.VALUE_INVALID])
         self.assertEqual(self.codes("Quantity/5 dollars"), [])
+
+
+class TestSlashesAndBlanksInValues(unittest.TestCase):
+    """HED specification 3.2.2 and TAG_INVALID b and c (issue #1532): only the tag path and the slash that begins a
+    value are checked for blanks and extra slashes; inside a value the value class decides."""
+
+    TAG_INVALID = [ValidationErrors.TAG_INVALID]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.hed_schema = load_schema_version("8.5.0")
+        cls.defs = DefinitionDict(
+            ["(Definition/Note/#, (Description/#))", "(Definition/Acc/#, (Acceleration/# m-per-s^2, Red))"],
+            cls.hed_schema,
+        )
+        cls.validator = HedValidator(cls.hed_schema, cls.defs)
+
+    def codes(self, text):
+        issues = self.validator.validate(HedString(text, self.hed_schema, self.defs), allow_placeholders=False)
+        return sorted({issue["code"] for issue in issues})
+
+    def check(self, expected):
+        for text, codes in expected.items():
+            with self.subTest(text=text):
+                self.assertEqual(self.codes(text), codes)
+
+    def test_blank_next_to_slash_inside_value_is_valid(self):
+        self.check(
+            {
+                "Description/left / right": [],
+                "Description/left /right": [],
+                "Description/left/ right": [],
+                "Description/a / b / c": [],
+                "Def/Note/left / right": [],
+            }
+        )
+
+    def test_blank_next_to_slash_of_path_or_value_start(self):
+        self.check(
+            {
+                "Description/ left / right": self.TAG_INVALID,
+                "Description/ abc": self.TAG_INVALID,
+                "Label/ abc": self.TAG_INVALID,
+                "Event/ Sensory-event": self.TAG_INVALID,
+                "Def/Note/ left": self.TAG_INVALID,
+                "Def/ Note/x": self.TAG_INVALID,
+                "Def/Note /x": self.TAG_INVALID,
+                "(Definition/My / def, (Red))": self.TAG_INVALID,
+                "Item/my  ext": self.TAG_INVALID,
+                "Item/ext/ more": self.TAG_INVALID,
+            }
+        )
+
+    def test_blanks_inside_value_judged_by_value_class(self):
+        self.check(
+            {
+                "Description/This is  text": [],
+                "(Duration/3  ms, (Red))": [ValidationErrors.UNITS_INVALID],
+                "Label/my  label": [ValidationErrors.CHARACTER_INVALID],
+                "Label/my label": [ValidationErrors.CHARACTER_INVALID],
+            }
+        )
+
+    def test_slashes_inside_value_judged_by_value_class(self):
+        self.check(
+            {
+                "Description/a//b": [],
+                "Description/abc/": [],
+                "Description//abc": [],
+                "Description/a/": [],
+                "Label/a//b": [ValidationErrors.CHARACTER_INVALID],
+                "Def/Acc/4.5/": [ValidationErrors.DEF_INVALID, ValidationErrors.VALUE_INVALID],
+            }
+        )
+
+    def test_slashes_of_tag_path(self):
+        # The strings of hed-tests tag-has-leading-trailing-or-consecutive-slashes that stay TAG_INVALID.
+        self.check(
+            {
+                "/Event": self.TAG_INVALID,
+                "Red/": self.TAG_INVALID,
+                "Event//Sensory-event": self.TAG_INVALID,
+                "//Event": self.TAG_INVALID,
+                "Body-part/Head-part//Brain": self.TAG_INVALID,
+                "Description/": self.TAG_INVALID,
+                "Def/Note/": self.TAG_INVALID,
+                "Body-part/Head-part/Brain": [],
+                "Label/Red, Informational-property/Label/Blue": [],
+            }
+        )
+        self.assertIn(ValidationErrors.TAG_INVALID, self.codes("/ /Def/Acc/4.5 ms/"))
 
 
 if __name__ == "__main__":
