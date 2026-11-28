@@ -4,6 +4,7 @@ import re
 
 from hed.errors import error_reporter
 from hed.errors.error_types import DefinitionErrors, ValidationErrors
+from hed.models.model_constants import DefTagNames
 from hed.validator.def_validator import DefValidator
 from hed.validator.util import CharRexValidator, GroupValidator, StringValidator, TagValidator, UnitValueValidator
 
@@ -179,10 +180,17 @@ class HedValidator:
             validation_issues += self.check_tag_formatting(original_tag)
         return validation_issues
 
-    pattern_doubleslash = re.compile(r"([ \t/]{2,}|^/|/$)")
+    pattern_doubleslash = re.compile(r"([ 	/]{2,}|^/|/$)")
+    _two_part_value_tags = {DefTagNames.DEF_KEY, DefTagNames.DEF_EXPAND_KEY, DefTagNames.DEFINITION_KEY}
 
     def check_tag_formatting(self, original_tag) -> list[dict]:
-        """Report repeated or erroneous slashes.
+        """Report repeated or erroneous slashes and blanks next to a slash of the tag path.
+
+        A blank before or after a slash of the tag path, of a tag extension, or of the slash that begins a value is
+        TAG_INVALID, as are leading, trailing and consecutive slashes in the tag path. A slash inside a value is part
+        of the value, and blanks inside a value are judged by the value class, not here (HED specification 3.2.2,
+        TAG_INVALID b and c). For ``Definition``, ``Def`` and ``Def-expand`` the slash before the second part of
+        the value is treated like the slash that begins the value.
 
         Parameters:
             original_tag (HedTag): The original tag that is used to report the error.
@@ -190,16 +198,51 @@ class HedValidator:
         Returns:
             list[dict]: Validation issues. Each issue is a dictionary.
         """
+        text = original_tag.org_tag
+        spans = []
+        if original_tag.is_takes_value_tag() and original_tag._extension_value:
+            value_slash = len(text) - len(original_tag._extension_value)
+            spans += [match.span() for match in self.pattern_doubleslash.finditer(text[:value_slash])]
+            slashes = [value_slash]
+            if original_tag.short_base_tag in self._two_part_value_tags:
+                second = text.find("/", value_slash + 1)
+                if second != -1:
+                    slashes.append(second)
+            for slash in slashes:
+                spans += self._blank_slash_spans(text, slash)
+        else:
+            spans = [match.span() for match in self.pattern_doubleslash.finditer(text)]
+
         validation_issues = []
-        for match in self.pattern_doubleslash.finditer(original_tag.org_tag):
+        for start, end in spans:
             validation_issues += error_reporter.ErrorHandler.format_error(
                 ValidationErrors.NODE_NAME_EMPTY,
                 tag=original_tag,
-                index_in_tag=match.start(),
-                index_in_tag_end=match.end(),
+                index_in_tag=start,
+                index_in_tag_end=end,
             )
-
         return validation_issues
+
+    @staticmethod
+    def _blank_slash_spans(text, slash) -> list[tuple[int, int]]:
+        """Return the spans of blanks directly before or after the slash at ``slash``, or of the slash if nothing follows.
+
+        Parameters:
+            text (str): The tag as written.
+            slash (int): The index of a slash that separates a tag from its value (or the two parts of a value).
+
+        Returns:
+            list[tuple[int, int]]: (start, end) of each problem.
+        """
+        start = slash
+        while start > 0 and text[start - 1] in " 	":
+            start -= 1
+        end = slash + 1
+        while end < len(text) and text[end] in " 	":
+            end += 1
+        if start < slash or end > slash + 1 or end == len(text):
+            return [(start, end)]
+        return []
 
     def validate_units(
         self,
@@ -266,7 +309,7 @@ class HedValidator:
            list[dict]: The issues associated with the individual tags. Each issue is a dictionary.
 
         """
-        from hed.models.model_constants import DefTagNames, TopTagReturnType
+        from hed.models.model_constants import TopTagReturnType
 
         validation_issues = []
         definition_groups = hed_string_obj.find_top_level_tags(
