@@ -220,7 +220,8 @@ class HedGroup:
         """Return HedGroups, including descendants and self.
 
         Parameters:
-            also_return_depth (bool): If True, yield tuples (group, depth) rather than just groups.
+            also_return_depth (bool): If True, return tuples (group, is_top_level) rather than just groups; the
+                second item is True for a top-level group of this group, not a depth.
 
         Returns:
             list: The list of all HedGroups in this group, including descendants and self.

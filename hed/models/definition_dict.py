@@ -54,9 +54,9 @@ class DefinitionDict:
                 self._issues += self.check_for_definitions(HedString(definition, hed_schema))
             elif isinstance(definition, list) and hed_schema:
                 for def_item in definition:
-                    self._issues = self.check_for_definitions(HedString(def_item, hed_schema))
+                    self._issues += self.check_for_definitions(HedString(def_item, hed_schema))
             else:
-                raise TypeError(f"Invalid type '{type(defs)}' passed to DefinitionDict")
+                raise TypeError(f"Invalid type '{type(definition)}' passed to DefinitionDict")
 
     def _add_definition(self, def_tag, def_value):
         if def_tag in self.defs and def_value == self.defs[def_tag]:

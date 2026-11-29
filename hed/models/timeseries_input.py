@@ -13,12 +13,9 @@ class TimeseriesInput(BaseInput):
 
         Parameters:
             file (str or file like): A tsv file to open.
-            sidecar (str or Sidecar): A json sidecar to pull metadata from.
-            extra_def_dicts (DefinitionDict, list, or None): Additional definition dictionaries.
+            sidecar (str or Sidecar): Not used; accepted for compatibility.
+            extra_def_dicts (DefinitionDict, list, or None): Not used; accepted for compatibility.
             name (str): The name to display for this file for error purposes.
-
-        Notes:
-             - The extra_def_dicts are external definitions that override the ones in the object.
 
         """
 

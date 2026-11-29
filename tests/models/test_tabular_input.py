@@ -194,3 +194,68 @@ class Test(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestModelFixes(unittest.TestCase):
+    """Wrong results and crashes on legal input in the models (2026-10 code review)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.hed_schema = schema.load_schema_version("8.4.0")
+
+    @staticmethod
+    def sidecar(sidecar_dict):
+        import json
+
+        return Sidecar(io.StringIO(json.dumps(sidecar_dict)))
+
+    def test_curly_braces_with_index_not_starting_at_zero(self):
+        import pandas as pd
+
+        sidecar = self.sidecar({"a": {"HED": {"x": "Red, {b}"}}, "b": {"HED": {"y": "Blue"}}})
+        frame = pd.DataFrame({"onset": ["1", "2"], "a": ["x", "x"], "b": ["y", "y"]}, index=[5, 7])
+        self.assertEqual([str(hed) for hed in TabularInput(frame, sidecar=sidecar).series_a], ["Red, Blue"] * 2)
+
+    def test_assembly_keeps_dataframe_dtypes(self):
+        import pandas as pd
+
+        table = TabularInput(
+            pd.DataFrame({"onset": ["1"], "a": ["x"]}), sidecar=self.sidecar({"a": {"HED": {"x": "Red"}}})
+        )
+        before = table.dataframe.dtypes.copy()
+        _ = table.series_a
+        self.assertTrue(table.dataframe.dtypes.equals(before))
+
+    def test_empty_dataframe_cell_is_missing(self):
+        import pandas as pd
+
+        sidecar = self.sidecar({"v": {"HED": "Label/#"}})
+        table = TabularInput(pd.DataFrame({"onset": ["1"], "v": [""]}), sidecar=sidecar)
+        self.assertEqual(table.dataframe["v"].tolist(), ["n/a"])
+        self.assertEqual(table.validate(self.hed_schema), [])
+
+    def test_reset_column_mapper_with_path(self):
+        import json
+        import tempfile
+
+        import pandas as pd
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "s.json")
+            with open(path, "w", encoding="utf-8") as fp:
+                json.dump({"a": {"HED": {"x": "Red"}}}, fp)
+            table = TabularInput(pd.DataFrame({"onset": ["1"], "a": ["x"]}))
+            table.reset_column_mapper(path)
+            self.assertEqual([str(hed) for hed in table.series_a], ["Red"])
+
+    def test_shrink_and_expand_defs(self):
+        import pandas as pd
+
+        from hed.models import DefinitionDict
+
+        defs = DefinitionDict("(Definition/D, (Red))", self.hed_schema)
+        table = TabularInput(pd.DataFrame({"onset": ["1"], "HED": ["(Def-expand/D, (Red))"]}))
+        table.shrink_defs(self.hed_schema)
+        self.assertEqual(table.dataframe["HED"].tolist(), ["Def/D"])
+        table.expand_defs(self.hed_schema, defs)
+        self.assertEqual(table.dataframe["HED"].tolist(), ["(Def-expand/D,(Red))"])

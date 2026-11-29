@@ -55,6 +55,15 @@
 - **The runtime dependency `inflect` is removed**; it formed unit plurals. ([#1517](https://github.com/hed-standard/hed-python/issues/1517))
 - **The packaged `character_sets.json` is refreshed** from hed-specification `main`: it drops the set `numeric`, which hedtools did not use.
 
+## Tabular files and sidecars
+
+- **Curly-brace assembly works on a DataFrame whose index does not start at 0**: `TabularInput(df, sidecar)` with an index such as `[5, 7]` assembled `nan` for every row whose annotation referenced another column.
+- **Assembling rows no longer changes the input's dataframe**: a categorical column of `TabularInput.dataframe` stayed `category` after `series_a` or `validate`.
+- **An empty cell of a DataFrame is a missing value**, stored as `n/a` as in a TSV file; a value column with `""` assembled `Label/` and failed validation.
+- **Sidecars are read and written as UTF-8** on every platform (they were read in the system encoding, which garbled non-ASCII text on Windows); so is `dataset_description.json` when looking up a dataset's schema.
+- **A sidecar top-level entry that is not an object** (`"note": "some text"`) no longer crashes validation and definition extraction.
+- **`BaseInput.shrink_defs` and `expand_defs` work** (they failed with `ModuleNotFoundError`). `TabularInput.reset_column_mapper` accepts a sidecar path, as the constructor does. `Sidecar[column]` returns the column's annotation (it returned an entry without its HED). A nested list given to `DefinitionDict` keeps the issues of every string, and its `TypeError` names the type of the bad item. ([#1535](https://github.com/hed-standard/hed-python/issues/1535))
+
 # Release 1.3.0 October 23, 2026
 
 This release implements HED specification 4.0.0 (reserved tags, column names and padded values, tag-extension rules, value-text and character sets, BIDS date-times, compound units) and bundles HED 8.5.0. Many annotations that passed under 1.2.0 now give errors, and tabular validation reports issues differently: read the upgrade notes first. Runtime dependencies and supported Python versions (3.10 and later) are unchanged.

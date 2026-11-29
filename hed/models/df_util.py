@@ -205,19 +205,27 @@ def _handle_curly_braces_refs(df, refs, column_names):
             # column_name_brackets = f"{{{replacing_name}}}"
             # df[column_name] = pd.Series(x.replace(column_name_brackets, y) for x, y
             #                             in zip(df[column_name], saved_columns[replacing_name]))
+            # The new column keeps the frame's index, which need not be 0..n-1.
             new_df[column_name] = pd.Series(
-                replace_ref(x, f"{{{replacing_name}}}", y)
-                for x, y in zip(new_df[column_name], saved_columns[replacing_name], strict=False)
+                (
+                    replace_ref(x, f"{{{replacing_name}}}", y)
+                    for x, y in zip(new_df[column_name], saved_columns[replacing_name], strict=False)
+                ),
+                index=new_df.index,
             )
     # Handle the special case of {HED} when the tsv file has no {HED} column
     if "HED" in refs and "HED" not in column_names:
         for column_name in remaining_columns:
-            new_df[column_name] = pd.Series(replace_ref(x, "{HED}", "n/a") for x in new_df[column_name])
+            new_df[column_name] = pd.Series(
+                (replace_ref(x, "{HED}", "n/a") for x in new_df[column_name]), index=new_df.index
+            )
 
     # Handle any other refs that aren't in the dataframe.
     for ref in other_refs:
         for column_name in remaining_columns:
-            new_df[column_name] = pd.Series(replace_ref(x, "{" + ref + "}", "n/a") for x in new_df[column_name])
+            new_df[column_name] = pd.Series(
+                (replace_ref(x, "{" + ref + "}", "n/a") for x in new_df[column_name]), index=new_df.index
+            )
     new_df = new_df[remaining_columns]
 
     return new_df

@@ -296,7 +296,7 @@ class BaseInput:
         Parameters:
             hed_schema (HedSchema or None): The schema to use to identify defs.
         """
-        from df_util import shrink_defs
+        from hed.models.df_util import shrink_defs
 
         shrink_defs(self._dataframe, hed_schema=hed_schema, columns=self._mapper.get_tag_columns())
 
@@ -307,7 +307,7 @@ class BaseInput:
             hed_schema (HedSchema or None): The schema to use to identify defs.
             def_dict (DefinitionDict): The definitions to expand.
         """
-        from df_util import expand_defs
+        from hed.models.df_util import expand_defs
 
         expand_defs(self._dataframe, hed_schema=hed_schema, def_dict=def_dict, columns=self._mapper.get_tag_columns())
 
@@ -412,7 +412,7 @@ class BaseInput:
 
         Raises:
             ValueError: If there is not a loaded dataframe.
-            KeyError: If the indicated row/column does not exist.
+            IndexError: If the indicated row/column does not exist.
             AttributeError: If the indicated tag_form is not an attribute of HedTag.
         """
         if self._dataframe is None:
@@ -674,7 +674,8 @@ class BaseInput:
         """
         transformers, need_categorical = mapper.get_transformers()
         if transformers:
-            all_columns = self._dataframe
+            # A copy, so assembling never changes the dtypes of the input's own dataframe.
+            all_columns = self._dataframe.copy()
             if need_categorical:
                 all_columns[need_categorical] = all_columns[need_categorical].astype("category")
 
@@ -770,6 +771,8 @@ class BaseInput:
             # this the same on every pandas: pandas 2 turns a NaN into the text "nan" under astype(str), pandas 3
             # keeps it missing.
             self._dataframe = file.astype(object).fillna("n/a").astype(str)
+            # An empty cell is a missing value, as in a text file, where it is read as "n/a".
+            self._dataframe = self._dataframe.replace("", "n/a")
             self._has_column_names = self._dataframe_has_names(self._dataframe)
             if self._has_column_names:
                 self._set_column_names(self._dataframe.columns)

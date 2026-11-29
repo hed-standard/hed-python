@@ -202,3 +202,36 @@ class Test(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSidecarModelFixes(unittest.TestCase):
+    """Crashes and wrong results on legal sidecars (2026-10 code review)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.hed_schema = schema.load_schema_version("8.4.0")
+
+    def test_top_level_entry_that_is_not_an_object(self):
+        sidecar = Sidecar(io.StringIO('{"a": {"HED": {"x": "Red"}}, "note": "just text", "n": 5}'))
+        self.assertEqual(sidecar.validate(self.hed_schema), [])
+        self.assertEqual(sidecar.get_def_dict(self.hed_schema).defs, {})
+
+    def test_utf8_file(self):
+        import json
+        import tempfile
+
+        text = "Description/café 中"
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "s.json")
+            with open(path, "w", encoding="utf-8") as fp:
+                json.dump({"a": {"HED": {"x": text}}}, fp, ensure_ascii=False)
+            sidecar = Sidecar(path)
+            self.assertEqual(sidecar.loaded_dict["a"]["HED"]["x"], text)
+            out_path = os.path.join(folder, "out.json")
+            sidecar.save_as_json(out_path)
+            self.assertEqual(Sidecar(out_path).loaded_dict["a"]["HED"]["x"], text)
+
+    def test_getitem_returns_the_entry(self):
+        sidecar = Sidecar(io.StringIO('{"a": {"HED": {"x": "Red"}}}'))
+        self.assertEqual(sidecar["a"].hed_dict, {"x": "Red"})
+        self.assertIsNone(sidecar["missing"])
