@@ -716,7 +716,11 @@ class HedTag:
 
         """
         if self._schema_entry:
-            return self._namespace + self._schema_entry.short_tag_name.casefold() + self._extension_value.casefold()
+            return (
+                self._namespace.casefold()
+                + self._schema_entry.short_tag_name.casefold()
+                + self._extension_value.casefold()
+            )
         else:
             return self.casefold()
 

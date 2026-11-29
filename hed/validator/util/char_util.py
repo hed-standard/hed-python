@@ -206,12 +206,9 @@ class CharValidator:
             list: A singleton list with a dictionary representing the error.
 
         """
-        error_type = ValidationErrors.CHARACTER_INVALID
         character = hed_string[index]
-        if character == "~":
-            error_type = ValidationErrors.TILDES_UNSUPPORTED
         return ErrorHandler.format_error(
-            error_type,
+            ValidationErrors.CHARACTER_INVALID,
             char_index=index,
             source_string=hed_string,
             char_set=char_set,

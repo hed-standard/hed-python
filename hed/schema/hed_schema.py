@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from pandas import DataFrame
 
@@ -297,9 +298,13 @@ class HedSchema(HedSchemaBase):
         Returns:
             Union[HedSchema, None]: The HED schema object for this schema, or None if namespace doesn't match.
         """
-        if self._namespace != namespace:
+        if not self._same_namespace(namespace):
             return None
         return self
+
+    def _same_namespace(self, namespace) -> bool:
+        """Return True if namespace names this schema's namespace; names are case-insensitive (specification 3.1.1)."""
+        return isinstance(namespace, str) and namespace.casefold() == self._namespace.casefold()
 
     @property
     def valid_prefixes(self) -> list[str]:
@@ -474,10 +479,11 @@ class HedSchema(HedSchemaBase):
         if schema_namespace and schema_namespace[-1] != ":":
             schema_namespace += ":"
 
-        if schema_namespace and not schema_namespace[:-1].isalpha():
+        # A namespace name is one or more ASCII letters (specification 3.1.1, SCHEMA_LOAD_FAILED h; issue #1522).
+        if schema_namespace and not re.fullmatch(r"[A-Za-z]+", schema_namespace[:-1]):
             raise HedFileError(
-                HedExceptions.SCHEMA_LIBRARY_INVALID,
-                "Schema namespace must contain only alpha characters",
+                HedExceptions.SCHEMA_LOAD_FAILED,
+                f"Schema namespace '{schema_namespace[:-1]}' must contain only ASCII letters",
                 self.filename,
             )
 
@@ -564,9 +570,9 @@ class HedSchema(HedSchemaBase):
             Union[HedSchemaEntry, None]: The schema entry for the given tag, or None if not found.
         """
         if key_class == HedSectionKey.Tags:
-            if schema_namespace != self._namespace:
+            if not self._same_namespace(schema_namespace):
                 return None
-            if name.startswith(self._namespace):
+            if name.casefold().startswith(self._namespace.casefold()):
                 name = name[len(self._namespace) :]
 
         return self._get_tag_entry(name, key_class)
@@ -588,7 +594,7 @@ class HedSchema(HedSchemaBase):
             Works left to right (which is mostly relevant for errors).
 
         """
-        if schema_namespace != self._namespace:
+        if not self._same_namespace(schema_namespace):
             validation_issues = ErrorHandler.format_error(
                 ValidationErrors.HED_LIBRARY_UNMATCHED, tag, schema_namespace, self.valid_prefixes
             )

@@ -39,14 +39,15 @@ class HedSchemaGroup(HedSchemaBase):
             raise HedFileError(
                 HedExceptions.BAD_PARAMETERS, "Empty list passed to HedSchemaGroup constructor.", filename=self.name
             )
-        schema_prefixes = [hed_schema._namespace for hed_schema in schema_list]
+        # Namespace names are case-insensitive (specification 3.1.1, issue #1530).
+        schema_prefixes = [hed_schema._namespace.casefold() for hed_schema in schema_list]
         if len(set(schema_prefixes)) != len(schema_prefixes):
             raise HedFileError(
                 HedExceptions.SCHEMA_LOAD_FAILED,
                 "Multiple schema share the same tag name_prefix so schema cannot be loaded.",
                 filename=self.name,
             )
-        self._schemas = {hed_schema._namespace: hed_schema for hed_schema in schema_list}
+        self._schemas = {hed_schema._namespace.casefold(): hed_schema for hed_schema in schema_list}
         source_formats = [hed_schema.source_format for hed_schema in schema_list]
         # All must be same source format or return None.
         self.source_format = source_formats[0] if len(set(source_formats)) == 1 else None
@@ -81,7 +82,9 @@ class HedSchemaGroup(HedSchemaBase):
             Union[HedSchema, None]: The specific schema for this library name namespace if exists.
 
         """
-        schema = self._schemas.get(namespace)
+        if not isinstance(namespace, str):
+            return None
+        schema = self._schemas.get(namespace.casefold())
         return schema
 
     @property
@@ -92,7 +95,7 @@ class HedSchemaGroup(HedSchemaBase):
             list[str]:  A list of strings representing valid prefixes for this group.
 
         """
-        return list(self._schemas.keys())
+        return [hed_schema._namespace for hed_schema in self._schemas.values()]
 
     def check_compliance(self, check_for_warnings=True, name=None, error_handler=None) -> list[dict]:
         """Check for HED3 compliance of this schema.

@@ -1309,3 +1309,21 @@ class TestLoadSchemaWithPrereleasePartner(unittest.TestCase):
             result = from_string(schema_str, schema_format=".mediawiki")
         self.assertIsInstance(result, HedSchema)
         self.assertEqual(result.library, "testpre")
+
+
+class TestVersionSpecificationLoadErrors(unittest.TestCase):
+    """SCHEMA_LOAD_FAILED g and h of the specification (3.1.1, issue #1522)."""
+
+    def assert_load_failed(self, version):
+        with self.assertRaises(HedFileError) as context:
+            load_schema_version(version)
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
+
+    def test_standard_version_before_8(self):
+        self.assert_load_failed("7.2.0")
+        self.assert_load_failed(["8.4.0", "7.2.0"])
+
+    def test_namespace_not_ascii_letters(self):
+        self.assert_load_failed(["8.4.0", "v2:lang_1.1.0"])
+        self.assert_load_failed(["8.4.0", "é:lang_1.1.0"])
+        self.assertIsInstance(load_schema_version(["8.4.0", "la:lang_1.1.0"]), HedSchemaGroup)

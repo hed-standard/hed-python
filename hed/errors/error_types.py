@@ -53,9 +53,7 @@ class ValidationErrors:
     TAG_NOT_UNIQUE = "TAG_NOT_UNIQUE"
     TAG_NAMESPACE_PREFIX_INVALID = "TAG_NAMESPACE_PREFIX_INVALID"
     TAG_REQUIRES_CHILD = "TAG_REQUIRES_CHILD"
-    TILDES_UNSUPPORTED = "TILDES_UNSUPPORTED"
     UNITS_INVALID = "UNITS_INVALID"
-    VERSION_DEPRECATED = "VERSION_DEPRECATED"
     VALUE_INVALID = "VALUE_INVALID"
 
     # Internal codes
@@ -153,6 +151,8 @@ class SchemaErrors:
     # Reported as SCHEMA_LIBRARY_INVALID (reason h): an unmerged partnered library has a Sources, Prefixes or
     # External annotations row with the same key as a row of its partner.
     SCHEMA_LIBRARY_EXTRAS_DUPLICATE = "SCHEMA_LIBRARY_EXTRAS_DUPLICATE"
+    # Reported as SCHEMA_LIBRARY_INVALID (reason c): a partnered library whose withStandard is earlier than 8.2.0.
+    SCHEMA_LIBRARY_PARTNER_TOO_OLD = "SCHEMA_LIBRARY_PARTNER_TOO_OLD"
     # Reported as SCHEMA_LIBRARY_INVALID (reasons m and n): a library tag with a reserved name, and a library node
     # placed under a reserved tag.
     SCHEMA_LIBRARY_RESERVED_NAME = "SCHEMA_LIBRARY_RESERVED_NAME"

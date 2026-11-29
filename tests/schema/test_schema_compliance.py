@@ -34,6 +34,10 @@ class TestComplianceSummary(unittest.TestCase):
     def setUpClass(cls):
         cls.schema_84 = schema.load_schema_version("8.4.0")
 
+    @staticmethod
+    def check_named(issues, name):
+        return next(check for check in issues.compliance_summary.check_results if check["name"] == name)
+
     def test_summary_exists_on_issues(self):
         """The returned issues list should carry a compliance_summary attribute."""
         issues = self.schema_84.check_compliance()
@@ -54,6 +58,7 @@ class TestComplianceSummary(unittest.TestCase):
         summary = issues.compliance_summary
         check_names = [c["name"] for c in summary.check_results]
         expected = [
+            "partner_version",
             "prerelease_version",
             "prologue_epilogue",
             "invalid_characters",
@@ -120,23 +125,23 @@ class TestComplianceSummary(unittest.TestCase):
     def test_summary_skipped_deprecated_entries(self):
         """The invalid_characters check should report skipped deprecated entries."""
         issues = self.schema_84.check_compliance()
-        char_check = issues.compliance_summary.check_results[2]
+        char_check = self.check_named(issues, "invalid_characters")
         self.assertEqual(char_check["name"], "invalid_characters")
         self.assertGreater(char_check["entries_skipped"], 0, "8.4.0 has deprecated entries that should be skipped")
 
     def test_summary_sub_checks_present(self):
         """8.3+ schemas should show sub-checks in prologue and char checks."""
         issues = self.schema_84.check_compliance()
-        prologue_check = issues.compliance_summary.check_results[1]
+        prologue_check = self.check_named(issues, "prologue_epilogue")
         self.assertIn("prologue character validation", prologue_check["sub_checks"])
 
-        char_check = issues.compliance_summary.check_results[2]
+        char_check = self.check_named(issues, "invalid_characters")
         self.assertIn("tag name capitalization", char_check["sub_checks"])
 
     def test_summary_attribute_sub_checks(self):
         """Attribute check should show domain, range, and semantic sub-checks."""
         issues = self.schema_84.check_compliance()
-        attr_check = issues.compliance_summary.check_results[3]
+        attr_check = self.check_named(issues, "attributes")
         self.assertEqual(attr_check["name"], "attributes")
         self.assertIn("unknown/invalid attribute detection (domain)", attr_check["sub_checks"])
         self.assertIn("range-based value validation", attr_check["sub_checks"])
@@ -452,6 +457,21 @@ class TestLibraryPartnerRules(unittest.TestCase):
             any("Property 'boolRange' is declared by library 'testconflict'" in m for m in messages), messages
         )
         self.assertTrue(any("SCHEMA_LIBRARY_INVALID j" in m for m in messages))
+
+    def test_c_partner_earlier_than_8_2_0(self):
+        # Issue #1523: the cause is reported first; the issues an old partner brings with it follow.
+        header = self.HEADER_UNMERGED.replace('withStandard="8.4.0"', 'withStandard="8.1.0"')
+        hed_schema = self.schema_from(header, [self.tag("NewTag")], [])
+        issues = hed_schema.check_compliance()
+        library_issues = [i for i in issues if i["code"] == "SCHEMA_LIBRARY_INVALID"]
+        self.assertEqual(len(library_issues), 1)
+        self.assertIs(issues[0], library_issues[0])
+        self.assertIn("partnered with HED 8.1.0, which is earlier than 8.2.0", issues[0]["message"])
+
+    def test_c_partner_8_2_0_not_reported(self):
+        header = self.HEADER_UNMERGED.replace('withStandard="8.4.0"', 'withStandard="8.2.0"')
+        hed_schema = self.schema_from(header, [self.tag("NewTag") + " {rooted=Event}"], [])
+        self.assertEqual(self.library_issues(hed_schema), [])
 
     def test_j_unmerged_library_with_empty_properties_is_clean(self):
         hed_schema = self.schema_from(self.HEADER_UNMERGED, [self.tag("NewTag") + " {rooted=Event}"], [])

@@ -482,3 +482,41 @@ class TestRemovalSubstitution(unittest.TestCase):
         groups = ", ".join(f"(Label/L{number}, {{color}})" for number in range(20))
         sidecar = {"event_code": {"HED": {"face": groups}}, "color": self.COLOR}
         self.assertEqual(self.codes(sidecar), [])
+
+
+class TestDefinitionErrorsReportedOnce(unittest.TestCase):
+    """An error in a sidecar string that holds a definition is reported once (issue #1528)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.hed_schema = schema.load_schema_version("8.4.0")
+
+    def sidecar_json(self, hed_string):
+        return json.dumps({"defs": {"HED": {"a": hed_string}}})
+
+    def sidecar_codes(self, hed_string):
+        return [
+            issue["code"] for issue in Sidecar(io.StringIO(self.sidecar_json(hed_string))).validate(self.hed_schema)
+        ]
+
+    def test_error_inside_definition(self):
+        for hed_string, code in [
+            ("(Definition/Fast/#, (Speed/# furlongs))", "UNITS_INVALID"),
+            ("(Definition/Odd, (Blechx))", "TAG_INVALID"),
+        ]:
+            with self.subTest(hed_string=hed_string):
+                self.assertEqual(self.sidecar_codes(hed_string), [code])
+                sidecar = Sidecar(io.StringIO(self.sidecar_json(hed_string)))
+                table = TabularInput(io.StringIO("onset\tduration\tdefs\n1\t0\ta\n"), sidecar=sidecar)
+                self.assertEqual([issue["code"] for issue in table.validate(self.hed_schema)], [code])
+
+    def test_error_beside_definition(self):
+        codes = self.sidecar_codes("Blechx, (Definition/X, (Red))")
+        self.assertEqual(codes.count("TAG_INVALID"), 1)
+
+    def test_extraction_issues_kept(self):
+        # Issues found only while extracting the definitions are still reported.
+        self.assertEqual(
+            self.sidecar_codes("(Definition/Old, (Red)), (Definition/Old, (Blue))"), ["DEFINITION_INVALID"]
+        )
+        self.assertEqual(self.sidecar_codes("(Definition/A/B, (Red))"), ["DEFINITION_INVALID"])

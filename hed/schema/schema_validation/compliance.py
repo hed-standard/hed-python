@@ -79,6 +79,7 @@ def check_compliance(hed_schema, check_for_warnings=True, name=None, error_handl
     name = name or hed_schema.filename
     error_handler.push_error_context(ErrorContext.FILE_NAME, name)
 
+    issues += validator.check_partner_version()
     issues += validator.check_if_prerelease_version()
     issues += validator.check_prologue_epilogue()
     issues += validator.check_invalid_characters()
@@ -198,6 +199,29 @@ class SchemaValidator:
     # -----------------------------------------------------------------------
     # Top-level checks
     # -----------------------------------------------------------------------
+
+    def check_partner_version(self):
+        """Check that a partnered library's partner is 8.2.0 or later (Appendix B SCHEMA_LIBRARY_INVALID c, issue #1523).
+
+        Notes:
+            - Run first, so the cause comes before the issues that an old partner brings with it (attributes and
+              characters the partner does not define); those are still reported.
+        """
+        self.summary.start_check("partner_version", "Check that a partnered library's partner is 8.2.0 or later.")
+        issues = []
+        with_standard = self.hed_schema.with_standard
+        if with_standard:
+            try:
+                too_old = Version(with_standard) < Version("8.2.0")
+            except ValueError:
+                too_old = False
+            if too_old:
+                issues += ErrorHandler.format_error(
+                    SchemaErrors.SCHEMA_LIBRARY_PARTNER_TOO_OLD, self.hed_schema.library, with_standard
+                )
+        self.error_handler.add_context_and_filter(issues)
+        self.summary.record_issues(len(issues))
+        return issues
 
     def check_if_prerelease_version(self):
         """Warn if this schema version is newer than all known released versions."""
