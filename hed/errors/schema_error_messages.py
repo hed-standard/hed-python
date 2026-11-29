@@ -49,6 +49,14 @@ def schema_error_library_properties_mismatch(tag, library, with_standard, differ
     )
 
 
+@hed_error(SchemaErrors.SCHEMA_LIBRARY_PARTNER_TOO_OLD, actual_code=SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
+def schema_error_library_partner_too_old(library, with_standard):
+    return (
+        f"Library '{library}' is partnered with HED {with_standard}, which is earlier than 8.2.0; a partner must be a "
+        f"standard schema version 8.2.0 or later (specification 3.1.2.1, Appendix B SCHEMA_LIBRARY_INVALID c)."
+    )
+
+
 @hed_error(SchemaErrors.SCHEMA_LIBRARY_EXTRAS_DUPLICATE, actual_code=SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
 def schema_error_library_extras_duplicate(tag, library, with_standard, section):
     return (
