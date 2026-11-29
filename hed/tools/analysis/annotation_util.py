@@ -184,12 +184,13 @@ def merge_hed_dict(sidecar_dict, hed_dict):
         if key not in sidecar_dict:
             sidecar_dict[key] = value_dict
             continue
-        sidecar_dict[key]["HED"] = value_dict["HED"]
-        if isinstance(value_dict["HED"], str) and value_dict.get("Description", "n/a") != "n/a":
-            sidecar_dict[key]["Description"] = value_dict["Description"]
-            continue
-        if isinstance(value_dict["HED"], dict) and "Levels" in value_dict:
+        # An entry without HED (only a description in the spreadsheet) keeps the sidecar's HED.
+        if "HED" in value_dict:
+            sidecar_dict[key]["HED"] = value_dict["HED"]
+        if "Levels" in value_dict:
             sidecar_dict[key]["Levels"] = value_dict["Levels"]
+        elif value_dict.get("Description", "n/a") != "n/a":
+            sidecar_dict[key]["Description"] = value_dict["Description"]
 
 
 def series_to_factor(series) -> list[int]:

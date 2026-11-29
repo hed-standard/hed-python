@@ -186,12 +186,19 @@ class Sidecar:
             fp (File-like): The JSON source stream.
 
         Raises:
-            HedFileError: If the file cannot be parsed.
+            HedFileError: If the file cannot be parsed or does not hold a JSON object.
         """
         try:
-            return json.load(fp)
-        except (json.decoder.JSONDecodeError, AttributeError) as e:
+            loaded = json.load(fp)
+        except (json.decoder.JSONDecodeError, AttributeError, UnicodeDecodeError) as e:
             raise HedFileError(HedExceptions.CANNOT_PARSE_JSON, str(e), self.name) from e
+        if not isinstance(loaded, dict):
+            raise HedFileError(
+                HedExceptions.CANNOT_PARSE_JSON,
+                f"A sidecar must be a JSON object, not {type(loaded).__name__}",
+                self.name,
+            )
+        return loaded
 
     def _extract_definitions(self, hed_schema, error_handler=None) -> "DefinitionDict":
         """Gather and validate definitions in metadata.

@@ -2,6 +2,8 @@
 
 import json
 
+import pandas as pd
+
 from hed.errors.exceptions import HedFileError
 from hed.tools.analysis import annotation_util
 from hed.tools.util import data_util
@@ -223,7 +225,11 @@ class TabularSummary:
             name (str): Name of the file corresponding to data.
 
         """
-        df = data_util.get_new_dataframe(data)
+        if isinstance(data, str):
+            # Read as text, as TabularInput does, so n/a and values such as 1 are counted as written.
+            df = pd.read_csv(data, sep="\t", dtype=str, keep_default_na=False)
+        else:
+            df = data_util.get_new_dataframe(data)
         if name:
             self.files[name] = ""
         self.total_files = self.total_files + 1
@@ -328,7 +334,7 @@ class TabularSummary:
             value_cols=summary_info.get("Value columns", {}).keys(),
             skip_cols=summary_info.get("Skip columns", []),
             name=summary_info.get("Name", ""),
-            categorical_limit=summary_info.get("Categorical limit", None),
+            categorical_limit=TabularSummary._read_limit(summary_info.get("Categorical limit", None)),
         )
         new_tab.value_info = summary_info.get("Value columns", {})
         new_tab.total_files = summary_info.get("Total files", 0)
@@ -338,6 +344,20 @@ class TabularSummary:
         new_tab.categorical_counts = summary_info.get("Categorical counts", {})
         new_tab.files = summary_info.get("Files", {})
         return new_tab
+
+    @staticmethod
+    def _read_limit(limit):
+        """Return a categorical limit read from a summary: an int or None.
+
+        Parameters:
+            limit (int, str, or None): The stored limit; summaries hold it as text ("None" or digits).
+
+        Returns:
+            Union[int, None]: The limit.
+        """
+        if limit is None or limit == "None":
+            return None
+        return int(limit)
 
     @staticmethod
     def get_columns_info(dataframe, skip_cols=None) -> dict[str, dict]:
@@ -365,7 +385,7 @@ class TabularSummary:
         """Return combined and individual summaries.
 
         Parameters:
-            file_dictionary (FileDictionary): Dictionary of file name keys and full path.
+            file_dictionary (FileDictionary or dict): File name keys and full paths.
             skip_cols (list): Name of the column.
 
         Returns:
@@ -377,10 +397,10 @@ class TabularSummary:
 
         summary_all = TabularSummary(skip_cols=skip_cols)
         summary_dict = {}
-        for key, file_path in file_dictionary.items():
+        files = file_dictionary.file_dict if hasattr(file_dictionary, "file_dict") else file_dictionary
+        for key, file_path in files.items():
             orig_dict = TabularSummary(skip_cols=skip_cols)
-            df = data_util.get_new_dataframe(file_path)
-            orig_dict.update(df)
+            orig_dict.update(file_path)
             summary_dict[key] = orig_dict
             summary_all.update_summary(orig_dict)
         return summary_all, summary_dict

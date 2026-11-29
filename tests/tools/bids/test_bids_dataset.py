@@ -349,5 +349,42 @@ class Test(unittest.TestCase):
         self.assertTrue(issues[0]["ec_filename"].endswith("sub-002_task-FacePerception_run-1_events.tsv"))
 
 
+class TestBidsDatasetToolFixes(unittest.TestCase):
+    """Sidecar inheritance, unreadable sidecars and a dataset without a schema."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data_dir = os.path.realpath(os.path.join(os.path.dirname(__file__), "../../data/bids_tests"))
+
+    def test_inherited_definitions_in_sidecar_validation(self):
+        # sub-002 and sub-003 sidecars use Def tags defined in the top-level sidecar.
+        dataset = BidsDataset(os.path.join(self.data_dir, "eeg_ds003645s_hed_inheritance"))
+        self.assertEqual(dataset.validate(), [])
+        group = dataset.get_file_group("events")
+        self.assertEqual(group.validate_sidecars(dataset.schema), [])
+
+    def test_unreadable_sidecar_is_a_bad_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "ds")
+            shutil.copytree(os.path.join(self.data_dir, "eeg_ds003645s_hed_inheritance"), root)
+            bad_path = os.path.join(root, "sub-002", "sub-002_task-FacePerception_events.json")
+            with open(bad_path, "w", encoding="utf-8") as fp:
+                fp.write('{"face_type": {"HED": ')
+            dataset = BidsDataset(root)
+            self.assertEqual(len(dataset.bad_files), 1)
+            self.assertIn("sub-002_task-FacePerception_events.json cannot be loaded", dataset.bad_files[0])
+            self.assertEqual(len(dataset.get_file_group("events").bad_files), 1)
+
+    def test_summary_without_schema(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "ds")
+            shutil.copytree(os.path.join(self.data_dir, "eeg_ds003645s_hed_inheritance"), root)
+            with open(os.path.join(root, "dataset_description.json"), "w", encoding="utf-8") as fp:
+                fp.write('{"Name": "x", "BIDSVersion": "1.8.0", "HEDVersion": "not-a-version"}')
+            dataset = BidsDataset(root)
+            self.assertIsNone(dataset.schema)
+            self.assertIsNone(dataset.get_summary()["hed_schema_versions"])
+
+
 if __name__ == "__main__":
     unittest.main()

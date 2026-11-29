@@ -105,5 +105,15 @@ class Test(unittest.TestCase):
         self.assertEqual(21, len(leftovers))
 
 
+class TestMergeValues(unittest.TestCase):
+    def test_value_counts_are_merged(self):
+        schema = hedschema.load_schema_version("8.4.0")
+        counts = HedTagCounts("counts", 0)
+        counts.update_tag_counts(HedString("Red, Duration/2 s", schema), "f1")
+        counts.update_tag_counts(HedString("Duration/3 s, Duration/2 s", schema), "f2")
+        self.assertEqual(counts.tag_dict["duration"].value_dict, {"2 s": 2, "3 s": 1})
+        self.assertEqual(counts.tag_dict["red"].value_dict, {None: 1})
+
+
 if __name__ == "__main__":
     unittest.main()

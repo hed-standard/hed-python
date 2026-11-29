@@ -4,6 +4,7 @@ import io
 import json
 import os
 
+from hed.errors.exceptions import HedFileError
 from hed.models.sidecar import Sidecar
 from hed.tools.bids.bids_file import BidsFile
 
@@ -19,6 +20,7 @@ class BidsSidecarFile(BidsFile):
 
         """
         super().__init__(file_path)
+        self.load_error = None
 
     def is_sidecar_for(self, obj):
         """Return True if this is a sidecar for obj.
@@ -53,6 +55,7 @@ class BidsSidecarFile(BidsFile):
             overwrite (bool): If True, overwrite contents if already set.
 
         Notes:
+            - A file that cannot be loaded leaves contents None and its reason in load_error.
             - The handling of content_info is as follows:
                 - None: This object's file_path is used.
                 - dict:  This is interpreted as a JSON dictionary.
@@ -66,9 +69,11 @@ class BidsSidecarFile(BidsFile):
             else:
                 self._contents = Sidecar(io.StringIO(json.dumps(content_info)), name=name)
             self.has_hed = self.is_hed(self.contents.loaded_dict)
-        except Exception:
+            self.load_error = None
+        except HedFileError as e:
             self._contents = None
             self.has_hed = False
+            self.load_error = e.message
 
     @staticmethod
     def is_hed(json_dict):

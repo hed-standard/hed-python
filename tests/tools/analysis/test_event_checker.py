@@ -3,7 +3,7 @@ import unittest
 from hed.errors.error_types import TagQualityErrors
 from hed.models.hed_string import HedString
 from hed.schema import load_schema_version
-from hed.tools.analysis.event_checker import EventChecker
+from hed.tools.analysis.event_checker import EventChecker, EventsChecker
 
 
 class TestEventChecker(unittest.TestCase):
@@ -88,6 +88,12 @@ class TestEventChecker(unittest.TestCase):
     def test_multiple_properly_grouped_events(self):
         hed_string = "((Sensory-event, Experimental-stimulus, Visual-presentation)), ((Agent-action, Participant-response, Press))"
         self.check_issues(hed_string)
+
+
+class TestErrorLines(unittest.TestCase):
+    def test_line_zero_is_kept(self):
+        issues = [{"code": "A", "ec_line": 0}, {"code": "A", "ec_line": 3}, {"code": "B"}]
+        self.assertEqual(EventsChecker.get_error_lines(issues), {"A": {0, 3}, "B": set()})
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """A group of BIDS files with specified suffix name."""
 
 import csv
+import io
 import json
 import logging
 import os
@@ -11,6 +12,7 @@ import pandas as pd
 from hed.errors.error_reporter import ErrorHandler, check_for_any_errors
 from hed.errors.exceptions import HedFileError
 from hed.models.model_constants import NAME_WHITESPACE
+from hed.models.sidecar import Sidecar
 from hed.tools.analysis.tabular_summary import TabularSummary
 from hed.tools.bids.bids_sidecar_file import BidsSidecarFile
 from hed.tools.bids.bids_tabular_file import BidsTabularFile
@@ -145,7 +147,7 @@ class BidsFileGroup:
         return issues
 
     def validate_sidecars(self, hed_schema, extra_def_dicts=None, error_handler=None):
-        """Validate merged sidecars.
+        """Validate each sidecar with the definitions it inherits.
 
         Parameters:
             hed_schema (HedSchema):  HED schema for validation.
@@ -161,10 +163,42 @@ class BidsFileGroup:
         issues = []
         validator = SidecarValidator(hed_schema)
         for sidecar in self.sidecar_dict.values():
+            def_dicts = self._inherited_def_dicts(sidecar, hed_schema)
+            if extra_def_dicts:
+                def_dicts += extra_def_dicts if isinstance(extra_def_dicts, list) else [extra_def_dicts]
             issues += validator.validate(
-                sidecar.contents, extra_def_dicts=extra_def_dicts, name=sidecar.file_path, error_handler=error_handler
+                sidecar.contents, extra_def_dicts=def_dicts or None, name=sidecar.file_path, error_handler=error_handler
             )
         return issues
+
+    def _inherited_def_dicts(self, sidecar, hed_schema):
+        """Return the definitions a sidecar inherits from the sidecars above it.
+
+        Parameters:
+            sidecar (BidsSidecarFile):  The sidecar whose inherited definitions are wanted.
+            hed_schema (HedSchema):  Schema used to extract the definitions.
+
+        Returns:
+            list:  A list with one DefinitionDict, or an empty list if the sidecar inherits no definitions.
+
+        Notes:
+            - The sidecars that apply to this sidecar (BIDS inheritance) are merged top-down as for a data
+              file, and the keys of this sidecar are dropped, since its entries replace them in the merge.
+            - Issues in the inherited definitions are not returned: they are reported when the sidecar that
+              holds them is validated.
+        """
+        own_keys = set(sidecar.contents.loaded_dict)
+        merged = {}
+        for directory in sorted(self.sidecar_dir_dict, key=len):
+            for path in self.sidecar_dir_dict[directory]:
+                parent = self.sidecar_dict[path]
+                if parent is not sidecar and parent.is_sidecar_for(sidecar):
+                    merged.update(parent.contents.loaded_dict)
+        merged = {key: value for key, value in merged.items() if key not in own_keys}
+        if not merged:
+            return []
+        def_dict = Sidecar(files=io.StringIO(json.dumps(merged)), name="inherited").get_def_dict(hed_schema)
+        return [def_dict] if def_dict.defs else []
 
     def validate_datafiles(self, hed_schema, extra_def_dicts=None, error_handler=None):
         """Validate the datafiles and return an error list.
@@ -377,6 +411,9 @@ class BidsFileGroup:
                 self.bad_files[file_path] = f"{file_path} violates BIDS naming convention for {str(sidecar_file.bad)}"
                 continue
             sidecar_file.set_contents(overwrite=False)
+            if sidecar_file.load_error:
+                self.bad_files[file_path] = f"{file_path} cannot be loaded: {sidecar_file.load_error}"
+                continue
             if sidecar_file.has_hed:
                 self.sidecar_dict[os.path.realpath(file_path)] = sidecar_file
                 self.has_hed = True

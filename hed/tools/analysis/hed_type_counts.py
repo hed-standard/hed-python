@@ -44,7 +44,7 @@ class HedTypeCount:
         for file in type_sum.get("files", {}).keys():
             self.files[file] = ""
         self.events_with_multiple_refs += type_sum["events_with_multiple_refs"]
-        self.max_refs_per_event = max(self.max_refs_per_event, type_sum["max_refs_per_event"])
+        self.max_refs_per_event = max(self.max_refs_per_event, type_sum["max_refs_per_event"] or 0)
         self._update_levels(type_sum.get("level_counts", {}))
 
     def to_dict(self):

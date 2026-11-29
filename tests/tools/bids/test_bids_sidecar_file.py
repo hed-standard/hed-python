@@ -1,5 +1,6 @@
 import json
 import os
+import tempfile
 import unittest
 
 from hed.models.sidecar import Sidecar
@@ -172,6 +173,20 @@ class Test(unittest.TestCase):
         self.assertFalse(BidsSidecarFile.is_hed(dict10), "is_hed returns False if HED key at third level")
         dict11 = {"a": "b", "c": {"d": {"f": {"HED_assembled": "g"}}}}
         self.assertFalse(BidsSidecarFile.is_hed(dict11), "is_hed returns False if HED_assembled key at third level")
+
+
+class TestSidecarLoadError(unittest.TestCase):
+    def test_load_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for text in ('{"a": ', "[1, 2]"):
+                path = os.path.join(tmp, "task-x_events.json")
+                with open(path, "w", encoding="utf-8") as fp:
+                    fp.write(text)
+                sidecar = BidsSidecarFile(path)
+                sidecar.set_contents()
+                self.assertIsNone(sidecar.contents)
+                self.assertFalse(sidecar.has_hed)
+                self.assertTrue(sidecar.load_error, text)
 
 
 if __name__ == "__main__":

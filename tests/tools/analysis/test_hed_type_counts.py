@@ -64,5 +64,20 @@ class Test(unittest.TestCase):
         self.assertTrue(face_type.level_counts["famous-face-cond"]["description"])
 
 
+class TestTypeCountNoEvents(unittest.TestCase):
+    def test_update_with_no_max(self):
+        count = HedTypeCount("var1", "condition-variable")
+        type_sum = {
+            "direct_references": 0,
+            "total_events": 0,
+            "events": 0,
+            "events_with_multiple_refs": 0,
+            "max_refs_per_event": None,
+            "level_counts": {},
+        }
+        count.update(type_sum, "f1")
+        self.assertEqual(count.max_refs_per_event, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
