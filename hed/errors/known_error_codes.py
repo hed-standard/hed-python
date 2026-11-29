@@ -24,11 +24,8 @@ known_error_codes = {
         "TAG_NOT_UNIQUE",
         "TAG_REQUIRES_CHILD",
         "TEMPORAL_TAG_ERROR",
-        "TILDES_UNSUPPORTED",
         "UNITS_INVALID",
-        "UNITS_MISSING",
         "VALUE_INVALID",
-        "VERSION_DEPRECATED",
     ],
     "schema_validation_errors": [
         "SCHEMA_ATTRIBUTE_INVALID",

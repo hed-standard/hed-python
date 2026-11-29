@@ -9,6 +9,8 @@ import warnings
 from collections import defaultdict
 from urllib.error import URLError
 
+from semantic_version import Version
+
 from hed.errors.exceptions import HedExceptions, HedFileError
 from hed.schema import hed_cache
 from hed.schema.hed_schema import HedSchema
@@ -471,6 +473,14 @@ def _resolve_version_path(xml_version, xml_folder=None):
         raise HedFileError(
             HedExceptions.SCHEMA_VERSION_INVALID,
             f"Invalid version format '{version_to_validate}': {validation_error}",
+            xml_version,
+        )
+    # A version specification may not name a standard schema earlier than 8.0.0 (specification 3.1.1,
+    # SCHEMA_LOAD_FAILED g; issue #1522).
+    if not library_name and Version(version_to_validate).major < 8:
+        raise HedFileError(
+            HedExceptions.SCHEMA_LOAD_FAILED,
+            f"Standard schema version '{version_to_validate}' is earlier than 8.0.0 and cannot be loaded.",
             xml_version,
         )
 

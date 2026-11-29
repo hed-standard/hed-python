@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from pandas import DataFrame
 
@@ -478,10 +479,11 @@ class HedSchema(HedSchemaBase):
         if schema_namespace and schema_namespace[-1] != ":":
             schema_namespace += ":"
 
-        if schema_namespace and not schema_namespace[:-1].isalpha():
+        # A namespace name is one or more ASCII letters (specification 3.1.1, SCHEMA_LOAD_FAILED h; issue #1522).
+        if schema_namespace and not re.fullmatch(r"[A-Za-z]+", schema_namespace[:-1]):
             raise HedFileError(
-                HedExceptions.SCHEMA_LIBRARY_INVALID,
-                "Schema namespace must contain only alpha characters",
+                HedExceptions.SCHEMA_LOAD_FAILED,
+                f"Schema namespace '{schema_namespace[:-1]}' must contain only ASCII letters",
                 self.filename,
             )
 

@@ -1130,6 +1130,9 @@ class FullHedString(TestHed):
         }
         self.validator_semantic(test_strings, expected_results, expected_errors, False)
 
+    # What the CHARACTER_INVALID message for a tilde says a HED string may never contain.
+    TILDE_ALLOWS = 'no HED string may contain [ ] ~ " or a control character (codes 0-31, 127-159)'
+
     def test_no_more_than_two_tildes(self):
         test_strings = {
             "noTildeGroup": "Event/Category/Initial context,(Item/Object/Vehicle/Train,Event/Category/Initial context)",
@@ -1150,46 +1153,52 @@ class FullHedString(TestHed):
         expected_issues = {
             "noTildeGroup": [],
             "oneTildeGroup": self.format_error(
-                ValidationErrors.TILDES_UNSUPPORTED,
+                ValidationErrors.CHARACTER_INVALID,
                 source_string=test_strings["oneTildeGroup"],
                 char_index=56,
                 char_set="forbidden",
                 code_point="U+007E",
+                allows=self.TILDE_ALLOWS,
             ),
             "twoTildeGroup": self.format_error(
-                ValidationErrors.TILDES_UNSUPPORTED,
+                ValidationErrors.CHARACTER_INVALID,
                 source_string=test_strings["twoTildeGroup"],
                 char_index=49,
                 char_set="forbidden",
                 code_point="U+007E",
+                allows=self.TILDE_ALLOWS,
             )
             + self.format_error(
-                ValidationErrors.TILDES_UNSUPPORTED,
+                ValidationErrors.CHARACTER_INVALID,
                 source_string=test_strings["twoTildeGroup"],
                 char_index=77,
                 char_set="forbidden",
                 code_point="U+007E",
+                allows=self.TILDE_ALLOWS,
             ),
             "invalidTildeGroup": self.format_error(
-                ValidationErrors.TILDES_UNSUPPORTED,
+                ValidationErrors.CHARACTER_INVALID,
                 source_string=test_strings["invalidTildeGroup"],
                 char_index=49,
                 char_set="forbidden",
                 code_point="U+007E",
+                allows=self.TILDE_ALLOWS,
             )
             + self.format_error(
-                ValidationErrors.TILDES_UNSUPPORTED,
+                ValidationErrors.CHARACTER_INVALID,
                 source_string=test_strings["invalidTildeGroup"],
                 char_index=77,
                 char_set="forbidden",
                 code_point="U+007E",
+                allows=self.TILDE_ALLOWS,
             )
             + self.format_error(
-                ValidationErrors.TILDES_UNSUPPORTED,
+                ValidationErrors.CHARACTER_INVALID,
                 source_string=test_strings["invalidTildeGroup"],
                 char_index=147,
                 char_set="forbidden",
                 code_point="U+007E",
+                allows=self.TILDE_ALLOWS,
             ),
         }
         self.validator_semantic(test_strings, expected_results, expected_issues, False)
