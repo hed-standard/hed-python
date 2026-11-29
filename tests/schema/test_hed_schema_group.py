@@ -1,7 +1,9 @@
 import os
 import unittest
 
-from hed.schema import HedSchemaGroup, load_schema
+from hed.errors import HedExceptions, HedFileError, ValidationErrors
+from hed.models import HedString
+from hed.schema import HedSchemaGroup, load_schema, load_schema_version
 
 
 class TestHedSchema(unittest.TestCase):
@@ -43,3 +45,27 @@ class TestHedSchema(unittest.TestCase):
 
         self.assertFalse(schema.get_tag_entry("Event", schema_namespace=None))
         self.assertTrue(schema.get_tag_entry("Event", schema_namespace=""))
+
+
+class TestNamespaceCase(unittest.TestCase):
+    """Namespace names are case-insensitive (specification 3.1.1, issue #1530)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.group = load_schema_version(["8.5.0", "ts:8.4.0"])
+
+    def codes(self, hed_string):
+        return [issue["code"] for issue in HedString(hed_string, self.group).validate()]
+
+    def test_prefix_in_other_case_found(self):
+        self.assertEqual(self.codes("TS:Red"), [])
+        self.assertIs(self.group.schema_for_namespace("TS:"), self.group.schema_for_namespace("ts:"))
+        self.assertEqual(self.group.valid_prefixes, ["", "ts:"])
+
+    def test_prefix_case_ignored_for_repeats(self):
+        self.assertEqual(self.codes("ts:Red, TS:Red"), [ValidationErrors.TAG_EXPRESSION_REPEATED])
+
+    def test_namespace_twice_in_differing_case(self):
+        with self.assertRaises(HedFileError) as context:
+            load_schema_version(["ts:8.5.0", "TS:8.4.0"])
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)

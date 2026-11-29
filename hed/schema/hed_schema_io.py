@@ -332,10 +332,14 @@ def parse_version_list(xml_version_list) -> dict:
         dict: A dictionary of version strings split by prefix.
     """
     out_versions = defaultdict(list)
+    spellings = {}
     for version in xml_version_list:
         schema_namespace = ""
         if version and ":" in version:
             schema_namespace, _, version = version.partition(":")
+        # Namespace names are case-insensitive (specification 3.1.1, issue #1530): ts: and TS: are one merge group,
+        # written as first seen.
+        schema_namespace = spellings.setdefault(schema_namespace.casefold(), schema_namespace)
 
         if not isinstance(version, str):
             raise HedFileError(

@@ -14,11 +14,6 @@ skip_tests = {
     # "tag-extension-invalid-bad-node-name": "Part of character invalid checking/didn't get to it yet",
     # "curly-braces-has-no-hed": "Need to fix issue #1006",
     # "character-invalid-non-printing appears": "Need to recheck how this is verified for textClass",
-    # Namespace prefixes are case-insensitive (hed-tests PR #109); hed-python compares them with case.
-    "standard-version-twice-in-namespace-differing-case": "Namespace prefixes are not yet case-insensitive",
-    "tag-expression-repeated-namespace-case": "Namespace prefixes are not yet case-insensitive",
-    "tag-namespace-prefix-case-insensitive": "Namespace prefixes are not yet case-insensitive",
-    "tag-namespace_prefix-with-colon-values": "Namespace prefixes are not yet case-insensitive",
 }
 
 
