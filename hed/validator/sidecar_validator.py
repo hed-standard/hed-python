@@ -74,7 +74,7 @@ class SidecarValidator:
         sidecar_def_dict = sidecar.get_def_dict(hed_schema=self._schema, extra_def_dicts=extra_def_dicts)
         hed_validator = HedValidator(self._schema, def_dicts=sidecar_def_dict, definitions_allowed=True)
 
-        issues += sidecar._extract_definition_issues
+        extraction_issues = sidecar._extract_definition_issues
         issues += sidecar_def_dict.issues
 
         # todo: Break this function up
@@ -123,9 +123,18 @@ class SidecarValidator:
 
             error_handler.pop_error_context()  # Column Name
         issues += self._check_definitions_bad_spot(definition_checks, error_handler, reported_definitions)
+        # Extracting the definitions validates each string that holds one, and the checks above validate it again,
+        # so an extraction issue is added only when those checks did not report it (issue #1528).
+        reported = {self._issue_key(issue) for issue in issues}
+        issues += [issue for issue in extraction_issues if self._issue_key(issue) not in reported]
         issues = sort_issues(issues)
 
         return issues
+
+    @staticmethod
+    def _issue_key(issue) -> tuple:
+        """Return what identifies an issue for duplicate removal: every field except the tag object it came from."""
+        return tuple(sorted((key, str(value)) for key, value in issue.items() if key != "source_tag"))
 
     def _validate_ref_combinations(self, hed_string, sidecar, def_dict, hed_validator, error_handler) -> list[dict]:
         """Check the required substitutions of the curly-brace references in one sidecar string.
