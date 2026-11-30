@@ -739,6 +739,10 @@ class HedSchema(HedSchemaBase):
         """Call to finish loading."""
         # Kludge - Reset this here so it recalculates while having all properties
         self._schema83 = None
+        # A schema finalized before (a merged-form base, a copied partner) may hold attribute lookups
+        # computed without the entries added since.
+        for section in self._sections.values():
+            section._attribute_cache = {}
         self._update_all_entries()
 
     def _update_all_entries(self):

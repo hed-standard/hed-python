@@ -95,13 +95,13 @@ class SchemaLoaderXML(SchemaLoader):
     def _read_prologue(self):
         prologue_elements = self._get_elements_by_name(xml_constants.PROLOGUE_ELEMENT)
         if len(prologue_elements) == 1:
-            return prologue_elements[0].text
+            return prologue_elements[0].text or ""
         return ""
 
     def _read_epilogue(self):
         epilogue_elements = self._get_elements_by_name(xml_constants.EPILOGUE_ELEMENT)
         if len(epilogue_elements) == 1:
-            return epilogue_elements[0].text
+            return epilogue_elements[0].text or ""
         return ""
 
     def _read_extras(self):
@@ -301,7 +301,7 @@ class SchemaLoaderXML(SchemaLoader):
 
                 if len(parts) != 2:
                     raise HedFileError(
-                        HedExceptions.HED_SCHEMA_INVALID,
+                        HedExceptions.SCHEMA_HEADER_INVALID,
                         "schemaLocation must contain exactly one namespace and location",
                         self.name,
                     )

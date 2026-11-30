@@ -145,8 +145,6 @@ def merge_group(spec: GroupSpec, load_partner: Callable[[str], HedSchema]) -> He
         result = spec.base._load()
     else:
         result = copy.deepcopy(load_partner(spec.partner))
-        for section in result._sections.values():
-            section._attribute_cache = {}
     if not spec.members:
         return result
     # Keep the partner this load used for the duplicate-row rule and the unmerged save (issue #1504): a copied

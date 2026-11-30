@@ -1327,3 +1327,46 @@ class TestVersionSpecificationLoadErrors(unittest.TestCase):
         self.assert_load_failed(["8.4.0", "v2:lang_1.1.0"])
         self.assert_load_failed(["8.4.0", "é:lang_1.1.0"])
         self.assertIsInstance(load_schema_version(["8.4.0", "la:lang_1.1.0"]), HedSchemaGroup)
+
+
+class TestMalformedSchemaInput(unittest.TestCase):
+    """Malformed or unusual input gives a HedFileError or loads, never an unrelated exception."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(hed_cache.INSTALLED_CACHE_LOCATION, "HED8.4.0.xml"), encoding="utf-8") as fp:
+            cls.xml = fp.read()
+
+    def test_schema_location_without_two_tokens(self):
+        bad = self.xml.replace("xsi:noNamespaceSchemaLocation=", "xsi:schemaLocation=", 1)
+        with self.assertRaises(HedFileError) as context:
+            from_string(bad, schema_format=".xml")
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_HEADER_INVALID)
+
+    def test_empty_prologue_and_epilogue(self):
+        # An empty prologue or epilogue is allowed (specification 3.1.4.2: it SHOULD hold an introduction).
+        start, end = self.xml.index("<prologue>"), self.xml.index("</prologue>")
+        text = self.xml[:start] + "<prologue></prologue>" + self.xml[end + len("</prologue>") :]
+        start, end = text.index("<epilogue>"), text.index("</epilogue>")
+        text = text[:start] + "<epilogue></epilogue>" + text[end + len("</epilogue>") :]
+        loaded = from_string(text, schema_format=".xml")
+        self.assertEqual(loaded.prologue, "")
+        self.assertEqual(loaded.epilogue, "")
+        self.assertNotEqual(loaded, load_schema_version("8.4.0"))
+        self.assertIsInstance(loaded.check_compliance(), list)
+        reloaded = from_string(loaded.get_as_xml_string(), schema_format=".xml")
+        self.assertEqual((reloaded.prologue, reloaded.epilogue), ("", ""))
+
+    def test_cache_url_into_folder_given_with_os_separators(self):
+        # The cache folder is taken from the target filename however its separators are written.
+        folder = tempfile.mkdtemp()
+        try:
+            source = os.path.join(hed_cache.INSTALLED_CACHE_LOCATION, "HED8.4.0.xml")
+            target = os.path.join(folder, "nested", "HED8.4.0.xml")
+            if os.sep == "\\":
+                target = target.replace("/", "\\")
+            result = hed_cache._cache_specific_url("file:///" + source.replace("\\", "/").lstrip("/"), target)
+            self.assertEqual(result, target)
+            self.assertTrue(os.path.isfile(target))
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)

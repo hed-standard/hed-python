@@ -336,6 +336,13 @@ class SchemaLoaderWiki(SchemaLoader):
                 unit_class_entry = self._create_entry(line_number, line, HedSectionKey.UnitClasses)
                 unit_class_entry = self._add_to_dict(line_number, line, unit_class_entry, HedSectionKey.UnitClasses)
             # This is a unit class unit
+            elif unit_class_entry is None:
+                self._add_fatal_error(
+                    line_number,
+                    line,
+                    "Unit line appears before any unit class.",
+                    HedExceptions.WIKI_LINE_START_INVALID,
+                )
             else:
                 unit_class_unit_entry = self._create_entry(line_number, line, HedSectionKey.Units)
                 self._add_to_dict(line_number, line, unit_class_unit_entry, HedSectionKey.Units)
@@ -430,7 +437,7 @@ class SchemaLoaderWiki(SchemaLoader):
 
         """
         count = 0
-        while row[count] == "*":
+        while count < len(row) and row[count] == "*":
             count += 1
         if count == 0:
             return 1
@@ -448,7 +455,7 @@ class SchemaLoaderWiki(SchemaLoader):
         """
         index1 = row.find(no_wiki_start_tag)
         index2 = row.find(no_wiki_end_tag)
-        if index1 == -1 ^ index2 == -1:  # XOR operation, true if exactly one of the conditions is true
+        if (index1 == -1) != (index2 == -1):  # exactly one of the two tags is present
             self._add_fatal_error(line_number, row, "Invalid or non matching <nowiki> tags found")
         elif index1 != -1 and index2 <= index1:
             self._add_fatal_error(line_number, row, "</nowiki> appears before <nowiki> on a line")

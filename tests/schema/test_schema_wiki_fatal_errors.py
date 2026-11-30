@@ -32,6 +32,10 @@ class TestHedSchema(unittest.TestCase):
             "malformed_line6.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
             "malformed_line7.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
             "empty_node.xml": HedExceptions.HED_SCHEMA_NODE_NAME_INVALID,
+            "nowiki_end_only.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
+            "nowiki_start_only.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
+            "asterisk_only_line.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
+            "unit_before_class.mediawiki": HedExceptions.WIKI_LINE_START_INVALID,
         }
 
         cls.expected_count = {
@@ -54,6 +58,10 @@ class TestHedSchema(unittest.TestCase):
             "malformed_line5.mediawiki": [9],
             "malformed_line6.mediawiki": [9, 10],
             "malformed_line7.mediawiki": [9, 10],
+            "nowiki_end_only.mediawiki": [9],
+            "nowiki_start_only.mediawiki": [9],
+            "asterisk_only_line.mediawiki": [9],
+            "unit_before_class.mediawiki": [20],
         }
 
     def test_invalid_schema(self):
