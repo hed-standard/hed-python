@@ -53,7 +53,11 @@ class ColumnMetadata:
         """
         if self._source is None or isinstance(self._source, str):
             return self._source
-        return self._source[self.column_name].get("HED", {})
+        entry = self._source[self.column_name]
+        # A top-level sidecar entry that is not an object (a plain string or number) has no HED.
+        if not isinstance(entry, dict):
+            return {}
+        return entry.get("HED", {})
 
     @property
     def source_dict(self) -> dict | str:

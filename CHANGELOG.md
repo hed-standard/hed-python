@@ -55,6 +55,22 @@
 - **The runtime dependency `inflect` is removed**; it formed unit plurals. ([#1517](https://github.com/hed-standard/hed-python/issues/1517))
 - **The packaged `character_sets.json` is refreshed** from hed-specification `main`: it drops the set `numeric`, which hedtools did not use.
 
+## Tabular files and sidecars
+
+- **Curly-brace assembly works on a DataFrame whose index does not start at 0**: `TabularInput(df, sidecar)` with an index such as `[5, 7]` assembled `nan` for every row whose annotation referenced another column.
+- **Assembling rows no longer changes the input's dataframe**: a categorical column of `TabularInput.dataframe` stayed `category` after `series_a` or `validate`.
+- **An empty cell of a DataFrame is a missing value**, stored as `n/a` as in a TSV file; a value column with `""` assembled `Label/` and failed validation.
+- **Sidecars are read and written as UTF-8** on every platform (they were read in the system encoding, which garbled non-ASCII text on Windows); so is `dataset_description.json` when looking up a dataset's schema.
+- **A sidecar top-level entry that is not an object** (`"note": "some text"`) no longer crashes validation and definition extraction.
+- **`BaseInput.shrink_defs` and `expand_defs` work** (they failed with `ModuleNotFoundError`). `TabularInput.reset_column_mapper` accepts a sidecar path, as the constructor does. `Sidecar[column]` returns the column's annotation (it returned an entry without its HED). A nested list given to `DefinitionDict` keeps the issues of every string, and its `TypeError` names the type of the bad item. ([#1535](https://github.com/hed-standard/hed-python/issues/1535))
+
+## BIDS datasets and summaries
+
+- **A sidecar is validated with the definitions it inherits**: `BidsDataset.validate` reported DEF_INVALID for a `Def` in a subject-level sidecar whose definition is in a sidecar above it.
+- **A sidecar file that cannot be loaded is listed in `bad_files`** of its file group and of `BidsDataset` (it was skipped without notice); `BidsDataset.bad_files` was always empty. A sidecar whose JSON is not an object raises `HedFileError` (`CANNOT_PARSE_JSON`) instead of `TypeError` or `ValueError`. `BidsDataset.get_summary` works when the dataset has no valid schema.
+- **`TabularSummary` counts a file's values as written**: from a file it dropped `n/a` and counted `1` as `1.0`, unlike a summary of the same data in memory. A summary read back with `extract_summary` keeps its categorical limit (the text `"None"` or `"10"` was used as the limit), and `make_combined_dicts` accepts a `FileDictionary`.
+- **Tag counts keep the values of each tag** (`HedTagCounts` lost them on every merge); `HedTypeCount.update` accepts a summary with no events; `EventsChecker.get_error_lines` keeps line 0; `annotation_util.merge_hed_dict` accepts entries without `HED`; the events summary filters `Data-source-type` (it was misspelled). ([#1537](https://github.com/hed-standard/hed-python/issues/1537))
+
 # Release 1.3.0 October 23, 2026
 
 This release implements HED specification 4.0.0 (reserved tags, column names and padded values, tag-extension rules, value-text and character sets, BIDS date-times, compound units) and bundles HED 8.5.0. Many annotations that passed under 1.2.0 now give errors, and tabular validation reports issues differently: read the upgrade notes first. Runtime dependencies and supported Python versions (3.10 and later) are unchanged.

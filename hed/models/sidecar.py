@@ -38,7 +38,7 @@ class Sidecar:
     def __getitem__(self, column_name):
         if column_name not in self.loaded_dict:
             return None
-        return ColumnMetadata(name=column_name)
+        return ColumnMetadata(name=column_name, source=self.loaded_dict)
 
     @property
     def all_hed_columns(self) -> list[str]:
@@ -99,7 +99,7 @@ class Sidecar:
             save_filename (str): Path to save file.
 
         """
-        with open(save_filename, "w") as fp:
+        with open(save_filename, "w", encoding="utf-8") as fp:
             json.dump(self.loaded_dict, fp, indent=4)
 
     def get_as_json_string(self) -> str:
@@ -126,7 +126,7 @@ class Sidecar:
             if not self.name:
                 self.name = file
             try:
-                with open(file) as fp:
+                with open(file, encoding="utf-8") as fp:
                     return self._load_json_file(fp)
             except OSError as e:
                 raise HedFileError(HedExceptions.FILE_NOT_FOUND, e.strerror, file) from e
@@ -186,12 +186,19 @@ class Sidecar:
             fp (File-like): The JSON source stream.
 
         Raises:
-            HedFileError: If the file cannot be parsed.
+            HedFileError: If the file cannot be parsed or does not hold a JSON object.
         """
         try:
-            return json.load(fp)
-        except (json.decoder.JSONDecodeError, AttributeError) as e:
+            loaded = json.load(fp)
+        except (json.decoder.JSONDecodeError, AttributeError, UnicodeDecodeError) as e:
             raise HedFileError(HedExceptions.CANNOT_PARSE_JSON, str(e), self.name) from e
+        if not isinstance(loaded, dict):
+            raise HedFileError(
+                HedExceptions.CANNOT_PARSE_JSON,
+                f"A sidecar must be a JSON object, not {type(loaded).__name__}",
+                self.name,
+            )
+        return loaded
 
     def _extract_definitions(self, hed_schema, error_handler=None) -> "DefinitionDict":
         """Gather and validate definitions in metadata.
@@ -211,6 +218,9 @@ class Sidecar:
         self._extract_definition_issues = []
         if hed_schema:
             for column_data in self:
+                # A top-level entry that is not a column annotation (a plain string or number) has no HED.
+                if column_data.column_type == ColumnType.Ignore:
+                    continue
                 error_handler.push_error_context(ErrorContext.SIDECAR_COLUMN_NAME, column_data.column_name)
                 hed_strings = column_data.get_hed_strings()
                 for key_name, hed_string in hed_strings.items():

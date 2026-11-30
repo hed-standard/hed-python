@@ -18,6 +18,7 @@ class BidsDataset:
         root_path (str):  Real root path of the BIDS dataset.
         schema (HedSchema or HedSchemaGroup):  The schema used for evaluation.
         file_groups (dict):  A dictionary of BidsFileGroup objects with a given file suffix.
+        bad_files (list):  Messages for the files of the file groups that were skipped (bad name, unreadable).
 
     """
 
@@ -64,7 +65,7 @@ class BidsDataset:
 
         logger.info("Setting up file groups...")
         self.file_groups = self._set_file_groups()
-        self.bad_files = []
+        self.bad_files = [message for group in self.file_groups.values() for message in group.bad_files.values()]
 
         logger.info(
             f"BidsDataset initialized with {len(self.file_groups)} file groups: {list(self.file_groups.keys())}"
@@ -129,7 +130,7 @@ class BidsDataset:
         """Return an abbreviated summary of the dataset."""
         summary = {
             "dataset": self.root_path,
-            "hed_schema_versions": self.schema.get_schema_versions(),
+            "hed_schema_versions": self.schema.get_schema_versions() if self.schema else None,
             "file_group_types": f"{str(list(self.file_groups.keys()))}",
         }
         return summary

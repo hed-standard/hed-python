@@ -525,5 +525,22 @@ class Test(unittest.TestCase):
         self.assertEqual(cat_dict["HED"]["show_face"], "Blue,Red")
 
 
+class TestMergeHedDictWithoutHed(unittest.TestCase):
+    def test_entries_without_hed(self):
+        sidecar = {"a": {"HED": {"x": "Red"}}, "b": {"HED": "Label/#"}}
+        annotation_util.merge_hed_dict(sidecar, {"a": {"Levels": {"x": "the x"}}, "b": {"Description": "a value"}})
+        self.assertEqual(sidecar["a"], {"HED": {"x": "Red"}, "Levels": {"x": "the x"}})
+        self.assertEqual(sidecar["b"], {"HED": "Label/#", "Description": "a value"})
+
+
+class TestEventsSummaryFilteredTags(unittest.TestCase):
+    def test_data_source_type_spelled_right(self):
+        from hed.tools.analysis.events_summary import EventsSummary
+
+        schema = hedschema.load_schema_version("8.4.0")
+        self.assertIn("data-source-type", EventsSummary.FILTERED_TAGS)
+        self.assertTrue(schema.get_tag_entry("data-source-type"))
+
+
 if __name__ == "__main__":
     unittest.main()

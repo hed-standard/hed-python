@@ -66,6 +66,8 @@ class TabularInput(BaseInput):
             sidecar (str or [str] or Sidecar or [Sidecar]): A list of json filenames to pull sidecar info from.
 
         """
+        if sidecar and not isinstance(sidecar, Sidecar):
+            sidecar = Sidecar(sidecar)
         new_mapper = ColumnMapper(sidecar=sidecar, optional_tag_columns=[self.HED_COLUMN_NAME])
         self._sidecar = sidecar
 

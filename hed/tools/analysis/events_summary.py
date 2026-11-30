@@ -105,7 +105,7 @@ class EventsSummary:
         "spatial-property",
         "temporal-property",
         "spectral-property",
-        "dara-source-type",
+        "data-source-type",
         "data-value",
         "categorical-value",
         "categorical-class-value",

@@ -373,7 +373,7 @@ class EventsChecker:
             if code not in error_lines:
                 error_lines[code] = []
             line = issue.get("ec_line")
-            if line:
+            if line is not None:
                 error_lines[code].append(line)
         for key, value in error_lines.items():
             error_lines[key] = set(value)

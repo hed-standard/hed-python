@@ -216,5 +216,21 @@ class TestDefinitionDict(TestDefBase):
         self.assertEqual(len(def_dict2.defs), 1)
 
 
+class TestDefinitionDictInput(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.hed_schema = load_schema_version("8.4.0")
+
+    def test_nested_list_keeps_every_issue(self):
+        defs = DefinitionDict([["(Definition/B, (Blechx))", "(Definition/A, (Red))"]], self.hed_schema)
+        self.assertEqual(sorted(defs.defs), ["a"])
+        self.assertEqual([issue["code"] for issue in defs.issues], [ValidationErrors.TAG_INVALID])
+
+    def test_bad_type_names_the_item(self):
+        with self.assertRaises(TypeError) as context:
+            DefinitionDict([5], self.hed_schema)
+        self.assertIn("int", str(context.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

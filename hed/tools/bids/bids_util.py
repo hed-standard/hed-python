@@ -4,6 +4,7 @@ import json
 import os
 
 import hed.schema.hed_schema_io as hed_schema_io
+from hed.errors.exceptions import HedFileError
 from hed.tools.util.io_util import get_full_extension
 
 
@@ -19,11 +20,11 @@ def get_schema_from_description(root_path):
     """
     try:
         description_path = os.path.abspath(os.path.join(root_path, "dataset_description.json"))
-        with open(description_path) as fp:
+        with open(description_path, encoding="utf-8") as fp:
             dataset_description = json.load(fp)
             version = dataset_description.get("HEDVersion", None)
             return hed_schema_io.load_schema_version(version)
-    except Exception:
+    except (OSError, ValueError, HedFileError):
         return None
 
 

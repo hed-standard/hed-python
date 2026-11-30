@@ -145,8 +145,6 @@ class HedTagCounts:
             self.tag_dict[tag].events = self.tag_dict[tag].events + count.events
             for file in count.files:
                 self.tag_dict[tag].files[file] = ""
-            if not self.tag_dict[tag].value_dict:
-                continue
             for value, val_count in count.value_dict.items():
                 if value in self.tag_dict[tag].value_dict:
                     self.tag_dict[tag].value_dict[value] = self.tag_dict[tag].value_dict[value] + val_count

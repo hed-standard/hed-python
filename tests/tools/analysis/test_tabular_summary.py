@@ -1,4 +1,5 @@
 import os
+import tempfile
 import unittest
 
 from hed.errors.exceptions import HedFileError
@@ -613,6 +614,42 @@ class TestSkipColsDeduplication(unittest.TestCase):
 
         self.assertEqual(tab_dedup.categorical_info.keys(), tab_duped.categorical_info.keys())
         self.assertNotIn("event_type", tab_duped.categorical_info)
+
+
+class TestTabularSummaryFixes(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "sub-01_task-x_events.tsv")
+        with open(self.path, "w", encoding="utf-8") as fp:
+            fp.write("onset\tduration\ttrial_type\tresponse\n1.0\tn/a\tgo\t1\n2.0\tn/a\tn/a\t2\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_file_counts_values_as_written(self):
+        from_file = TabularSummary()
+        from_file.update(self.path)
+        categorical = from_file.get_summary()["Categorical columns"]
+        self.assertEqual(categorical["duration"], {"n/a": [2, 1]})
+        self.assertEqual(categorical["response"], {"1": [1, 1], "2": [1, 1]})
+        self.assertIn("n/a", categorical["trial_type"])
+
+    def test_categorical_limit_round_trip(self):
+        for limit in (None, 5):
+            summary = TabularSummary(categorical_limit=limit)
+            summary.update(self.path)
+            restored = TabularSummary.extract_summary(summary.get_summary(as_json=True))
+            self.assertEqual(restored.categorical_limit, limit)
+            restored.update(self.path)
+        old = TabularSummary.extract_summary({"Categorical limit": "None"})
+        self.assertIsNone(old.categorical_limit)
+        self.assertEqual(TabularSummary.extract_summary({"Categorical limit": "7"}).categorical_limit, 7)
+
+    def test_combined_dicts_from_file_dictionary(self):
+        file_dict = FileDictionary("events", [self.path], key_indices=(0, 1))
+        summary_all, summary_dict = TabularSummary.make_combined_dicts(file_dict)
+        self.assertEqual(summary_all.total_events, 2)
+        self.assertEqual(list(summary_dict), ["sub-01_task-x"])
 
 
 if __name__ == "__main__":
