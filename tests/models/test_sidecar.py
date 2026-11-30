@@ -200,10 +200,6 @@ class Test(unittest.TestCase):
         self.assertTrue(all("ec_filename" not in issue for issue in issues))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestSidecarModelFixes(unittest.TestCase):
     """Crashes and wrong results on legal sidecars (2026-10 code review)."""
 
@@ -235,3 +231,7 @@ class TestSidecarModelFixes(unittest.TestCase):
         sidecar = Sidecar(io.StringIO('{"a": {"HED": {"x": "Red"}}}'))
         self.assertEqual(sidecar["a"].hed_dict, {"x": "Red"})
         self.assertIsNone(sidecar["missing"])
+
+
+if __name__ == "__main__":
+    unittest.main()

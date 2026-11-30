@@ -192,10 +192,6 @@ class Test(unittest.TestCase):
                     TabularInput(file=self.events_path, sidecar=invalid_input)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestModelFixes(unittest.TestCase):
     """Wrong results and crashes on legal input in the models (2026-10 code review)."""
 
@@ -259,3 +255,7 @@ class TestModelFixes(unittest.TestCase):
         self.assertEqual(table.dataframe["HED"].tolist(), ["Def/D"])
         table.expand_defs(self.hed_schema, defs)
         self.assertEqual(table.dataframe["HED"].tolist(), ["(Def-expand/D,(Red))"])
+
+
+if __name__ == "__main__":
+    unittest.main()

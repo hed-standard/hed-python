@@ -216,10 +216,6 @@ class TestDefinitionDict(TestDefBase):
         self.assertEqual(len(def_dict2.defs), 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestDefinitionDictInput(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -234,3 +230,7 @@ class TestDefinitionDictInput(unittest.TestCase):
         with self.assertRaises(TypeError) as context:
             DefinitionDict([5], self.hed_schema)
         self.assertIn("int", str(context.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

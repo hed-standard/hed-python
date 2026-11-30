@@ -29,6 +29,17 @@ class TestGetSchemaFromDescription(unittest.TestCase):
         # The actual schema loading is tested elsewhere
         self.assertIsNotNone(result)
 
+    def test_non_ascii_description_read_as_utf8(self):
+        """A UTF-8 description with non-ASCII text loads its HEDVersion on every platform."""
+        desc_file = os.path.join(self.test_dir, "dataset_description.json")
+        # The UTF-8 bytes of "Á" (C3 81) cannot be decoded as cp1252, the Windows default.
+        description = {"Name": "CafÁ été", "HEDVersion": "8.4.0"}
+        with open(desc_file, "w", encoding="utf-8") as f:
+            json.dump(description, f, ensure_ascii=False)
+        result = get_schema_from_description(self.test_dir)
+        self.assertIsNotNone(result)
+        self.assertEqual(result.version, "8.4.0")
+
     def test_missing_file(self):
         """Test that a missing dataset_description.json returns None"""
         # Use empty temp directory (no dataset_description.json)
