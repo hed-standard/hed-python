@@ -75,7 +75,8 @@ def load_schema(hed_path, schema_namespace=None, schema=None, name=None, xml_fol
             Alternatively, you can point to a directory containing the .tsv files.
         schema_namespace (str or None): The name_prefix all tags in this schema will accept.
         schema (HedSchema or None): Deprecated; removal scheduled for 2.0.0. A HED schema to parse
-            this file into (it must be a with-standard schema with the same value). Combine
+            this file into (it must be a with-standard schema with the same value). The passed
+            schema is copied, not changed. Combine
             schemas with a version list in load_schema_version instead.
         name (str or None): User supplied identifier for this schema
         xml_folder (str or None): Folder searched first for the standard schema partner of an
@@ -145,7 +146,8 @@ def from_string(
             Allowed normal values: .mediawiki, .xml, .json
         schema_namespace (str, None):  The name_prefix all tags in this schema will accept.
         schema (HedSchema or None): Deprecated; removal scheduled for 2.0.0. A HED schema to parse
-            this file into (it must be a with-standard schema with the same value). Combine
+            this file into (it must be a with-standard schema with the same value). The passed
+            schema is copied, not changed. Combine
             schemas with a version list in load_schema_version instead.
         name (str or None): User supplied identifier for this schema
         xml_folder (str or None): Folder searched first for the standard schema partner of an

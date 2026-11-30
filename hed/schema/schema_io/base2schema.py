@@ -1,5 +1,6 @@
 """Abstract base class for loading HED schema files into HedSchema objects."""
 
+import copy
 from abc import ABC, abstractmethod
 
 from hed.errors.exceptions import HedExceptions, HedFileError
@@ -55,7 +56,8 @@ class SchemaLoader(ABC):
         if not schema:
             self._schema = HedSchema()
         else:
-            self._schema = schema
+            # Work on a copy: the passed schema may be the shared object that load_schema_version caches.
+            self._schema = copy.deepcopy(schema)
             self.appending_to_schema = True
             if not self._schema.with_standard:
                 raise HedFileError(

@@ -331,6 +331,43 @@ class TestMergeGroups(unittest.TestCase):
             _load_schema_version.cache_clear()
             shutil.rmtree(folder, ignore_errors=True)
 
+    def test_merged_base_sees_unit_modifier_of_later_member(self):
+        # A merged-form base was finalized when it was read; finalizing the group must not reuse its cached
+        # attribute lookups, or a unit modifier added by a later member never reaches the units.
+        library = "\n".join(
+            [
+                'HED library="testmod" version="1.0.0" withStandard="8.5.0" unmerged="True"',
+                "'''Prologue'''",
+                "!# start schema",
+                "'''Testmod-item''' <nowiki>[A tag of the test library.]</nowiki>",
+                "!# end schema",
+                "'''Unit classes'''",
+                "'''Unit modifiers'''",
+                "* huge <nowiki>{SIUnitModifier, conversionFactor=1000}[A test multiple.]</nowiki>",
+                "'''Value classes'''",
+                "'''Schema attributes'''",
+                "'''Properties'''",
+                "'''Epilogue'''",
+                "!# end hed",
+            ]
+        )
+        folder = tempfile.mkdtemp()
+        try:
+            from_string(library, schema_format=".mediawiki", xml_folder=XML_FOLDER).save_as_xml(
+                os.path.join(folder, "HED_testmod_1.0.0.xml"), save_merged=False
+            )
+            self._load(["testconflict_2.0.0"]).save_as_xml(
+                os.path.join(folder, "HED_testconflict_2.0.0.xml"), save_merged=True
+            )
+            _load_schema_version.cache_clear()
+            merged = load_schema_version(["testconflict_2.0.0", "testmod_1.0.0"], xml_folder=folder)
+            modifiers = merged.unit_modifiers.get_entries_with_attribute(HedKey.SIUnitModifier)
+            self.assertIn("huge", [entry.name for entry in modifiers])
+            self.assertIn("hugesecond", merged.units["second"].derivative_units)
+        finally:
+            _load_schema_version.cache_clear()
+            shutil.rmtree(folder, ignore_errors=True)
+
     def test_prepass_fails_before_parsing_bodies(self):
         loaders = [
             SchemaLoaderXML(os.path.join(FIXTURE_DIR, "HED_testconflict_2.0.0.xml")),

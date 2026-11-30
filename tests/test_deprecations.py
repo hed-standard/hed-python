@@ -19,8 +19,8 @@ import hed
 from hed.errors.error_types import SchemaAttributeErrors
 from hed.models.base_input import BaseInput
 from hed.models.column_mapper import ColumnMapper
-from hed.schema import load_schema
-from hed.schema.hed_schema_io import from_string
+from hed.schema import hed_cache, load_schema, load_schema_version
+from hed.schema.hed_schema_io import _load_schema_version, from_string
 from hed.schema.schema_io.base2schema import SchemaLoader
 from hed.tools.util import data_util
 from hed.validator import SpreadsheetValidator
@@ -116,6 +116,25 @@ class TestSchemaParameterDeprecation(unittest.TestCase):
         self.assertTrue(any(issubclass(w.category, DeprecationWarning) for w in caught))
         self.assertIsNotNone(appended.get_tag_entry("Clash-one"))
         self.assertIsNotNone(appended.get_tag_entry("Object-one"))
+        self.assertIsNone(base.get_tag_entry("Clash-one"))
+
+    def test_schema_parameter_leaves_cached_schema_unchanged(self):
+        # load_schema_version returns one shared object per version; appending into it would change every
+        # later load of that version in the process.
+        try:
+            base = load_schema_version("lang_1.0.0")
+            before = (base.version, len(base.tags.all_names))
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", DeprecationWarning)
+                appended = load_schema(
+                    os.path.join(hed_cache.INSTALLED_CACHE_LOCATION, "HED_score_2.0.0.xml"), schema=base
+                )
+            self.assertEqual(appended.version, "lang_1.0.0,score_2.0.0")
+            self.assertEqual((base.version, len(base.tags.all_names)), before)
+            again = load_schema_version("lang_1.0.0")
+            self.assertEqual((again.version, len(again.tags.all_names)), before)
+        finally:
+            _load_schema_version.cache_clear()
 
     def test_no_warning_without_schema_parameter(self):
         with warnings.catch_warnings(record=True) as caught:

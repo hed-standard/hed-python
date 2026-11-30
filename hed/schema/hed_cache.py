@@ -1086,7 +1086,7 @@ def _cache_hed_version(version, library_name, version_info, cache_folder):
 
 def _cache_specific_url(source_url, cache_filename):
     """Copies a specific url to the cache at the given filename"""
-    cache_folder = cache_filename.rpartition("/")[0]
+    cache_folder = os.path.dirname(cache_filename)
     os.makedirs(cache_folder, exist_ok=True)
     temp_filename = url_to_file(source_url)
     if temp_filename:
