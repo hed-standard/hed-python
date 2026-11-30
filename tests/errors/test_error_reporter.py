@@ -370,3 +370,20 @@ class TestSeparateIssues(unittest.TestCase):
         errors, warnings = separate_issues(issues)
         self.assertEqual(len(errors), 1, "Issue missing severity should default to ERROR")
         self.assertEqual(len(warnings), 1)
+
+
+class TestContextAddedTwice(unittest.TestCase):
+    """Adding context to an issue a second time does not repeat its span text."""
+
+    def test_span_text_added_once(self):
+        hed_schema = load_schema_version("8.4.0")
+        hed_string = HedString("Item/MyExt, Red", hed_schema)
+        error_handler = ErrorHandler(check_for_warnings=True)
+        error_handler.push_error_context(ErrorContext.HED_STRING, hed_string)
+        issues = ErrorHandler.format_error(
+            ValidationErrors.TAG_EXTENDED, tag=hed_string.children[0], index_in_tag=4, index_in_tag_end=10
+        )
+        error_handler.add_context_and_filter(issues)
+        error_handler.add_context_and_filter(issues)
+        self.assertEqual(issues[0]["message"].count("Problem spans string indexes"), 1)
+        self.assertEqual((issues[0]["char_index"], issues[0]["char_index_end"]), (4, 10))

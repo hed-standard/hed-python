@@ -63,9 +63,9 @@ class HedValidator:
         error_handler.add_context_and_filter(issues)
         if error_reporter.check_for_any_errors(issues):
             return issues
-        issues += self.run_full_string_checks(hed_string)
-        error_handler.add_context_and_filter(issues)
-        return issues
+        new_issues = self.run_full_string_checks(hed_string)
+        error_handler.add_context_and_filter(new_issues)
+        return issues + new_issues
 
     def run_basic_checks(self, hed_string, allow_placeholders) -> list[dict]:
         """Run basic validation checks on a HED string.
@@ -288,12 +288,18 @@ class HedValidator:
         elif original_tag.is_value_class_tag() or original_tag.is_takes_value_tag():
             # A placeholder without a valueClass takes textClass values, whose character set is value-text
             # (specification 3.1.4.6 and 2.2).
-            issues += self._unit_validator.check_tag_value_class_valid(
-                original_tag, validate_text, report_as=report_as, index_offset=index_offset
+            issues += self._unit_validator.report_errors_as(
+                self._unit_validator.check_tag_value_class_valid(
+                    original_tag, validate_text, report_as=report_as, index_offset=index_offset
+                ),
+                error_code,
             )
         elif original_tag.extension:
-            issues += self._char_validator.check_for_invalid_extension_chars(
-                original_tag, validate_text, index_offset=index_offset
+            issues += self._unit_validator.report_errors_as(
+                self._char_validator.check_for_invalid_extension_chars(
+                    original_tag, validate_text, index_offset=index_offset
+                ),
+                error_code,
             )
 
         return issues
@@ -326,7 +332,13 @@ class HedValidator:
                 validation_issues += self._tag_validator.run_individual_tag_validators(
                     hed_tag, allow_placeholders=allow_placeholders, is_definition=is_definition
                 )
-                if (
+                # When placeholders are not allowed, the tag validator has reported each # outside a definition
+                # as PLACEHOLDER_INVALID; the value checks below would report the same # again. Only units
+                # written after it are still checked.
+                placeholder_reported = not allow_placeholders and not is_definition and "#" in hed_tag.extension
+                if placeholder_reported:
+                    validation_issues += self._validate_units_after_reported_placeholder(hed_tag)
+                elif (
                     hed_tag.short_base_tag == DefTagNames.DEF_KEY
                     or hed_tag.short_base_tag == DefTagNames.DEF_EXPAND_KEY
                 ):
@@ -344,6 +356,25 @@ class HedValidator:
                     validation_issues += self.validate_units(hed_tag, allow_placeholders=allow_placeholders)
 
         return validation_issues
+
+    def _validate_units_after_reported_placeholder(self, hed_tag) -> list[dict]:
+        """Report bad units in a tag whose # has already been reported as PLACEHOLDER_INVALID.
+
+        Parameters:
+            hed_tag (HedTag): A tag with # in its extension, in a string that does not allow placeholders.
+
+        Returns:
+            list[dict]: UNITS_INVALID for ``Acceleration/# fish``; nothing for ``Label/#``, ``Def/Acc/#`` or
+                ``Acceleration/# m-per-s^2``, whose only problem is the # already reported.
+        """
+        if hed_tag.short_base_tag in (DefTagNames.DEF_KEY, DefTagNames.DEF_EXPAND_KEY):
+            return []
+        if not hed_tag.is_unit_class_tag():
+            return []
+        stripped_value, _ = hed_tag.get_stripped_unit_value(hed_tag.extension)
+        if stripped_value:
+            return []
+        return self.validate_units(hed_tag)
 
     @staticmethod
     def _placeholder_not_whole_value(hed_tag) -> bool:

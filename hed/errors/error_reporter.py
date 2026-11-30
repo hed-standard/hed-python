@@ -411,6 +411,9 @@ class ErrorHandler:
     @staticmethod
     def _update_error_with_char_pos(error_object):
         # This part is optional as you can always generate these as needed.
+        # An issue that already has its span keeps it, so adding context twice does not repeat the span text.
+        if "char_index" in error_object:
+            return
         start, end = ErrorHandler._get_tag_span_to_error_object(error_object)
         if start is not None:
             # silence warning in pycharm

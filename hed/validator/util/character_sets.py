@@ -53,6 +53,11 @@ class CharacterSets:
         self.tag_chars = list(hed_string.get("tag_chars", {}).get("sets", ["name"]))
         self.declaration_wins_from = data.get("declaration_wins_from", {}).get("standard_version", "8.5.0")
         self._regex_cache = {}
+        # is_forbidden runs once per character of every string validated, so the listed characters and every
+        # character of the listed code ranges are put in one set here, once.
+        self._forbidden_all = frozenset(self.forbidden_characters) | frozenset(
+            chr(code) for low, high in self.forbidden_code_ranges for code in range(low, high + 1)
+        )
 
     @classmethod
     def load(cls):
@@ -196,10 +201,7 @@ class CharacterSets:
         listed ranges. The ranges are the file's contract, not ``str.isprintable()``, which also rejects
         characters such as U+00A0 that the ``nonascii`` set accepts.
         """
-        if character in self.forbidden_characters:
-            return True
-        code = ord(character)
-        return any(low <= code <= high for low, high in self.forbidden_code_ranges)
+        return character in self._forbidden_all
 
     def describe_forbidden(self) -> str:
         """Say what a HED string may never contain, for an error message."""

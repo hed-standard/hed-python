@@ -79,6 +79,8 @@ class SidecarValidator:
 
         # todo: Break this function up
         all_ref_columns = sidecar.get_column_refs()
+        # The annotations of every column, built once: each string with references substitutes from them.
+        refs_strings = {data.column_name: list(data.get_hed_strings()) for data in sidecar}
         definition_checks = {}
         reported_definitions = set()
         for column_data in sidecar:
@@ -116,7 +118,7 @@ class SidecarValidator:
                 # Only do full string checks on full columns, not partial ref columns.
                 if not is_ref_column:
                     issues += self._validate_ref_combinations(
-                        hed_string, sidecar, sidecar_def_dict, hed_validator, error_handler
+                        hed_string, refs_strings, sidecar_def_dict, hed_validator, error_handler
                     )
                 if len(hed_strings) > 1:
                     error_handler.pop_error_context()  # Category key
@@ -136,12 +138,14 @@ class SidecarValidator:
         """Return what identifies an issue for duplicate removal: every field except the tag object it came from."""
         return tuple(sorted((key, str(value)) for key, value in issue.items() if key != "source_tag"))
 
-    def _validate_ref_combinations(self, hed_string, sidecar, def_dict, hed_validator, error_handler) -> list[dict]:
+    def _validate_ref_combinations(
+        self, hed_string, refs_strings, def_dict, hed_validator, error_handler
+    ) -> list[dict]:
         """Check the required substitutions of the curly-brace references in one sidecar string.
 
         Parameters:
             hed_string (str): The sidecar string, with its curly-brace references.
-            sidecar (Sidecar): The sidecar the string belongs to.
+            refs_strings (dict): Column name -> list of that column's annotations (a value column's template).
             def_dict (DefinitionDict): The definitions of the sidecar.
             hed_validator (HedValidator): The validator for the full-string checks.
             error_handler (ErrorHandler): The error handler, with the sidecar column and key context pushed.
@@ -166,7 +170,6 @@ class SidecarValidator:
         """
         # replace_ref replaces every occurrence of a reference at once, so each name is one substitution.
         refs = list(dict.fromkeys(COLUMN_REF_PATTERN.findall(hed_string)))
-        refs_strings = {data.column_name: list(data.get_hed_strings()) for data in sidecar}
         filled = [refs_strings.get(ref, []) if ref != "HED" else [] for ref in refs]
         # One column filled at a time; None stands for the removal of a reference. The substitutions without
         # a removal (one referenced column) go first, so a repeat they find is reported with their string.

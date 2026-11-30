@@ -520,3 +520,13 @@ class TestDefinitionErrorsReportedOnce(unittest.TestCase):
             self.sidecar_codes("(Definition/Old, (Red)), (Definition/Old, (Blue))"), ["DEFINITION_INVALID"]
         )
         self.assertEqual(self.sidecar_codes("(Definition/A/B, (Red))"), ["DEFINITION_INVALID"])
+
+    def test_warning_in_definition_string_once(self):
+        # Context added twice used to repeat the span text, so the copy from definition extraction no longer
+        # matched the issue already reported and both were kept.
+        hed_string = "(Definition/D, (Item/OtherExt))"
+        sidecar = Sidecar(io.StringIO(self.sidecar_json(hed_string)))
+        issues = sidecar.validate(self.hed_schema, error_handler=ErrorHandler(check_for_warnings=True))
+        extended = [issue for issue in issues if issue["code"] == "TAG_EXTENDED"]
+        self.assertEqual(len(extended), 1)
+        self.assertEqual(extended[0]["message"].count("Problem spans string indexes"), 1)

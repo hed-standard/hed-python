@@ -526,14 +526,6 @@ class IndividualHedTagsShort(TestHed):
                 index_in_tag=13,
                 index_in_tag_end=14,
                 actual_error=ValidationErrors.PLACEHOLDER_INVALID,
-            )
-            + self.format_error(
-                ValidationErrors.INVALID_VALUE_CLASS_VALUE,
-                tag=0,
-                index_in_tag=0,
-                index_in_tag_end=24,
-                value_class="numericClass",
-                rule=NUMERIC_RULE,
             ),
             "placeholderWithInvalidUnits": self.format_error(
                 ValidationErrors.INVALID_TAG_CHARACTER,
@@ -549,14 +541,6 @@ class IndividualHedTagsShort(TestHed):
                 index_in_tag=13,
                 index_in_tag_end=14,
                 actual_error=ValidationErrors.PLACEHOLDER_INVALID,
-            )
-            + self.format_error(
-                ValidationErrors.INVALID_VALUE_CLASS_VALUE,
-                tag=0,
-                index_in_tag=0,
-                index_in_tag_end=14,
-                value_class="numericClass",
-                rule=NUMERIC_RULE,
             ),
         }
 
@@ -1424,7 +1408,7 @@ class TestSlashesAndBlanksInValues(unittest.TestCase):
                 "Description//abc": [],
                 "Description/a/": [],
                 "Label/a//b": [ValidationErrors.CHARACTER_INVALID],
-                "Def/Acc/4.5/": [ValidationErrors.DEF_INVALID, ValidationErrors.VALUE_INVALID],
+                "Def/Acc/4.5/": [ValidationErrors.DEF_INVALID],
             }
         )
 
