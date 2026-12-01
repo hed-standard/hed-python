@@ -112,7 +112,7 @@ class TestComplianceSummary(unittest.TestCase):
         sv = SchemaValidator(test_schema, ErrorHandler())
         issues = sv.check_duplicate_hed_ids()
         codes = [i["code"] for i in issues]
-        self.assertIn("SCHEMA_ATTRIBUTE_VALUE_INVALID", codes)
+        self.assertIn("SCHEMA_HED_ID_INVALID", codes)
 
     def test_summary_sections_tracked(self):
         """Character and attribute checks should list all 7 schema sections."""
