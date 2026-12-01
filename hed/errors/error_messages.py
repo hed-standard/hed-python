@@ -508,7 +508,18 @@ def def_error_bad_prop_in_definition(tag, def_name):
 
 
 @hed_tag_error(DefinitionErrors.BAD_DEFINITION_LOCATION, actual_code=ValidationErrors.DEFINITION_INVALID)
-def def_error_bad_location(tag):
+def def_error_bad_location(tag, reason=None):
+    # DEFINITION_INVALID k, specification Appendix B: the sidecar variants say which rule the definition breaks.
+    if reason == "string":
+        return (
+            f"'{str(tag)}' is in a sidecar string that also holds annotations that are not definitions; "
+            "a string with a definition may hold only definition groups."
+        )
+    if reason == "entry":
+        return (
+            f"'{str(tag)}' is in a sidecar entry that also holds annotations that are not definitions; "
+            "definitions belong in an entry whose annotations are all definitions."
+        )
     return f"Tag '{str(tag)}' is found in a location it is not allowed to be."
 
 
