@@ -123,3 +123,34 @@ class TestUnpartneredLibrary(unittest.TestCase):
         issues = self.id_validator.verify_tag_id(self.unpartnered, entry, HedKey.HedID)
         self.assertEqual(len(issues), 1, issues)
         self.assertIn("between 40000", issues[0]["message"])
+
+
+class TestRetiredHedId(unittest.TestCase):
+    """SCHEMA_HED_ID_INVALID e: a retired hedId is forbidden from the version that retired it."""
+
+    @classmethod
+    def setUpClass(cls):
+        # HED_0011644 was the hedId of uV; library_data.json lists it as retired, removed_in 8.5.0.
+        cls.schema_84 = load_schema_version("8.4.0")
+        cls.schema_85 = load_schema_version("8.5.0")
+
+    def test_retired_id_in_the_version_that_removed_it_is_reported(self):
+        hed_schema = copy.deepcopy(self.schema_85)
+        entry = hed_schema.tags["Event"]
+        entry.attributes[HedKey.HedID] = "HED_0011644"
+        issues = HedIDValidator(hed_schema).verify_tag_id(hed_schema, entry, HedKey.HedID)
+        # Event had another hedId in 8.4.0, so the id has also changed (reason d).
+        self.assertEqual([i["code"] for i in issues], ["SCHEMA_HED_ID_INVALID", "SCHEMA_HED_ID_INVALID"])
+        self.assertIn("changed from the previous schema version", issues[0]["message"])
+        self.assertIn("retired in version 8.5.0 (formerly 'uV')", issues[1]["message"])
+
+    def test_retired_id_before_its_removal_is_accepted(self):
+        entry = self.schema_84.units["uV"]
+        self.assertEqual(entry.attributes[HedKey.HedID], "HED_0011644")
+        issues = HedIDValidator(self.schema_84).verify_tag_id(self.schema_84, entry, HedKey.HedID)
+        self.assertEqual(issues, [])
+
+    def test_unretired_id_is_accepted(self):
+        entry = self.schema_85.tags["Event"]
+        issues = HedIDValidator(self.schema_85).verify_tag_id(self.schema_85, entry, HedKey.HedID)
+        self.assertEqual(issues, [])

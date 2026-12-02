@@ -7,6 +7,7 @@ from hed.errors.error_types import DefinitionErrors, ValidationErrors
 from hed.models.model_constants import DefTagNames
 from hed.validator.def_validator import DefValidator
 from hed.validator.util import CharRexValidator, GroupValidator, StringValidator, TagValidator, UnitValueValidator
+from hed.validator.util.character_sets import code_point
 
 
 class HedValidator:
@@ -63,9 +64,9 @@ class HedValidator:
         error_handler.add_context_and_filter(issues)
         if error_reporter.check_for_any_errors(issues):
             return issues
-        issues += self.run_full_string_checks(hed_string)
-        error_handler.add_context_and_filter(issues)
-        return issues
+        new_issues = self.run_full_string_checks(hed_string)
+        error_handler.add_context_and_filter(new_issues)
+        return issues + new_issues
 
     def run_basic_checks(self, hed_string, allow_placeholders) -> list[dict]:
         """Run basic validation checks on a HED string.
@@ -288,12 +289,18 @@ class HedValidator:
         elif original_tag.is_value_class_tag() or original_tag.is_takes_value_tag():
             # A placeholder without a valueClass takes textClass values, whose character set is value-text
             # (specification 3.1.4.6 and 2.2).
-            issues += self._unit_validator.check_tag_value_class_valid(
-                original_tag, validate_text, report_as=report_as, index_offset=index_offset
+            issues += self._unit_validator.report_errors_as(
+                self._unit_validator.check_tag_value_class_valid(
+                    original_tag, validate_text, report_as=report_as, index_offset=index_offset
+                ),
+                error_code,
             )
         elif original_tag.extension:
-            issues += self._char_validator.check_for_invalid_extension_chars(
-                original_tag, validate_text, index_offset=index_offset
+            issues += self._unit_validator.report_errors_as(
+                self._char_validator.check_for_invalid_extension_chars(
+                    original_tag, validate_text, index_offset=index_offset
+                ),
+                error_code,
             )
 
         return issues
@@ -326,7 +333,13 @@ class HedValidator:
                 validation_issues += self._tag_validator.run_individual_tag_validators(
                     hed_tag, allow_placeholders=allow_placeholders, is_definition=is_definition
                 )
-                if (
+                # When placeholders are not allowed, the tag validator has reported each # outside a definition
+                # as PLACEHOLDER_INVALID; the value checks below would report the same # again. Only units
+                # written after it are still checked.
+                placeholder_reported = not allow_placeholders and not is_definition and "#" in hed_tag.extension
+                if placeholder_reported:
+                    validation_issues += self._validate_units_after_reported_placeholder(hed_tag)
+                elif (
                     hed_tag.short_base_tag == DefTagNames.DEF_KEY
                     or hed_tag.short_base_tag == DefTagNames.DEF_EXPAND_KEY
                 ):
@@ -344,6 +357,30 @@ class HedValidator:
                     validation_issues += self.validate_units(hed_tag, allow_placeholders=allow_placeholders)
 
         return validation_issues
+
+    def _validate_units_after_reported_placeholder(self, hed_tag) -> list[dict]:
+        """Check the value of a tag whose # has already been reported as PLACEHOLDER_INVALID, without that #.
+
+        Parameters:
+            hed_tag (HedTag): A tag with # in its extension, in a string that does not allow placeholders.
+
+        Returns:
+            list[dict]: The value, extension and unit issues that do not come from a #: UNITS_INVALID for
+                ``Acceleration/# fish``, CHARACTER_INVALID for the ``?`` in ``Label/a#?``, TAG_EXTENSION_INVALID
+                for the ``?`` in ``Item/a#?``, ELEMENT_DEPRECATED for a deprecated unit after the #. Nothing for
+                ``Label/#``, ``Label/x#``, ``Def/Acc/#`` or ``Acceleration/#3 m-per-s^2``, whose only problem is
+                the # already reported.
+        """
+        if hed_tag.short_base_tag in (DefTagNames.DEF_KEY, DefTagNames.DEF_EXPAND_KEY):
+            return []
+        stripped_value, _ = hed_tag.get_stripped_unit_value(hed_tag.extension)
+        number_sign = code_point("#")
+        return [
+            issue
+            for issue in self.validate_units(hed_tag, allow_placeholders=True)
+            if issue.get("code_point") != number_sign
+            and not (issue["code"] == ValidationErrors.VALUE_INVALID and "#" in stripped_value)
+        ]
 
     @staticmethod
     def _placeholder_not_whole_value(hed_tag) -> bool:

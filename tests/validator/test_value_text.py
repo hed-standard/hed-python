@@ -187,8 +187,11 @@ class TestValueWithoutValueClass(unittest.TestCase):
     def test_a_full_validation_agrees(self):
         validator = HedValidator(self.schema_840)
         self.assertEqual(validator.validate(HedString("Keyboard-key/a=b, Red", self.schema_840), False), [])
+        # Where placeholders are not allowed, the # is reported once, as PLACEHOLDER_INVALID.
         issues = validator.validate(HedString("UUID/a#b", self.schema_840), allow_placeholders=False)
-        self.assertIn(ValidationErrors.CHARACTER_INVALID, {issue["code"] for issue in issues})
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.PLACEHOLDER_INVALID])
+        issues = validator.validate(HedString("UUID/a~b", self.schema_840), allow_placeholders=False)
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.CHARACTER_INVALID])
 
 
 class TestDoubleQuote(unittest.TestCase):

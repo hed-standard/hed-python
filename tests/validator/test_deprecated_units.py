@@ -48,6 +48,10 @@ class TestDeprecatedUnits(unittest.TestCase):
                     [issue["code"] for issue in DefinitionDict(text, self.schema).issues], ["ELEMENT_DEPRECATED"]
                 )
 
+    def test_a_unit_after_a_misplaced_placeholder_is_still_reported(self):
+        # The # where placeholders are not allowed and the deprecated unit are two problems.
+        self.assertEqual(self.codes("Aux-measure/# bigauxunit"), ["PLACEHOLDER_INVALID", "ELEMENT_DEPRECATED"])
+
     def test_a_def_reports_only_a_unit_written_in_its_value(self):
         written_in_definition = DefinitionDict("(Definition/Big/#, (Aux-measure/# bigauxunit))", self.schema)
         self.assertEqual(self.codes("Def/Big/3", written_in_definition), [])

@@ -520,3 +520,69 @@ class TestDefinitionErrorsReportedOnce(unittest.TestCase):
             self.sidecar_codes("(Definition/Old, (Red)), (Definition/Old, (Blue))"), ["DEFINITION_INVALID"]
         )
         self.assertEqual(self.sidecar_codes("(Definition/A/B, (Red))"), ["DEFINITION_INVALID"])
+
+    def test_warning_in_definition_string_once(self):
+        # Context added twice used to repeat the span text, so the copy from definition extraction no longer
+        # matched the issue already reported and both were kept.
+        hed_string = "(Definition/D, (Item/OtherExt))"
+        sidecar = Sidecar(io.StringIO(self.sidecar_json(hed_string)))
+        issues = sidecar.validate(self.hed_schema, error_handler=ErrorHandler(check_for_warnings=True))
+        extended = [issue for issue in issues if issue["code"] == "TAG_EXTENDED"]
+        self.assertEqual(len(extended), 1)
+        self.assertEqual(extended[0]["message"].count("Problem spans string indexes"), 1)
+
+
+class TestDefinitionLocation(unittest.TestCase):
+    """A misplaced definition in a sidecar breaks one rule or two (specification Appendix B, DEFINITION_INVALID).
+
+    Reason a: a Definition tag not in a top-level group (the group checks, message "...top level group..." or
+    "...must be in a group..."). Reason k: a string with a definition holding something other than definition
+    groups (message "...only definition groups."), or an entry mixing definitions and other annotations.
+    """
+
+    TOP = "top level group"
+    IN_GROUP = "must be in a group"
+    ONLY_DEFS = "may hold only definition groups"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.hed_schema = schema.load_schema_version("8.4.0")
+
+    def reasons(self, annotations):
+        sidecar = Sidecar(io.StringIO(json.dumps({"defs": {"HED": annotations}})))
+        issues = sidecar.validate(self.hed_schema)
+        self.assertEqual({issue["code"] for issue in issues} - {"DEFINITION_INVALID"}, set())
+        found = []
+        for issue in issues:
+            reasons = [
+                r for r in (self.TOP, self.IN_GROUP, self.ONLY_DEFS, "entry that also holds") if r in issue["message"]
+            ]
+            # An issue with any other message is kept whole, so an unexpected report makes the comparison fail.
+            found.append((str(issue["source_tag"]), reasons[0] if reasons else issue["message"]))
+        return sorted(found)
+
+    def test_reason_a_only(self):
+        self.assertEqual(self.reasons({"a": "((Definition/TestDef))"}), [("Definition/TestDef", self.TOP)])
+        self.assertEqual(self.reasons({"a": "Definition/TestDef"}), [("Definition/TestDef", self.IN_GROUP)])
+        # The valid definition beside the nested one is not blamed.
+        self.assertEqual(
+            self.reasons({"a": "(Definition/A, (Blue)), ((Definition/B, (Red)))"}), [("Definition/B", self.TOP)]
+        )
+
+    def test_reason_k_only(self):
+        for hed_string in ["Red, (Definition/TestDef)", "(Definition/TestDef), Red"]:
+            with self.subTest(hed_string=hed_string):
+                self.assertEqual(self.reasons({"a": hed_string}), [("Definition/TestDef", self.ONLY_DEFS)])
+
+    def test_both_reasons(self):
+        # Red is not part of a definition, and the definition is not in a top-level group.
+        self.assertEqual(
+            self.reasons({"a": "(Red, (Definition/In, (Blue)))"}),
+            [("Definition/In", self.ONLY_DEFS), ("Definition/In", self.TOP)],
+        )
+
+    def test_entry_with_other_annotations(self):
+        self.assertEqual(self.reasons({"a": "(Definition/A)", "b": "Red"}), [("Definition/A", "entry that also holds")])
+
+    def test_definition_groups_only_valid(self):
+        self.assertEqual(self.reasons({"a": "(Definition/A, (Blue)), (Definition/B)"}), [])

@@ -11,7 +11,7 @@ from hed.models.column_mapper import ColumnType
 from hed.models.column_metadata import ColumnMetadata
 from hed.models.column_source import is_padded
 from hed.models.hed_string import HedString
-from hed.models.model_constants import COLUMN_REF_PATTERN, DefTagNames, TopTagReturnType
+from hed.models.model_constants import COLUMN_REF_PATTERN, DefTagNames
 from hed.validator.reserved_checker import ReservedChecker
 from hed.validator.util.dup_util import DuplicateChecker
 
@@ -79,6 +79,8 @@ class SidecarValidator:
 
         # todo: Break this function up
         all_ref_columns = sidecar.get_column_refs()
+        # The annotations of every column, built once: each string with references substitutes from them.
+        refs_strings = {data.column_name: list(data.get_hed_strings()) for data in sidecar}
         definition_checks = {}
         reported_definitions = set()
         for column_data in sidecar:
@@ -102,7 +104,9 @@ class SidecarValidator:
                 )
                 misplaced = self._misplaced_definitions(hed_string_obj, def_check_list[-1])
                 for def_tag in misplaced:
-                    new_issues += ErrorHandler.format_error(DefinitionErrors.BAD_DEFINITION_LOCATION, def_tag)
+                    new_issues += ErrorHandler.format_error(
+                        DefinitionErrors.BAD_DEFINITION_LOCATION, def_tag, reason="string"
+                    )
                 reported_definitions.update(id(def_tag) for def_tag in misplaced)
 
                 # Might refine this later - for now just skip checking placeholder counts in definition columns.
@@ -116,7 +120,7 @@ class SidecarValidator:
                 # Only do full string checks on full columns, not partial ref columns.
                 if not is_ref_column:
                     issues += self._validate_ref_combinations(
-                        hed_string, sidecar, sidecar_def_dict, hed_validator, error_handler
+                        hed_string, refs_strings, sidecar_def_dict, hed_validator, error_handler
                     )
                 if len(hed_strings) > 1:
                     error_handler.pop_error_context()  # Category key
@@ -136,12 +140,14 @@ class SidecarValidator:
         """Return what identifies an issue for duplicate removal: every field except the tag object it came from."""
         return tuple(sorted((key, str(value)) for key, value in issue.items() if key != "source_tag"))
 
-    def _validate_ref_combinations(self, hed_string, sidecar, def_dict, hed_validator, error_handler) -> list[dict]:
+    def _validate_ref_combinations(
+        self, hed_string, refs_strings, def_dict, hed_validator, error_handler
+    ) -> list[dict]:
         """Check the required substitutions of the curly-brace references in one sidecar string.
 
         Parameters:
             hed_string (str): The sidecar string, with its curly-brace references.
-            sidecar (Sidecar): The sidecar the string belongs to.
+            refs_strings (dict): Column name -> list of that column's annotations (a value column's template).
             def_dict (DefinitionDict): The definitions of the sidecar.
             hed_validator (HedValidator): The validator for the full-string checks.
             error_handler (ErrorHandler): The error handler, with the sidecar column and key context pushed.
@@ -166,7 +172,6 @@ class SidecarValidator:
         """
         # replace_ref replaces every occurrence of a reference at once, so each name is one substitution.
         refs = list(dict.fromkeys(COLUMN_REF_PATTERN.findall(hed_string)))
-        refs_strings = {data.column_name: list(data.get_hed_strings()) for data in sidecar}
         filled = [refs_strings.get(ref, []) if ref != "HED" else [] for ref in refs]
         # One column filled at a time; None stands for the removal of a reference. The substitutions without
         # a removal (one referenced column) go first, so a repeat they find is reported with their string.
@@ -466,20 +471,27 @@ class SidecarValidator:
             definition_tags (list[HedTag]): The Definition tags found anywhere in the string.
 
         Returns:
-            list[HedTag]: Every Definition tag of the string if anything other than definition groups is at its
-                top level; else empty.
+            list[HedTag]: Every Definition tag of the string if the string has a tag outside every definition
+                group; else empty.
 
         Notes:
-            - Definitions go in dummy entries that hold only definitions, categorical or not (specification
-              3.2.9.1); a definition beside other tags, as in a value template, is DEFINITION_INVALID.
+            - A string with a definition may hold only definition groups (specification 3.2.8.1; Appendix B,
+              DEFINITION_INVALID k): `Red, (Definition/A)` and `(Red, (Definition/A))` break this rule.
+            - A definition group is a tag group with a Definition tag among its own children. A definition that is
+              not in a top-level group (`((Definition/A))`, `Definition/A`) breaks reason a instead, which the
+              group checks report; it is not reported again here.
         """
         if not definition_tags:
             return []
-        top_level_definition_groups = hed_string_obj.find_top_level_tags(
-            anchor_tags={DefTagNames.DEFINITION_KEY}, include_groups=TopTagReturnType.GROUPS
-        )
-        if len(top_level_definition_groups) != len(hed_string_obj.children):
-            return list(definition_tags)
+        definition_groups = {id(tag._parent) for tag in definition_tags if tag._parent is not hed_string_obj}
+        for tag in hed_string_obj.get_all_tags():
+            if tag.short_base_tag == DefTagNames.DEFINITION_KEY:
+                continue
+            group = tag._parent
+            while group is not None and group is not hed_string_obj and id(group) not in definition_groups:
+                group = group._parent
+            if group is None or group is hed_string_obj:
+                return list(definition_tags)
         return []
 
     def _check_definitions_bad_spot(self, definition_checks, error_handler, reported_definitions=None):
@@ -502,7 +514,9 @@ class SidecarValidator:
             if len(def_check) != 1:
                 flat_def_list = [d for defs in has_def for d in defs if id(d) not in reported_definitions]
                 for d in flat_def_list:
-                    issues += error_handler.format_error_with_context(DefinitionErrors.BAD_DEFINITION_LOCATION, d)
+                    issues += error_handler.format_error_with_context(
+                        DefinitionErrors.BAD_DEFINITION_LOCATION, d, reason="entry"
+                    )
             error_handler.pop_error_context()
 
         return issues

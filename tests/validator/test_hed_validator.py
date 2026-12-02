@@ -4,8 +4,8 @@ import unittest
 from hed import schema
 
 # from hed import
-from hed.errors import ErrorContext, ErrorSeverity
-from hed.models import HedString, Sidecar, SpreadsheetInput, TabularInput
+from hed.errors import ErrorContext, ErrorHandler, ErrorSeverity, ValidationErrors
+from hed.models import DefinitionDict, HedString, Sidecar, SpreadsheetInput, TabularInput
 from hed.validator import HedValidator
 
 
@@ -313,6 +313,78 @@ class Test(unittest.TestCase):
         # Show that comparing to string "error" would fail (the bug)
         error_count_string = sum(1 for issue in invalid_issues if issue.get("severity") == "error")
         self.assertEqual(error_count_string, 0, "Comparing to string 'error' incorrectly returns 0 errors (the bug)")
+
+
+class TestOneReportPerProblem(unittest.TestCase):
+    """One problem gives one issue: a misplaced #, a bad Def value, and the span text of a message (HED 8.4.0)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.hed_schema = schema.load_schema_version("8.4.0")
+        cls.def_dict = DefinitionDict(
+            [
+                "(Definition/Acc/#, (Acceleration/# m-per-s^2))",
+                "(Definition/Freq/#, (Frequency/# Hz))",
+                "(Definition/Num/#, (Item-count/#))",
+            ],
+            cls.hed_schema,
+        )
+
+    def issues(self, hed_string, allow_placeholders=False, error_handler=None):
+        validator = HedValidator(self.hed_schema, def_dicts=self.def_dict)
+        hed_string_obj = HedString(hed_string, self.hed_schema)
+        if error_handler:
+            error_handler.push_error_context(ErrorContext.HED_STRING, hed_string_obj)
+        return validator.validate(hed_string_obj, allow_placeholders=allow_placeholders, error_handler=error_handler)
+
+    def codes(self, hed_string, allow_placeholders=False):
+        return [issue["code"] for issue in self.issues(hed_string, allow_placeholders)]
+
+    def test_placeholder_not_allowed_reported_once(self):
+        # PLACEHOLDER_INVALID, specification Appendix B: a # where placeholders are not allowed.
+        for hed_string in [
+            "Label/#",
+            "Label/x#",
+            "Item/x#",
+            "Acceleration/#",
+            "Acceleration/# m-per-s^2",
+            "Acceleration/#3 m-per-s^2",
+            "Def/Acc/#",
+            "Def/Freq/#",
+        ]:
+            with self.subTest(hed_string=hed_string):
+                self.assertEqual(self.codes(hed_string), [ValidationErrors.PLACEHOLDER_INVALID])
+
+    def test_units_after_misplaced_placeholder_still_checked(self):
+        # The # and the unknown unit are two problems.
+        self.assertEqual(
+            self.codes("Acceleration/# fish"), [ValidationErrors.PLACEHOLDER_INVALID, ValidationErrors.UNITS_INVALID]
+        )
+        self.assertEqual(self.codes("Acceleration/# fish", allow_placeholders=True), [ValidationErrors.UNITS_INVALID])
+
+    def test_other_characters_after_misplaced_placeholder_still_checked(self):
+        # The # and the ? are two problems: CHARACTER_INVALID in a value, TAG_EXTENSION_INVALID in an extension.
+        self.assertEqual(
+            self.codes("Label/a#?"), [ValidationErrors.PLACEHOLDER_INVALID, ValidationErrors.CHARACTER_INVALID]
+        )
+        self.assertEqual(
+            self.codes("Item/a#?"), [ValidationErrors.PLACEHOLDER_INVALID, ValidationErrors.TAG_EXTENSION_INVALID]
+        )
+        issues = self.issues("Label/a#?")
+        self.assertIn("U+003F", issues[1]["message"])
+
+    def test_bad_def_value_reported_once_as_def_invalid(self):
+        # DEF_INVALID (c), specification Appendix B: a Def placeholder value of incorrect format or units.
+        for hed_string in ["Def/Freq/3 kHz", "Def/Freq/3 xyz", "Def/Freq/abc", "Def/Num/abc", "Def/Acc/3 m"]:
+            with self.subTest(hed_string=hed_string):
+                self.assertEqual(self.codes(hed_string), [ValidationErrors.DEF_INVALID])
+        self.assertEqual(self.codes("Def/Freq/3"), [])
+
+    def test_span_text_added_once(self):
+        error_handler = ErrorHandler(check_for_warnings=True)
+        issues = self.issues("Item/MyExt, Red", error_handler=error_handler)
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TAG_EXTENDED])
+        self.assertEqual(issues[0]["message"].count("Problem spans string indexes"), 1)
 
 
 if __name__ == "__main__":

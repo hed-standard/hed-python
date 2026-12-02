@@ -56,7 +56,7 @@ class UnitValueValidator:
             original_tag (HedTag): The original tag that is used to report the error.
             validate_text (str): The text to validate.
             report_as (HedTag): Report errors as coming from this tag, rather than original_tag.
-            error_code (str): Override error codes.
+            error_code (str or None): Report the errors found (not a deprecation warning) under this code.
             allow_placeholders (bool): Whether placeholders are allowed (affects value class validation for "#")
             index_offset (int): Where validate_text starts within the extension of report_as, for the
                 character index of an issue (a Def tag's placeholder value follows its label).
@@ -76,7 +76,7 @@ class UnitValueValidator:
         if not stripped_value:
             # stripped_value is None only when invalid units are present
             validation_issues += self._report_bad_units(original_tag, report_as)
-            return validation_issues
+            return self.report_errors_as(validation_issues, error_code)
 
         # A warning, so it is kept out of the error code override below.
         deprecated_issues = self._check_units_deprecated(original_tag, units, report_as) if check_deprecated else []
@@ -92,13 +92,27 @@ class UnitValueValidator:
             original_tag, stripped_value, report_as, validate_text=validate_text, index_offset=index_offset
         )
 
-        # Override error code if specified (for def/def-expand tags)
-        if error_code and validation_issues and not any(error_code == issue["code"] for issue in validation_issues):
-            new_issue = validation_issues[0].copy()
-            new_issue["code"] = error_code
-            validation_issues += [new_issue]
+        return self.report_errors_as(validation_issues, error_code) + deprecated_issues
 
-        return validation_issues + deprecated_issues
+    @staticmethod
+    def report_errors_as(issues, error_code) -> list[dict]:
+        """Report each issue under error_code instead of its own code, as an actual_error override does.
+
+        Parameters:
+            issues (list[dict]): Issues found in a value, for example a Def tag's placeholder value.
+            error_code (str or None): The code to report, or None to leave the issues unchanged.
+
+        Returns:
+            list[dict]: The same issues, one for each problem found.
+
+        Notes:
+            - A bad value or bad units in a Def or Def-expand placeholder value is DEF_INVALID (c) or
+              DEF_EXPAND_INVALID (c) of the specification (Appendix B), and is reported once, under that code.
+        """
+        if error_code:
+            for issue in issues:
+                issue["code"] = error_code
+        return issues
 
     @staticmethod
     def _check_units_deprecated(original_tag, units, report_as):

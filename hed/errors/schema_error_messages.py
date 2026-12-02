@@ -328,12 +328,24 @@ def schema_error_SCHEMA_CONVERSION_FACTOR_NOT_POSITIVE(tag, conversion_factor):
     return f"Tag '{tag}' has an invalid conversionFactor '{conversion_factor}'. Conversion factor must be positive."
 
 
-@hed_error(
-    SchemaAttributeErrors.SCHEMA_HED_ID_INVALID, actual_code=SchemaAttributeErrors.SCHEMA_ATTRIBUTE_VALUE_INVALID
-)
+@hed_error(SchemaAttributeErrors.SCHEMA_HED_ID_INVALID)
 def schema_error_SCHEMA_HED_ID_INVALID(
-    tag, new_id, old_id=None, valid_min=None, valid_max=None, duplicate_tag=None, duplicate_tag_section=None
+    tag,
+    new_id,
+    old_id=None,
+    valid_min=None,
+    valid_max=None,
+    duplicate_tag=None,
+    duplicate_tag_section=None,
+    retired_in=None,
+    retired_label="",
 ):
+    if retired_in:
+        formerly = f" (formerly '{retired_label}')" if retired_label else ""
+        return (
+            f"Tag '{tag}' has hedId '{new_id}', which was retired in version {retired_in}{formerly}. "
+            f"A retired hedId is never used again."
+        )
     if duplicate_tag:
         section_info = f" in the '{duplicate_tag_section}' section" if duplicate_tag_section else ""
         return (
@@ -388,15 +400,17 @@ def schema_error_SCHEMA_ANNOTATION_INVALID(
     Parameters:
         tag (str): The name of the schema entry carrying the annotation.
         annotation_value (str): The single annotation value being checked.
-        reason (str): The reason letter from Appendix B: 'a', 'b', 'c', or 'd'.
-        prefix (str): Reasons a, b, d - the prefix at fault, including the colon.
-        annotation_id (str): Reason b - the id part of the value's prefix:id.
+        reason (str): The reason letter from Appendix B: 'a' to 'e'.
+        prefix (str): Reasons a, b, d, e - the prefix at fault, including the colon.
+        annotation_id (str): Reasons b, e - the id part of the prefix:id.
         source_text (str): Reason c - the text following dc:source.
         term (str): Reason d - the mapping or property value that should be prefix:term.
 
     Returns:
         str: The error message.
     """
+    if reason == "e":
+        return f"External annotations row '{prefix}{annotation_id}': prefix '{prefix}' is not in the Prefixes section."
     prolog = f"Tag '{tag}' annotation '{annotation_value}': "
     if reason == "a":
         return prolog + f"prefix '{prefix}' is not in the Prefixes section."

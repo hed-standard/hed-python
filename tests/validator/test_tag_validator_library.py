@@ -318,14 +318,6 @@ class IndividualHedTagsShort(TestHed3):
                 index_in_tag_end=13,
                 actual_error=ValidationErrors.PLACEHOLDER_INVALID,
             )
-            + self.format_error(
-                ValidationErrors.INVALID_VALUE_CLASS_VALUE,
-                tag=0,
-                index_in_tag=0,
-                index_in_tag_end=16,
-                value_class="numericClass",
-                rule=NUMERIC_RULE,
-            )
         }
         self.validator_semantic(test_strings, expected_results, expected_issues, False)
 
