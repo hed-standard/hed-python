@@ -27,7 +27,10 @@ class HedIDValidator:
 
         prev_versions = {}
         self.library_data = {}
+        # The version of each schema whose entries are checked: library name ("" for standard) -> version.
+        self._schema_versions = {}
         for version, library in zip(versions, libraries, strict=False):
+            self._schema_versions[library] = version
             prev_version = self._get_previous_version(version, library)
             if prev_version:
                 prev_versions[library] = prev_version
@@ -36,6 +39,8 @@ class HedIDValidator:
                 self.library_data[library] = library_data
 
         # Add the standard schema if we have a with_standard
+        if self.hed_schema.with_standard:
+            self._schema_versions.setdefault("", self.hed_schema.with_standard)
         if "" not in prev_versions and self.hed_schema.with_standard:
             prev_version = self._get_previous_version(self.hed_schema.with_standard, "")
             if prev_version:
@@ -141,5 +146,41 @@ class HedIDValidator:
                     valid_min=starting_id,
                     valid_max=ending_id,
                 )
+        if library_data and new_id is not None:
+            issues += self._check_retired_id(tag_entry, tag_library, new_id, library_data)
 
         return issues
+
+    def _check_retired_id(self, tag_entry, tag_library, new_id, library_data):
+        """Report a hedId that its schema retired in this version or earlier (SCHEMA_HED_ID_INVALID e).
+
+        A retired id is listed under "retired_ids" in hed-schemas library_data.json with the version
+        that removed it ("removed_in"). The specification (Appendix B, SCHEMA_HED_ID_INVALID e) forbids it
+        from that version on; an earlier version, which still had the element, may carry it.
+
+        Parameters:
+            tag_entry (HedSchemaEntry): The schema entry being validated.
+            tag_library (str): The library of the entry ("" for the standard schema).
+            new_id (int): The entry's hedId as an integer.
+            library_data (dict): The library_data.json record of tag_library.
+
+        Returns:
+            list: One issue if the id is retired for this schema version, otherwise empty.
+        """
+        hed_id = f"HED_{new_id:07d}"
+        retired = (library_data.get("retired_ids") or {}).get(hed_id)
+        schema_version = self._schema_versions.get(tag_library)
+        if not isinstance(retired, dict) or not schema_version:
+            return []
+        try:
+            if Version(retired.get("removed_in", "")) > Version(schema_version):
+                return []
+        except ValueError:
+            return []
+        return ErrorHandler.format_error(
+            SchemaAttributeErrors.SCHEMA_HED_ID_INVALID,
+            tag_entry.name,
+            hed_id,
+            retired_in=retired["removed_in"],
+            retired_label=retired.get("label", ""),
+        )

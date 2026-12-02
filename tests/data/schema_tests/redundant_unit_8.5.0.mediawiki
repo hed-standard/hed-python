@@ -16,7 +16,7 @@ Test fixture for the redundant SI-variant unit compliance check. An 8.5.0 schema
 '''Unit classes'''
 * electricPotentialUnits <nowiki>{defaultUnits=uV, hedId=HED_0011504} [Units of electric potential.]</nowiki>
 ** V <nowiki>{SIUnit, unitSymbol, conversionFactor=1000000, hedId=HED_0011609}</nowiki>
-** uV <nowiki>{conversionFactor=1.0, hedId=HED_0011644} [Redundant: derivable as u + V. Deliberate for the test.]</nowiki>
+** uV <nowiki>{conversionFactor=1.0} [Redundant: derivable as u + V. Deliberate for the test.]</nowiki>
 ** volt <nowiki>{SIUnit, conversionFactor=1000000, hedId=HED_0011610}</nowiki>
 * timeUnits <nowiki>{defaultUnits=s, hedId=HED_0011513} [Units of time, for example durations, delays, and intervals between events.]</nowiki>
 ** second <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011633}</nowiki>
