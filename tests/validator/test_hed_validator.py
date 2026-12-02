@@ -342,7 +342,16 @@ class TestOneReportPerProblem(unittest.TestCase):
 
     def test_placeholder_not_allowed_reported_once(self):
         # PLACEHOLDER_INVALID, specification Appendix B: a # where placeholders are not allowed.
-        for hed_string in ["Label/#", "Acceleration/#", "Acceleration/# m-per-s^2", "Def/Acc/#", "Def/Freq/#"]:
+        for hed_string in [
+            "Label/#",
+            "Label/x#",
+            "Item/x#",
+            "Acceleration/#",
+            "Acceleration/# m-per-s^2",
+            "Acceleration/#3 m-per-s^2",
+            "Def/Acc/#",
+            "Def/Freq/#",
+        ]:
             with self.subTest(hed_string=hed_string):
                 self.assertEqual(self.codes(hed_string), [ValidationErrors.PLACEHOLDER_INVALID])
 
@@ -352,6 +361,17 @@ class TestOneReportPerProblem(unittest.TestCase):
             self.codes("Acceleration/# fish"), [ValidationErrors.PLACEHOLDER_INVALID, ValidationErrors.UNITS_INVALID]
         )
         self.assertEqual(self.codes("Acceleration/# fish", allow_placeholders=True), [ValidationErrors.UNITS_INVALID])
+
+    def test_other_characters_after_misplaced_placeholder_still_checked(self):
+        # The # and the ? are two problems: CHARACTER_INVALID in a value, TAG_EXTENSION_INVALID in an extension.
+        self.assertEqual(
+            self.codes("Label/a#?"), [ValidationErrors.PLACEHOLDER_INVALID, ValidationErrors.CHARACTER_INVALID]
+        )
+        self.assertEqual(
+            self.codes("Item/a#?"), [ValidationErrors.PLACEHOLDER_INVALID, ValidationErrors.TAG_EXTENSION_INVALID]
+        )
+        issues = self.issues("Label/a#?")
+        self.assertIn("U+003F", issues[1]["message"])
 
     def test_bad_def_value_reported_once_as_def_invalid(self):
         # DEF_INVALID (c), specification Appendix B: a Def placeholder value of incorrect format or units.

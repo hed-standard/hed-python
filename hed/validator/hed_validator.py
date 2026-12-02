@@ -7,6 +7,7 @@ from hed.errors.error_types import DefinitionErrors, ValidationErrors
 from hed.models.model_constants import DefTagNames
 from hed.validator.def_validator import DefValidator
 from hed.validator.util import CharRexValidator, GroupValidator, StringValidator, TagValidator, UnitValueValidator
+from hed.validator.util.character_sets import code_point
 
 
 class HedValidator:
@@ -358,23 +359,28 @@ class HedValidator:
         return validation_issues
 
     def _validate_units_after_reported_placeholder(self, hed_tag) -> list[dict]:
-        """Report bad units in a tag whose # has already been reported as PLACEHOLDER_INVALID.
+        """Check the value of a tag whose # has already been reported as PLACEHOLDER_INVALID, without that #.
 
         Parameters:
             hed_tag (HedTag): A tag with # in its extension, in a string that does not allow placeholders.
 
         Returns:
-            list[dict]: UNITS_INVALID for ``Acceleration/# fish``; nothing for ``Label/#``, ``Def/Acc/#`` or
-                ``Acceleration/# m-per-s^2``, whose only problem is the # already reported.
+            list[dict]: The value, extension and unit issues that do not come from a #: UNITS_INVALID for
+                ``Acceleration/# fish``, CHARACTER_INVALID for the ``?`` in ``Label/a#?``, TAG_EXTENSION_INVALID
+                for the ``?`` in ``Item/a#?``, ELEMENT_DEPRECATED for a deprecated unit after the #. Nothing for
+                ``Label/#``, ``Label/x#``, ``Def/Acc/#`` or ``Acceleration/#3 m-per-s^2``, whose only problem is
+                the # already reported.
         """
         if hed_tag.short_base_tag in (DefTagNames.DEF_KEY, DefTagNames.DEF_EXPAND_KEY):
             return []
-        if not hed_tag.is_unit_class_tag():
-            return []
         stripped_value, _ = hed_tag.get_stripped_unit_value(hed_tag.extension)
-        if stripped_value:
-            return []
-        return self.validate_units(hed_tag)
+        number_sign = code_point("#")
+        return [
+            issue
+            for issue in self.validate_units(hed_tag, allow_placeholders=True)
+            if issue.get("code_point") != number_sign
+            and not (issue["code"] == ValidationErrors.VALUE_INVALID and "#" in stripped_value)
+        ]
 
     @staticmethod
     def _placeholder_not_whole_value(hed_tag) -> bool:
