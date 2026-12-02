@@ -797,7 +797,9 @@ class SchemaValidator:
         Specification 4.0.0: a placeholder with unitClass=anyUnits resolves a unit against every class, and a
         string that two classes derive (modifier + unit, plural) but neither lists would be ambiguous. A string
         listed in one class and derived in another is fine: the listed unit wins (dB is the decibel, not d + B).
-        Two separate entries with the same name are a duplicate name, reported by check_duplicate_names; one entry
+        A unit name appears at most once in a schema, compared exactly as written, whether in one class or in two
+        (specification 3.1.4.4, SCHEMA_DUPLICATE_NODE d); names that differ only in case are different units. Two
+        separate entries with the same name are a duplicate name, reported by check_duplicate_names; one entry
         listed by two classes (possible through the JSON loader) is reported here. Violations are
         SCHEMA_DUPLICATE_NODE.
         """

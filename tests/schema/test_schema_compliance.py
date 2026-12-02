@@ -1226,3 +1226,67 @@ class TestAnnotationPrefixNotationRule(unittest.TestCase):
         issues = self._issues_for("dc:source Adapted from https://other.example.org/apple")
         self.assertEqual([i["code"] for i in issues], ["SCHEMA_ANNOTATION_INVALID"])
         self.assertIn("names no Sources row", issues[0]["message"])
+
+
+class TestUnitNameCase(unittest.TestCase):
+    """Unit names are case-sensitive in a schema (specification 3.1.4.4, SCHEMA_DUPLICATE_NODE d)."""
+
+    @staticmethod
+    def _schema_text(class_a_units, class_b_units=()):
+        lines = [
+            'HED version="1.0.0" library="testunitcase"',
+            "'''Prologue'''",
+            "!# start schema",
+            "'''Tag'''",
+            "!# end schema",
+            "'''Unit classes'''",
+            f"* classAUnits {{defaultUnits={class_a_units[0]}}}",
+        ]
+        lines += [f"** {unit} {{SIUnit, conversionFactor=1.0}}" for unit in class_a_units]
+        if class_b_units:
+            lines.append(f"* classBUnits {{defaultUnits={class_b_units[0]}}}")
+            lines += [f"** {unit} {{SIUnit, conversionFactor=1.0}}" for unit in class_b_units]
+        lines += [
+            "'''Unit modifiers'''",
+            "'''Value classes'''",
+            "'''Schema attributes'''",
+            "* SIUnit {unitProperty}",
+            "* conversionFactor {unitProperty}",
+            "* defaultUnits {unitClassProperty}",
+            "'''Properties'''",
+            "* unitProperty",
+            "* unitClassProperty",
+            "'''Epilogue'''",
+            "'''Sources'''",
+            "'''Prefixes'''",
+            "'''External annotations'''",
+            "!# end hed",
+        ]
+        return "\n".join(lines)
+
+    def _codes(self, class_a_units, class_b_units=()):
+        hed_schema = schema.from_string(self._schema_text(class_a_units, class_b_units), ".mediawiki")
+        # testunitcase is not a released library, so compliance always adds the prerelease warning.
+        issues = hed_schema.check_compliance(check_for_warnings=True)
+        return [i["code"] for i in issues if i["code"] != "SCHEMA_PRERELEASE_VERSION_USED"]
+
+    def test_names_differing_in_case_in_one_class_are_allowed(self):
+        self.assertEqual(self._codes(["volt", "Volt"]), [])
+
+    def test_names_differing_in_case_in_two_classes_are_allowed(self):
+        self.assertEqual(self._codes(["volt"], ["Volt"]), [])
+
+    def test_same_name_twice_in_one_class_is_a_duplicate(self):
+        self.assertEqual(self._codes(["volt", "volt"]), ["SCHEMA_DUPLICATE_NODE"])
+
+    def test_same_name_in_two_classes_is_a_duplicate(self):
+        self.assertEqual(self._codes(["volt"], ["volt"]), ["SCHEMA_DUPLICATE_NODE"])
+
+    def test_unit_lookup_is_exact(self):
+        hed_schema = schema.load_schema_version("8.4.0")
+        self.assertEqual(hed_schema.units["hertz"].name, "hertz")
+        self.assertIsNone(hed_schema.units["Hertz"])
+        self.assertIsNone(hed_schema.units["hz"])
+        both = schema.from_string(self._schema_text(["volt", "Volt"]), ".mediawiki")
+        self.assertEqual(both.units["volt"].name, "volt")
+        self.assertEqual(both.units["Volt"].name, "Volt")

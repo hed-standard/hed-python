@@ -198,23 +198,15 @@ class HedSchemaSection:
 
 
 class HedSchemaUnitSection(HedSchemaSection):
-    """The schema section containing units."""
+    """The schema section containing units.
 
-    def _check_if_duplicate(self, name_key, new_entry):
-        """We need to mark duplicate units(units with unitSymbol are case sensitive, while others are not."""
-        if not new_entry.has_attribute(HedKey.UnitSymbol):
-            name_key = name_key.casefold()
-        return super()._check_if_duplicate(name_key, new_entry)
+    Unit names and unit symbols are case-sensitive (specification 3.1.4.4): ``volt`` and ``Volt`` are different
+    units, so names are stored and looked up exactly as written, and only an exact repeat is a duplicate.
+    """
 
     def __getitem__(self, key):
-        """Check the case of the key appropriately for symbols/not symbols, and return the matching entry."""
-        unit_entry = self.all_names.get(key)
-        if unit_entry is None:
-            unit_entry = self.all_names.get(key.casefold())
-            # Unit symbols must match exactly
-            if unit_entry is None or unit_entry.has_attribute(HedKey.UnitSymbol):
-                return None
-        return unit_entry
+        """Return the unit entry whose name is exactly key, or None."""
+        return self.all_names.get(key)
 
 
 class HedSchemaUnitClassSection(HedSchemaSection):
