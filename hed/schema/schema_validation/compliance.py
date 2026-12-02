@@ -932,7 +932,7 @@ class SchemaValidator:
         """Validate that every ``annotation`` attribute value follows the grammar of Appendix A.1.4.2.
 
         Each value is ``prefix:id`` optionally followed by one space and a value. A failure is a
-        SCHEMA_ANNOTATION_INVALID warning carrying one of four reasons:
+        SCHEMA_ANNOTATION_INVALID warning carrying one of five reasons:
 
         a. ``prefix`` is not a row of the Prefixes section.
         b. ``prefix:id`` is not a row of the External annotations section. A bare external term such
@@ -942,6 +942,9 @@ class SchemaValidator:
         d. A value of shape ``prefix:term`` whose prefix is not a row of the Prefixes section, or a
            mapping property (``skos:exactMatch``, ``skos:closeMatch``) whose value is not an external
            term in prefix notation at all.
+        e. A row of the External annotations section has a ``prefix`` that is not a row of the Prefixes
+           section. A partnered library's standard schema rows count as the library's own; they are
+           already in the library's extras.
 
         The rule is scoped as the specification scopes it: standard schemas with versions 8.5.0 or
         later and library schemas partnered with them. Earlier standard schemas wrote bare terms such
@@ -955,6 +958,7 @@ class SchemaValidator:
         self.summary.add_sub_check("prefix:id in ExternalAnnotations")
         self.summary.add_sub_check("dc:source references valid Sources entry")
         self.summary.add_sub_check("external term carries a defined prefix")
+        self.summary.add_sub_check("External annotations prefix defined in Prefixes")
 
         issues = []
         if not self._annotation_check_applies():
@@ -994,6 +998,7 @@ class SchemaValidator:
                 self.error_handler.pop_error_context()
             self.error_handler.pop_error_context()
 
+        issues += self._check_external_annotation_prefixes(external_pairs, defined_prefixes)
         self.summary.record_section("annotation_entries", entries_checked)
         self.summary.record_issues(len(issues))
         return issues
@@ -1001,6 +1006,31 @@ class SchemaValidator:
     # -----------------------------------------------------------------------
     # Private helpers — extras / annotation validation
     # -----------------------------------------------------------------------
+
+    def _check_external_annotation_prefixes(self, external_pairs, defined_prefixes):
+        """Report each External annotations row whose prefix is not a Prefixes row (reason e).
+
+        Parameters:
+            external_pairs (set): The (prefix, id) pairs of the External annotations rows.
+            defined_prefixes (set): The prefixes of the Prefixes rows.
+
+        Returns:
+            list[dict]: One SCHEMA_ANNOTATION_INVALID warning per such row.
+        """
+        issues = []
+        self.error_handler.push_error_context(ErrorContext.SCHEMA_SECTION, df_constants.EXTERNAL_ANNOTATION_KEY)
+        for prefix, annotation_id in sorted(external_pairs):
+            if prefix not in defined_prefixes:
+                issues += self.error_handler.format_error_with_context(
+                    SchemaAttributeErrors.SCHEMA_ANNOTATION_INVALID,
+                    "",
+                    "",
+                    reason="e",
+                    prefix=prefix,
+                    annotation_id=annotation_id,
+                )
+        self.error_handler.pop_error_context()
+        return issues
 
     @staticmethod
     def _get_extras_column_values(extras, section_key, column_name):

@@ -400,15 +400,17 @@ def schema_error_SCHEMA_ANNOTATION_INVALID(
     Parameters:
         tag (str): The name of the schema entry carrying the annotation.
         annotation_value (str): The single annotation value being checked.
-        reason (str): The reason letter from Appendix B: 'a', 'b', 'c', or 'd'.
-        prefix (str): Reasons a, b, d - the prefix at fault, including the colon.
-        annotation_id (str): Reason b - the id part of the value's prefix:id.
+        reason (str): The reason letter from Appendix B: 'a' to 'e'.
+        prefix (str): Reasons a, b, d, e - the prefix at fault, including the colon.
+        annotation_id (str): Reasons b, e - the id part of the prefix:id.
         source_text (str): Reason c - the text following dc:source.
         term (str): Reason d - the mapping or property value that should be prefix:term.
 
     Returns:
         str: The error message.
     """
+    if reason == "e":
+        return f"External annotations row '{prefix}{annotation_id}': prefix '{prefix}' is not in the Prefixes section."
     prolog = f"Tag '{tag}' annotation '{annotation_value}': "
     if reason == "a":
         return prolog + f"prefix '{prefix}' is not in the Prefixes section."

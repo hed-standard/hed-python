@@ -1290,3 +1290,43 @@ class TestUnitNameCase(unittest.TestCase):
         both = schema.from_string(self._schema_text(["volt", "Volt"]), ".mediawiki")
         self.assertEqual(both.units["volt"].name, "volt")
         self.assertEqual(both.units["Volt"].name, "Volt")
+
+
+class TestExternalAnnotationPrefix(unittest.TestCase):
+    """SCHEMA_ANNOTATION_INVALID e: an External annotations row whose prefix is not a Prefixes row."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.testlocal_path = os.path.join(
+            os.path.dirname(os.path.realpath(__file__)),
+            "../data/schema_tests/test_merge/HED_testlocal_4.0.0.mediawiki",
+        )
+
+    def _issues_with_row(self, prefix):
+        import pandas as pd
+
+        from hed.schema.schema_io import df_constants
+
+        test_schema = schema.load_schema(self.testlocal_path)
+        test_schema.extras = dict(test_schema.extras)
+        external = test_schema.extras[df_constants.EXTERNAL_ANNOTATION_KEY]
+        row = dict.fromkeys(external.columns, "")
+        row.update({df_constants.prefix: prefix, df_constants.id: "has_thing", "description": "A property."})
+        test_schema.extras[df_constants.EXTERNAL_ANNOTATION_KEY] = pd.concat(
+            [external, pd.DataFrame([row])], ignore_index=True
+        )
+        return SchemaValidator(test_schema, ErrorHandler()).check_annotation_attribute_values()
+
+    def test_row_with_undefined_prefix_is_reported(self):
+        issues = self._issues_with_row("nowhere:")
+        self.assertEqual([i["code"] for i in issues], ["SCHEMA_ANNOTATION_INVALID"])
+        self.assertIn("External annotations row 'nowhere:has_thing'", issues[0]["message"])
+        self.assertEqual(issues[0]["severity"], ErrorSeverity.WARNING)
+
+    def test_row_with_partner_prefix_is_accepted(self):
+        # skos: is a Prefixes row of the 8.5.0 partner, which counts as the library's own.
+        self.assertEqual(self._issues_with_row("skos:"), [])
+
+    def test_released_850_has_no_such_row(self):
+        hed_schema = schema.load_schema_version("8.5.0")
+        self.assertEqual(SchemaValidator(hed_schema, ErrorHandler()).check_annotation_attribute_values(), [])
