@@ -347,6 +347,8 @@ class SchemaLoaderDF(SchemaLoader):
                 row_number,
                 row,
             )
+            # The given value is dropped, so the entry is stamped with its library as every other one is.
+            entry.attributes.pop(HedKey.InLibrary, None)
 
         return self._add_to_dict_base(entry, key_class)
 

@@ -405,5 +405,7 @@ class SchemaLoaderXML(SchemaLoader):
             self._add_load_issue(
                 HedExceptions.SCHEMA_LIBRARY_INVALID, "Library tag in unmerged schema has InLibrary attribute"
             )
+            # The given value is dropped, so the entry is stamped with its library as every other one is.
+            entry.attributes.pop(HedKey.InLibrary, None)
 
         return self._add_to_dict_base(entry, key_class)

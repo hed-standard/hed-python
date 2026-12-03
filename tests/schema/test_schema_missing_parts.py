@@ -254,6 +254,35 @@ class TestSingleSchemaErrorsLoad(unittest.TestCase):
         header, rest = self.wiki.split("\n", 1)
         self._loads_with(header + "\nStray text\n" + rest, HedExceptions.SCHEMA_HEADER_INVALID, "Stray text")
 
+    @staticmethod
+    def _unmerged_library(
+        tag_line, header='HED version="1.0.0" library="lenient" withStandard="8.5.0" unmerged="True"'
+    ):
+        q = "'''"
+        sections = ["Unit classes", "Unit modifiers", "Value classes", "Schema attributes", "Properties", "Epilogue"]
+        lines = [header, q + "Prologue" + q, "!# start schema", tag_line, "!# end schema"]
+        lines += [q + name + q for name in sections] + ["!# end hed"]
+        return "\n".join(lines)
+
+    def test_bare_in_library_in_unmerged_library(self):
+        # A bare inLibrary (parsed as True) is dropped, so the tag is stamped with its library like the others.
+        text = self._unmerged_library("'''Lenient-tag''' <nowiki>{inLibrary}[A library tag.]</nowiki>")
+        loaded = self._loads_with(text, HedExceptions.SCHEMA_LIBRARY_INVALID, "InLibrary")
+        self.assertEqual(loaded.get_tag_entry("Lenient-tag").attributes["inLibrary"], "lenient")
+
+    def test_malformed_identifying_header_attribute_stops_the_load(self):
+        # unmerged decides how the file is loaded; a malformed unmerged must not make a library-only file look merged.
+        header = 'HED version="1.0.0" library="lenient" withStandard="8.5.0" unmerged=true'
+        with self.assertRaises(HedFileError) as context:
+            from_string(self._unmerged_library("'''Lenient-tag'''", header), schema_format=".mediawiki")
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_HEADER_INVALID)
+
+    def test_malformed_attribute_named_like_an_identifying_one_loads(self):
+        # Names are compared whole: libraryNote is not library.
+        header = 'HED version="1.0.0" library="lenient" withStandard="8.5.0" unmerged="True" libraryNote=other'
+        text = self._unmerged_library("'''Lenient-tag'''", header)
+        self._loads_with(text, HedExceptions.SCHEMA_HEADER_INVALID, "libraryNote")
+
     def test_in_library_in_unmerged_library(self):
         library = "\n".join(
             [

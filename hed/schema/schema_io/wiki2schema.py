@@ -10,6 +10,7 @@ from hed.errors import error_reporter
 from hed.errors.exceptions import HedExceptions, HedFileError
 from hed.schema.hed_schema_constants import (
     LIBRARY_ATTRIBUTE,
+    UNMERGED_ATTRIBUTE,
     VERSION_ATTRIBUTE,
     WITH_STANDARD_ATTRIBUTE,
     HedKey,
@@ -44,13 +45,20 @@ required_sections = [
 
 required_keys = [wiki_constants.SectionStarts[sec] for sec in required_sections]
 
-# The header attributes that identify a schema and its partner; a malformed one stops the load.
-_IDENTIFYING_ATTRIBUTES = (VERSION_ATTRIBUTE, LIBRARY_ATTRIBUTE, WITH_STANDARD_ATTRIBUTE)
+# The header attributes that identify a schema and its partner, and unmerged, which says how the file is loaded
+# (with its partner or as a merged file); a malformed one stops the load.
+_IDENTIFYING_ATTRIBUTES = (VERSION_ATTRIBUTE, LIBRARY_ATTRIBUTE, WITH_STANDARD_ATTRIBUTE, UNMERGED_ATTRIBUTE)
+_ATTRIBUTE_NAME = re.compile(r"[A-Za-z]+")
 
 
 def _names_identifying_attribute(text):
-    """True if a malformed piece of the header line mentions version, library or withStandard."""
-    return any(name in text for name in _IDENTIFYING_ATTRIBUTES)
+    """True if a malformed piece of the header line names version, library, withStandard or unmerged.
+
+    Names are compared whole and without case, so ``libraryNote=other`` is not ``library``; a name with a missing
+    quote, such as ``unmerged=true``, is.
+    """
+    identifying = {name.casefold() for name in _IDENTIFYING_ATTRIBUTES}
+    return any(name.casefold() in identifying for name in _ATTRIBUTE_NAME.findall(text))
 
 
 class SchemaLoaderWiki(SchemaLoader):
@@ -734,5 +742,7 @@ class SchemaLoaderWiki(SchemaLoader):
                 row_number,
                 row,
             )
+            # The given value is dropped, so the entry is stamped with its library as every other one is.
+            entry.attributes.pop(HedKey.InLibrary, None)
 
         return self._add_to_dict_base(entry, key_class)
