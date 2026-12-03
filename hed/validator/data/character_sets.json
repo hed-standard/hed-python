@@ -214,7 +214,8 @@
       {"from": "8.0.0", "sets": ["digits", "E", "e", "plus", "hyphen", "period"]}
     ],
     "posixPath": [
-      {"from": "8.0.0", "sets": ["digits", "letters", "forward-slash", "colon"]}
+      {"from": "8.0.0", "sets": ["digits", "letters", "forward-slash", "colon"]},
+      {"from": "8.6.0", "sets": ["letters", "digits", "forward-slash", "period", "underscore", "hyphen"]}
     ],
     "textClass": [
       {"from": "8.0.0", "sets": ["text"]},
