@@ -36,6 +36,9 @@ from hed.errors.known_error_codes import known_error_codes
 
 error_functions = {}
 
+# The code each registered error type reports by default (its ``actual_code``), keyed like error_functions.
+error_codes = {}
+
 # Controls if the default issue printing skips adding indentation for this context.
 no_tab_context = {ErrorContext.HED_STRING, ErrorContext.SCHEMA_ATTRIBUTE}
 
@@ -111,6 +114,7 @@ def hed_error(error_type: str, actual_code: str | None = None, default_severity:
             return error_object
 
         _register_error_function(error_type, wrapper_func=wrapper)
+        error_codes[error_type] = actual_code
         return wrapper
 
     return inner_decorator
@@ -175,6 +179,7 @@ def hed_tag_error(error_type, default_severity=ErrorSeverity.ERROR, has_sub_tag=
                 return error_object
 
             _register_error_function(error_type, wrapper_func=wrapper)
+            error_codes[error_type] = actual_code
             return wrapper
         else:
 
@@ -209,6 +214,7 @@ def hed_tag_error(error_type, default_severity=ErrorSeverity.ERROR, has_sub_tag=
                 return error_object
 
             _register_error_function(error_type, wrapper_func=wrapper)
+            error_codes[error_type] = actual_code
             return wrapper
 
     return inner_decorator
