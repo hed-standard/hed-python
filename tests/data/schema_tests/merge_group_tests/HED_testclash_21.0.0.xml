@@ -1,0 +1,35 @@
+<?xml version="1.0" ?>
+<HED version="21.0.0" library="testclash" withStandard="8.5.0" unmerged="True">
+   <prologue>testclash 21.0.0 partners with standard schema 8.5.0. Change from 20.0.0: deletes the auxOtherUnits probe and adds Shared-item with a hedId (major bump: unit class deleted). Probe difference vs testconflict 2.0.0: Shared-item has a hedId here and none there. The hedId and inLibrary attributes are not compared, so the shared element is compatible.</prologue>
+   <schema>
+      <node>
+         <name>Clash-tag</name>
+         <description>The constant testclash scaffold tag.</description>
+         <node>
+            <name>Clash-one</name>
+            <description>The first scaffold child of Clash-tag.</description>
+         </node>
+         <node>
+            <name>Clash-two</name>
+            <description>The second scaffold child of Clash-tag.</description>
+         </node>
+      </node>
+      <node>
+         <name>Shared-item</name>
+         <description>An item identical in every library that shares it.</description>
+         <attribute>
+            <name>hedId</name>
+            <value>HED_0049501</value>
+         </attribute>
+      </node>
+   </schema>
+   <unitClassDefinitions/>
+   <unitModifierDefinitions/>
+   <valueClassDefinitions/>
+   <schemaAttributeDefinitions/>
+   <propertyDefinitions/>
+   <epilogue>Part of the hed-tests test schema set. See json_test_data/test_schemas/README.md for the loading convention.</epilogue>
+   <schemaSources/>
+   <schemaPrefixes/>
+   <externalAnnotations/>
+</HED>

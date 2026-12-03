@@ -300,11 +300,15 @@ class SchemaLoaderXML(SchemaLoader):
                 parts = schema_value.split()
 
                 if len(parts) != 2:
-                    raise HedFileError(
-                        HedExceptions.SCHEMA_HEADER_INVALID,
-                        "schemaLocation must contain exactly one namespace and location",
-                        self.name,
+                    # Not used for loading: the value is dropped and the schema loads; check_compliance reports
+                    # it (spec 3.1.2.4).
+                    self._pending_load_issues.append(
+                        {
+                            "code": HedExceptions.SCHEMA_HEADER_INVALID,
+                            "message": "schemaLocation must contain exactly one namespace and location",
+                        }
                     )
+                    continue
 
                 namespace_uri, location_uri = parts
                 final_attrib[NS_ATTRIB] = namespace_uri
@@ -397,10 +401,9 @@ class SchemaLoaderXML(SchemaLoader):
 
     def _add_to_dict(self, entry, key_class):
         if entry.has_attribute(HedKey.InLibrary) and not self._loading_merged and not self.appending_to_schema:
-            raise HedFileError(
-                HedExceptions.SCHEMA_LIBRARY_INVALID,
-                "Library tag in unmerged schema has InLibrary attribute",
-                self.name,
+            # The merge sets inLibrary anyway, so the schema loads; check_compliance reports it (spec 3.1.2.4).
+            self._add_load_issue(
+                HedExceptions.SCHEMA_LIBRARY_INVALID, "Library tag in unmerged schema has InLibrary attribute"
             )
 
         return self._add_to_dict_base(entry, key_class)

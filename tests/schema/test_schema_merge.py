@@ -268,6 +268,23 @@ class TestMergeGroups(unittest.TestCase):
                 # Order independence of the outcome
                 self._assert_fails([clash, "testconflict_2.0.0"])
 
+    def test_shared_element_with_a_different_hed_id_merges(self):
+        # hedId, like inLibrary, is not compared: each library numbers its own elements (spec 3.1.2.4).
+        merged = self._load(["testconflict_2.0.0", "testclash_21.0.0"])
+        shared = merged.get_tag_entry("Shared-item")
+        self.assertEqual(shared.attributes[HedKey.InLibrary], "testconflict,testclash")
+        self._load(["testclash_21.0.0", "testconflict_2.0.0"])
+
+    def test_shared_unit_in_another_unit_class_fails(self):
+        # The unit class is the parent of a unit: a shared unit must be in the same class in each library.
+        error = self._assert_fails(["testaux_1.0.0", "testclash_20.0.0"])
+        self.assertIn("bigauxunit", error.issues[0]["message"])
+        self.assertIn("unit class differs", error.issues[0]["message"])
+        self._assert_fails(["testclash_20.0.0", "testaux_1.0.0"])
+        # The identical copy in the same class merges.
+        merged = self._load(["testaux_1.0.0", "testclash_13.0.0"])
+        self.assertIn("bigauxunit", merged.unit_classes["auxUnits"].units)
+
     def test_shared_hierarchy_with_different_children(self):
         merged = self._load(["testconflict_2.0.0", "testclash_8.0.0"])
         rooted = merged.get_tag_entry("Event/Rooted-tag")
@@ -420,20 +437,80 @@ class TestPartnerUnitClassRedeclaration(unittest.TestCase):
         codes = {issue["code"] for issue in loaded.check_compliance(check_for_warnings=False)}
         self.assertNotIn("SCHEMA_LIBRARY_INVALID", codes)
 
-    def test_redeclaration_with_content_is_a_duplicate(self):
+    def test_redeclaration_with_content_cannot_be_loaded(self):
+        # Only a bare redeclaration adds units; one with a description or attributes reuses a name of the
+        # standard partner, and such a library cannot be loaded (spec 3.1.2.4, 7.4.1).
         cases = {
             "description": "* timeUnits <nowiki>[Units of time.]</nowiki>",
             "attribute": "* timeUnits <nowiki>{defaultUnits=s}</nowiki>",
         }
         for label, declaration in cases.items():
             with self.subTest(content=label):
-                loaded = self._library(declaration)
-                self.assertEqual(loaded.has_duplicates(), "timeUnits")
-                self.assertIn("timeUnits", loaded.unit_classes.duplicate_names)
-                issues = loaded.check_compliance(check_for_warnings=False)
+                with self.assertRaises(HedFileError) as context:
+                    self._library(declaration)
+                self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
+                self.assertTrue(any("timeUnits" in issue["message"] for issue in context.exception.issues))
+
+
+class TestPartnerNameReuse(unittest.TestCase):
+    """A partnered library that reuses a name of its standard partner cannot be loaded (spec 3.1.2.4, 7.4.1).
+
+    The tags, unit classes and units are covered by TestHedSchemaMerging.test_bad_schemas
+    (tests/schema/test_hed_schema_io.py) and TestPartnerUnitClassRedeclaration; these cover the other element types.
+    A schema property is neither a schema element nor a schema attribute: a library that declares one loads, and
+    schema compliance reports it (SCHEMA_LIBRARY_INVALID j).
+    """
+
+    @staticmethod
+    def _library(section, lines):
+        q = "'''"
+        sections = {"Unit modifiers": [], "Value classes": [], "Schema attributes": [], "Properties": []}
+        sections[section] = lines
+        text = [
+            'HED library="reuselib" version="1.0.0" withStandard="8.4.0" unmerged="true"',
+            "",
+            q + "Prologue" + q,
+            "",
+            "!# start schema",
+            "",
+            q + "Lib-tag" + q + " <nowiki>[A library tag.]</nowiki>",
+            "",
+            "!# end schema",
+            "",
+            q + "Unit classes" + q,
+            "",
+        ]
+        for name, body in sections.items():
+            text += [q + name + q, *body, ""]
+        text += [q + "Epilogue" + q, "", "!# end hed", ""]
+        return from_string("\n".join(text), schema_format=".mediawiki")
+
+    def test_partner_name_cannot_be_loaded(self):
+        cases = {
+            "deca": ("Unit modifiers", ["* deca <nowiki>{SIUnitModifier, conversionFactor=10.0}[Ten.]</nowiki>"]),
+            "textClass": ("Value classes", ["* textClass <nowiki>[A library text class.]</nowiki>"]),
+            "extensionAllowed": (
+                "Schema attributes",
+                ["* extensionAllowed <nowiki>{tagDomain, boolRange}[A library attribute.]</nowiki>"],
+            ),
+        }
+        for name, (section, lines) in cases.items():
+            with self.subTest(element=name):
+                with self.assertRaises(HedFileError) as context:
+                    self._library(section, lines)
+                self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
+                messages = [issue["message"] for issue in context.exception.issues]
                 self.assertTrue(
-                    any(i["code"] == "SCHEMA_LIBRARY_INVALID" and "timeUnits" in i["message"] for i in issues)
+                    any(name in message and "standard schema partner" in message for message in messages), messages
                 )
+
+    def test_partner_property_loads_and_fails_compliance(self):
+        loaded = self._library("Properties", ["* boolRange <nowiki>[A library property.]</nowiki>"])
+        issues = loaded.check_compliance(check_for_warnings=False)
+        self.assertTrue(
+            any(i["code"] == "SCHEMA_LIBRARY_INVALID" and "boolRange" in i["message"] for i in issues),
+            [i["message"] for i in issues],
+        )
 
 
 if __name__ == "__main__":

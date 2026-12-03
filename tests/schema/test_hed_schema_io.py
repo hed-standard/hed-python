@@ -962,42 +962,54 @@ class TestHedSchemaMerging(unittest.TestCase):
                 os.remove(path2)
 
     def test_bad_schemas(self):
-        """These should all have one SCHEMA_DUPLICATE_NODE issue"""
-        files = [
-            load_schema(os.path.join(self.full_base_folder, "issues_tests/overlapping_tags1.mediawiki")),
-            load_schema(os.path.join(self.full_base_folder, "issues_tests/overlapping_tags2.mediawiki")),
-            load_schema(os.path.join(self.full_base_folder, "issues_tests/overlapping_tags3.mediawiki")),
-            load_schema(os.path.join(self.full_base_folder, "issues_tests/overlapping_tags4.mediawiki")),
-            load_schema(os.path.join(self.full_base_folder, "issues_tests/overlapping_unit_classes.mediawiki")),
-            load_schema(os.path.join(self.full_base_folder, "issues_tests/overlapping_units.mediawiki")),
-            load_schema(os.path.join(self.full_base_folder, "issues_tests/HED_dupesubroot_0.0.1.mediawiki")),
+        """A library that reuses a name of its standard partner cannot be loaded (spec 3.1.2.4, 7.4.1)."""
+        partner_name_files = [
+            "overlapping_tags1",
+            "overlapping_tags2",
+            "overlapping_tags3",
+            "overlapping_tags4",
+            "overlapping_unit_classes",
+            "overlapping_units",
         ]
-        expected_code = [
-            HedExceptions.SCHEMA_LIBRARY_INVALID,
-            HedExceptions.SCHEMA_LIBRARY_INVALID,
-            HedExceptions.SCHEMA_LIBRARY_INVALID,
-            HedExceptions.SCHEMA_LIBRARY_INVALID,
-            HedExceptions.SCHEMA_LIBRARY_INVALID,
-            HedExceptions.SCHEMA_LIBRARY_INVALID,
-            SchemaErrors.SCHEMA_DUPLICATE_NODE,
-        ]
-        for schema1, expected in zip(files, expected_code, strict=False):
-            issues = schema1.check_compliance()
-            issue_codes = [i["code"] for i in issues]
-            self.assertIn(expected, issue_codes)
+        for name in partner_name_files:
+            with self.subTest(file=name):
+                with self.assertRaises(HedFileError) as context:
+                    load_schema(os.path.join(self.full_base_folder, f"issues_tests/{name}.mediawiki"))
+                self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
+                self.assertTrue(
+                    any("standard schema partner" in issue["message"] for issue in context.exception.issues),
+                    context.exception.issues,
+                )
+
+    def test_duplicate_in_one_schema_loads(self):
+        """A duplicate node within one schema loads; schema compliance reports it (spec 3.1.2.4)."""
+        schema1 = load_schema(os.path.join(self.full_base_folder, "issues_tests/HED_dupesubroot_0.0.1.mediawiki"))
+        issue_codes = [i["code"] for i in schema1.check_compliance()]
+        self.assertIn(SchemaErrors.SCHEMA_DUPLICATE_NODE, issue_codes)
 
     def test_cannot_load_schemas(self):
-        files = [
-            os.path.join(self.full_base_folder, "issues_tests/HED_badroot_0.0.1.mediawiki"),
-            os.path.join(self.full_base_folder, "issues_tests/HED_root_wrong_place_0.0.1.mediawiki"),
-            os.path.join(self.full_base_folder, "issues_tests/HED_root_invalid1.mediawiki"),
-            os.path.join(self.full_base_folder, "issues_tests/HED_root_invalid2.mediawiki"),
-            os.path.join(self.full_base_folder, "issues_tests/HED_root_invalid3.mediawiki"),
-        ]
-        for file in files:
-            with self.assertRaises(HedFileError) as context:
-                load_schema(file)
-            self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LIBRARY_INVALID)
+        # A rooted tag that cannot be placed stops the load: its anchor is not in the partner (badroot), or the
+        # rooted value is not a string (invalid3). HED_root_wrong_place declares Instrument-sound, a tag of its
+        # partner 8.2.0, so it cannot be loaded either (spec 3.1.2.4, 7.4.1).
+        files = {
+            "issues_tests/HED_badroot_0.0.1.mediawiki": HedExceptions.SCHEMA_LIBRARY_INVALID,
+            "issues_tests/HED_root_invalid3.mediawiki": HedExceptions.SCHEMA_LIBRARY_INVALID,
+            "issues_tests/HED_root_wrong_place_0.0.1.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+        }
+        for file, code in files.items():
+            with self.subTest(file=file):
+                with self.assertRaises(HedFileError) as context:
+                    load_schema(os.path.join(self.full_base_folder, file))
+                self.assertEqual(context.exception.code, code)
+
+    def test_misplaced_rooted_loads_and_fails_compliance(self):
+        # rooted in a standard schema (invalid1) or on a root node of a merged schema (invalid2) is a
+        # single-schema error: the schema loads and check_compliance reports it (spec 3.1.2.4).
+        for file in ("issues_tests/HED_root_invalid1.mediawiki", "issues_tests/HED_root_invalid2.mediawiki"):
+            with self.subTest(file=file):
+                loaded = load_schema(os.path.join(self.full_base_folder, file))
+                codes = [issue["code"] for issue in loaded.check_compliance()]
+                self.assertIn(HedExceptions.SCHEMA_LIBRARY_INVALID, codes)
 
     def test_rooted_tag_not_in_standard_schema(self):
         # HED_badroot_0.0.1.mediawiki has rooted=AlsoNotRealTag which does not exist in the standard schema.
@@ -1338,10 +1350,11 @@ class TestMalformedSchemaInput(unittest.TestCase):
             cls.xml = fp.read()
 
     def test_schema_location_without_two_tokens(self):
+        # Not used for loading: the schema loads and check_compliance reports it (spec 3.1.2.4).
         bad = self.xml.replace("xsi:noNamespaceSchemaLocation=", "xsi:schemaLocation=", 1)
-        with self.assertRaises(HedFileError) as context:
-            from_string(bad, schema_format=".xml")
-        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_HEADER_INVALID)
+        loaded = from_string(bad, schema_format=".xml")
+        messages = [i["message"] for i in loaded.check_compliance() if i["code"] == HedExceptions.SCHEMA_HEADER_INVALID]
+        self.assertTrue(any("schemaLocation" in message for message in messages), messages)
 
     def test_empty_prologue_and_epilogue(self):
         # An empty prologue or epilogue is allowed (specification 3.1.4.2: it SHOULD hold an introduction).

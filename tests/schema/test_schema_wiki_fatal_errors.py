@@ -21,7 +21,8 @@ class TestHedSchema(unittest.TestCase):
             "empty_file.mediawiki": HedExceptions.WIKI_LINE_INVALID,
             "HED_header_invalid_version.mediawiki": HedExceptions.SCHEMA_VERSION_INVALID,
             "HED_header_missing_version.mediawiki": HedExceptions.SCHEMA_VERSION_INVALID,
-            "HED_header_bad_library.mediawiki": HedExceptions.SCHEMA_LIBRARY_INVALID,
+            # No version: the invalid library name alone would load (spec 3.1.2.4), the missing version does not.
+            "HED_header_bad_library.mediawiki": HedExceptions.SCHEMA_VERSION_INVALID,
             "HED_schema_out_of_order.mediawiki": HedExceptions.SCHEMA_SECTION_MISSING,
             "empty_node.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
             "malformed_line.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,

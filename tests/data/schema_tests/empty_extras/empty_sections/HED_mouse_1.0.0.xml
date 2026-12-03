@@ -35,7 +35,7 @@
          </attribute>
       </node>
       <node>
-         <name>Report</name>
+         <name>Report-choice</name>
          <description>Register a response</description>
          <attribute>
             <name>rooted</name>

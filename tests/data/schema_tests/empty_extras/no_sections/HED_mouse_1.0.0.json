@@ -61,9 +61,9 @@
         "rooted": "Perform"
       }
     },
-    "Report": {
-      "short_form": "Report",
-      "long_form": "Action/Perform/Report",
+    "Report-choice": {
+      "short_form": "Report-choice",
+      "long_form": "Action/Perform/Report-choice",
       "description": "Register a response",
       "parent": "Perform",
       "children": [],

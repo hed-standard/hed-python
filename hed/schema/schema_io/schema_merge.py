@@ -49,6 +49,9 @@ _SIMPLE_SECTIONS = (
     HedSectionKey.UnitModifiers,
 )
 
+# Attributes a shared element may differ in (spec 3.1.2.4 element compatibility).
+_NOT_COMPARED = (HedKey.InLibrary, HedKey.HedID)
+
 
 @dataclass
 class GroupSpec:
@@ -182,6 +185,8 @@ def merge_group(spec: GroupSpec, load_partner: Callable[[str], HedSchema]) -> He
     result.prologue = first.prologue
     result.epilogue = first.epilogue
     result.missing_sections = list(dict.fromkeys(section for schema in loaded for section in schema.missing_sections))
+    # Each member's single-schema errors, for check_compliance; a copied partner's own are not the group's.
+    result.load_issues = [issue for schema in loaded for issue in schema.load_issues]
     # A partnered library may use everything its partner defines, the extras rows included (spec
     # Appendix A: a library's rows "are merged with those of the standard schema"). Every member of the
     # group contributes its rows; the base (partner copy or merged file) already holds its own.
@@ -231,11 +236,12 @@ def merge_into(result: HedSchema, library: HedSchema) -> list[dict]:
     Only entries carrying ``inLibrary`` in their own attributes are considered: the rest of a
     merged-form library is the shared standard. Elements absent from ``result`` are inserted as
     fresh entries built by ``result``'s own sections; elements already present must match
-    (same attributes apart from ``inLibrary``, same description, same ancestor path, same ``#``
-    child presence) and then accumulate the library name in their ``inLibrary`` value. An element
-    that collides with a standard schema element, or that its own library declares twice, is
-    inserted through the section so that it is recorded in ``duplicate_names`` and reported by
-    schema compliance, as single-file loading does.
+    (same attributes apart from ``inLibrary`` and ``hedId``, same description, same ancestor path,
+    same ``#`` child presence, and for a unit the same unit class) and then accumulate the library
+    name in their ``inLibrary`` value. An element with the name of a standard schema element is a
+    load failure (spec 3.1.2.4, 7.4.1), except a unit class named only to add units. An element
+    that its own library declares twice is a single-file compliance error: it is inserted through
+    the section so that it is recorded in ``duplicate_names`` and reported by schema compliance.
 
     Parameters:
         result (HedSchema): The schema being built (a private object, already finalized once).
@@ -258,7 +264,10 @@ def merge_into(result: HedSchema, library: HedSchema) -> list[dict]:
 
 
 def element_differences(existing: HedSchemaEntry, entry: HedSchemaEntry) -> list[str]:
-    """Describe how two declarations of the same-named element differ, ignoring ``inLibrary``.
+    """Describe how two declarations of the same-named element differ, ignoring ``inLibrary`` and ``hedId``.
+
+    A shared element always has a different ``inLibrary`` and ``hedId`` value in each library
+    (spec 3.1.2.4 element compatibility), so neither is compared.
 
     Parameters:
         existing (HedSchemaEntry): The entry already in the merged result.
@@ -270,8 +279,8 @@ def element_differences(existing: HedSchemaEntry, entry: HedSchemaEntry) -> list
     differences = []
     if (existing.description or "") != (entry.description or ""):
         differences.append("description differs")
-    left = {k: v for k, v in existing.attributes.items() if k != HedKey.InLibrary}
-    right = {k: v for k, v in entry.attributes.items() if k != HedKey.InLibrary}
+    left = {k: v for k, v in existing.attributes.items() if k not in _NOT_COMPARED}
+    right = {k: v for k, v in entry.attributes.items() if k not in _NOT_COMPARED}
     if not HedSchemaEntry._compare_attributes_no_order(left, right):
         differences.append(f"attributes differ ({left} vs {right})")
     return differences
@@ -314,13 +323,23 @@ def _rule_issue(message):
 def _merge_named_entry(result, library, entry, key, target_name, unit_class=None):
     """Merge one non-tag entry looked up by name; returns issues."""
     existing = result[key].get(target_name)
-    if existing is None or _is_duplicate_declaration(existing, library):
-        # New element, or a duplicate declaration (recorded in duplicate_names by the section).
+    if existing is not None and _is_standard_element(existing):
+        if key != HedSectionKey.Properties:
+            return [_partner_name_issue(library, entry, key)]
+        # A property is not a schema element or schema attribute: a library that declares one is a compliance
+        # error (spec Appendix B SCHEMA_LIBRARY_INVALID j and k), recorded as a duplicate as before.
+    if existing is None or _is_standard_element(existing) or _is_own_duplicate(existing, library):
+        # New element, or its own library declares it twice (recorded in duplicate_names by the section).
         new_entry = _insert_entry(result, entry, key, target_name)
         if unit_class is not None:
             unit_class.add_unit(new_entry)
         return []
     differences = element_differences(existing, entry)
+    if unit_class is not None:
+        # A unit's parent is its unit class: a shared unit must be under the same class in each library.
+        existing_class = _unit_class_of(result, existing)
+        if existing_class is not None and existing_class.name != unit_class.name:
+            differences.append(f"unit class differs ('{existing_class.name}' vs '{unit_class.name}')")
     if differences:
         return [_conflict_issue(library, existing, entry, key, differences)]
     _accumulate_in_library(existing, library.library)
@@ -346,15 +365,31 @@ def _merge_unit_classes(result, library):
     return issues
 
 
-def _is_duplicate_declaration(existing, library):
-    """True if ``library`` redeclares an element it cannot share: a standard element, or its own.
+def _is_standard_element(existing):
+    """True if ``existing`` is an element of the standard schema partner (it has no ``inLibrary``).
 
-    Sharing (spec 3.1.2.4 element compatibility) is between DIFFERENT libraries. A library element
-    colliding with a standard schema element, or declared twice by the same library, is a duplicate
-    and is recorded as such, exactly as single-file loading records it.
+    A partnered library schema MUST NOT have an element with the name of one of its standard schema
+    partner (spec 7.4.1); such a schema cannot be loaded (spec 3.1.2.4, Standard partner).
     """
-    declared_by = existing.attributes.get(HedKey.InLibrary)
-    return not declared_by or library.library in declared_by.split(",")
+    return not existing.attributes.get(HedKey.InLibrary)
+
+
+def _is_own_duplicate(existing, library):
+    """True if ``library`` itself already declared ``existing``: a duplicate within one schema.
+
+    Sharing (spec 3.1.2.4 element compatibility) is between DIFFERENT libraries. An element declared
+    twice by the same library is a single-file error, recorded in ``duplicate_names`` and reported by
+    schema compliance, exactly as single-file loading records it; it does not stop the load.
+    """
+    return library.library in existing.attributes[HedKey.InLibrary].split(",")
+
+
+def _unit_class_of(result, unit):
+    """Return the unit class of ``result`` that holds ``unit``, or None."""
+    for unit_class in result.unit_classes.all_entries:
+        if any(member is unit for member in unit_class._units):
+            return unit_class
+    return None
 
 
 def _is_unit_class_placeholder(unit_class):
@@ -372,8 +407,11 @@ def _merge_tags(result, library):
         target_name = _target_tag_name(result, library, entry, rooted_paths)
         is_placeholder = target_name.endswith("/#")
         existing = result.tags.get(target_name) if is_placeholder else result.tags.get(entry.short_tag_name)
-        if existing is None or _is_duplicate_declaration(existing, library):
-            # New element, or a duplicate declaration (recorded in duplicate_names by the section).
+        if existing is not None and _is_standard_element(existing):
+            issues.append(_partner_name_issue(library, entry, HedSectionKey.Tags))
+            continue
+        if existing is None or _is_own_duplicate(existing, library):
+            # New element, or its own library declares it twice (recorded in duplicate_names by the section).
             _insert_entry(result, entry, HedSectionKey.Tags, target_name)
             continue
         differences = element_differences(existing, entry)
@@ -456,6 +494,17 @@ def _conflict_issue(library, existing, entry, key, differences):
             f"Element '{entry.name}' in section '{key.value}' declared by "
             f"'{existing.attributes[HedKey.InLibrary]}' and '{library.library}' is incompatible: "
             + "; ".join(differences)
+        ),
+        "filename": library.name,
+    }
+
+
+def _partner_name_issue(library, entry, key):
+    return {
+        "code": HedExceptions.SCHEMA_LOAD_FAILED,
+        "message": (
+            f"Element '{entry.name}' in section '{key.value}' of library '{library.library}' has the name of an "
+            f"element of its standard schema partner"
         ),
         "filename": library.name,
     }

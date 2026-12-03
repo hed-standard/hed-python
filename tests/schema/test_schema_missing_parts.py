@@ -202,18 +202,77 @@ class TestUnknownHeaderAttribute(unittest.TestCase):
         self.schema.save_as_dataframes(tsv_dir)
         self.assertEqual(load_schema(tsv_dir).header_attributes.get("unknownAttribute"), "other")
 
-    def test_malformed_header_still_raises(self):
+    def test_malformed_header_loads_unless_it_hides_the_identity(self):
+        # A header problem that leaves version, library and withStandard readable is a single-schema error:
+        # the schema loads and check_compliance reports it (spec 3.1.2.4). No version stops the load.
         wiki = self.schema.get_as_mediawiki_string()
         header = wiki.split("\n", 1)[0]
         for bad_header, code in (
             ('HED version="8.5.0" unknownAttribute=other', HedExceptions.SCHEMA_HEADER_INVALID),
             ('HED version="8.5.0" library="Bad1"', HedExceptions.SCHEMA_LIBRARY_INVALID),
+        ):
+            with self.subTest(header=bad_header):
+                loaded = from_string(wiki.replace(header, bad_header, 1), schema_format=".mediawiki")
+                self.assertIn(code, [issue["code"] for issue in loaded.check_compliance()])
+        for bad_header, code in (
             ('HED unknownAttribute="other"', HedExceptions.SCHEMA_VERSION_INVALID),
+            ('HED version="8.5.0" withStandard=8.4.0', HedExceptions.SCHEMA_HEADER_INVALID),
         ):
             with self.subTest(header=bad_header):
                 with self.assertRaises(HedFileError) as context:
                     from_string(wiki.replace(header, bad_header, 1), schema_format=".mediawiki")
                 self.assertEqual(context.exception.code, code)
+
+
+class TestSingleSchemaErrorsLoad(unittest.TestCase):
+    """Loading assumes a schema is compliant and loads it even if it is not (specification 3.1.2.4).
+
+    Each case is a single-schema error that the loader records and loads past; check_compliance reports it.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.wiki = load_schema_version("8.5.0").get_as_mediawiki_string()
+
+    def _loads_with(self, text, code, fragment):
+        loaded = from_string(text, schema_format=".mediawiki")
+        messages = [issue["message"] for issue in loaded.check_compliance() if issue["code"] == code]
+        self.assertTrue(any(fragment in message for message in messages), messages)
+        return loaded
+
+    def test_section_out_of_order(self):
+        # Move the Value classes section in front of the Unit modifiers section.
+        start = self.wiki.index("'''Unit modifiers'''")
+        middle = self.wiki.index("'''Value classes'''")
+        end = self.wiki.index("'''Schema attributes'''")
+        text = self.wiki[:start] + self.wiki[middle:end] + self.wiki[start:middle] + self.wiki[end:]
+        loaded = self._loads_with(text, HedExceptions.SCHEMA_SECTION_MISSING, "out of order")
+        self.assertIn("textClass", loaded.value_classes)
+        self.assertIn("deca", loaded.unit_modifiers)
+
+    def test_text_between_header_line_and_prologue(self):
+        header, rest = self.wiki.split("\n", 1)
+        self._loads_with(header + "\nStray text\n" + rest, HedExceptions.SCHEMA_HEADER_INVALID, "Stray text")
+
+    def test_in_library_in_unmerged_library(self):
+        library = "\n".join(
+            [
+                'HED version="1.0.0" library="lenient" withStandard="8.5.0" unmerged="True"',
+                "'''Prologue'''",
+                "!# start schema",
+                "'''Lenient-tag''' <nowiki>{inLibrary=lenient}[A library tag.]</nowiki>",
+                "!# end schema",
+                "'''Unit classes'''",
+                "'''Unit modifiers'''",
+                "'''Value classes'''",
+                "'''Schema attributes'''",
+                "'''Properties'''",
+                "'''Epilogue'''",
+                "!# end hed",
+            ]
+        )
+        loaded = self._loads_with(library, HedExceptions.SCHEMA_LIBRARY_INVALID, "InLibrary")
+        self.assertIsNotNone(loaded.get_tag_entry("Lenient-tag"))
 
 
 if __name__ == "__main__":

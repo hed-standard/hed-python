@@ -74,6 +74,7 @@ class TestComplianceSummary(unittest.TestCase):
             "annotation_attributes",
             "header_attributes",
             "required_sections",
+            "load_issues",
         ]
         self.assertEqual(check_names, expected)
 

@@ -67,17 +67,19 @@ def load_schema_intensity():
 
 
 def load_schema_derived_default():
-    """A unit class whose defaultUnits (mV) is a derived form of its only listed unit (V), as HED 8.5.0 allows.
+    """A unit class whose defaultUnits (mQ) is a derived form of its only listed unit (Q), as HED 8.5.0 allows.
 
     As in hed-schemas 8.5.0 (A has conversionFactor=1000 against defaultUnits=mA), the listed unit's factor
-    converts to the derived default, so 1 V = 1000 mV and the default's own factor (m x V) is 1.0.
+    converts to the derived default, so 1 Q = 1000 mQ and the default's own factor (m x Q) is 1.0. The unit is
+    not V: a partnered library MUST NOT reuse a unit name of its standard partner (spec 7.4.1), and such a
+    library cannot be loaded (spec 3.1.2.4).
     """
     test_nodes = ["'''VoltageTakesValue'''", " * # {takesValue, unitClass=testVoltageUnits, valueClass=numericClass}"]
     unit_class_lines = (
         default_end_lines,
         "'''Unit classes'''",
-        "* testVoltageUnits <nowiki>{defaultUnits=mV}</nowiki>",
-        "** V <nowiki>{SIUnit, unitSymbol, conversionFactor=1000}</nowiki>",
+        "* testVoltageUnits <nowiki>{defaultUnits=mQ}</nowiki>",
+        "** Q <nowiki>{SIUnit, unitSymbol, conversionFactor=1000}</nowiki>",
     )
     return _get_test_schema(test_nodes, unit_class_lines)
 
