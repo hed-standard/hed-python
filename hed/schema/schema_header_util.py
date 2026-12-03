@@ -76,12 +76,13 @@ def validate_attributes(attrib_dict, name):
         name (str):  name to use in reporting errors.
 
     Returns:
-        list: List of issues. Each issue is a dictionary.
+        list: The issues a loader loads past (an invalid library name), each a dictionary with ``code`` and
+            ``message``. check_compliance reports them (specification 3.1.2.4: loading assumes a schema is
+            compliant).
 
     Raises:
         HedFileError: If any of the following issues are found:
-        - Invalid library name
-        - Version not present
+        - Invalid or missing version
         - Invalid combinations of attributes in header
 
     An attribute the specification does not define is kept, not raised: check_compliance reports it as
@@ -89,12 +90,17 @@ def validate_attributes(attrib_dict, name):
     """
     validate_present_attributes(attrib_dict, name)
 
+    issues = []
     for attribute_name, attribute_value in attrib_dict.items():
         if attribute_name in header_attribute_validators:
             validator, error_code = header_attribute_validators[attribute_name]
             had_error = validator(attribute_value)
-            if had_error:
+            if had_error and attribute_name == constants.LIBRARY_ATTRIBUTE:
+                # The name still identifies the schema, so it loads.
+                issues.append({"code": error_code, "message": had_error})
+            elif had_error:
                 raise HedFileError(error_code, had_error, name)
 
     if constants.VERSION_ATTRIBUTE not in attrib_dict:
         raise HedFileError(HedExceptions.SCHEMA_VERSION_INVALID, "No version attribute found in header", filename=name)
+    return issues

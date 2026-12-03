@@ -117,10 +117,10 @@ class Test(unittest.TestCase):
         # HED 8.5.0 lets defaultUnits be a derived form (mV of a listed V); an unlisted unit still fails.
         schema = util_create_schemas.load_schema_derived_default()
         unit_class = schema.unit_classes["testVoltageUnits"]
-        self.assertEqual(unit_class.attributes["defaultUnits"], "mV")
+        self.assertEqual(unit_class.attributes["defaultUnits"], "mQ")
         self.assertEqual(schema_attribute_validators.unit_exists(schema, unit_class, "defaultUnits"), [])
 
-        for bad_default in ("mX", "mv", "kmV", "millivolts"):
+        for bad_default in ("mX", "mq", "kmQ", "milliQ"):
             unit_class = copy.deepcopy(unit_class)
             unit_class.attributes["defaultUnits"] = bad_default
             issues = schema_attribute_validators.unit_exists(schema, unit_class, "defaultUnits")

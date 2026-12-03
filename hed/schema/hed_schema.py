@@ -72,6 +72,10 @@ class HedSchema(HedSchemaBase):
         # Not saved and not compared by __eq__. Only the JSON loader records absences; the MediaWiki and XML
         # loaders raise for a missing core section.
         self.missing_sections = []
+        # Single-schema errors a loader met and loaded past, as issue dicts. Loading assumes a schema is compliant
+        # and loads it even if it is not (specification 3.1.2.4); check_compliance reports these. Not saved and
+        # not compared by __eq__.
+        self.load_issues = []
 
     # ===============================================
     # Basic schema properties

@@ -4,7 +4,9 @@ Test-only library schemas for the schema merge-group tests
 (`tests/schema/test_schema_merge.py`), copied from hed-tests
 `json_test_data/test_schemas/<library>/hedxml_unmerged/` at hed-tests commit
 ccfb308. The libraries are in UNMERGED form and use the cache-convention file
-names. Their partner standards (8.4.0 and 8.5.0) are not copied here: the tests
+names. testaux 1.0.0 and testclash 13.0.0, 20.0.0 and 21.0.0 were copied later, at hed-tests commit
+57ab7c2 (merged as 415f181), which added testclash 20.0.0 and 21.0.0 (shared unit in another unit class;
+shared element with a hedId). Their partner standards (8.4.0 and 8.5.0) are not copied here: the tests
 build a temporary `xml_folder` from this folder plus the copies bundled with
 hedtools in `hed/schema/schema_data/` (`make_xml_folder` in
 `tests/schema/schema_test_helpers.py`), so loading stays hermetic. When

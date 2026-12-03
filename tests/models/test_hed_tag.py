@@ -214,18 +214,18 @@ class TestSchemaUtilityFunctions(TestHedBase):
         self.assertIsNone(volt_units.get_derivative_unit_entry("UV"))
 
     def test_default_unit_derived_form(self):
-        # defaultUnits may be a derived form (mV here); the entry of the unit it derives from is returned.
+        # defaultUnits may be a derived form (mQ here); the entry of the unit it derives from is returned.
         schema = util_create_schemas.load_schema_derived_default()
-        tag = HedTag("VoltageTakesValue/3 V", hed_schema=schema)
+        tag = HedTag("VoltageTakesValue/3 Q", hed_schema=schema)
         default_unit = tag.default_unit
         self.assertIsNotNone(default_unit)
-        self.assertEqual(default_unit.name, "V")
+        self.assertEqual(default_unit.name, "Q")
         # An explicitly listed default still returns its own entry.
         duration_default = HedTag("Duration/3 s", hed_schema=self.hed_schema).default_unit
         self.assertEqual(duration_default.name, "s")
-        # Conversion goes to the derived default: the listed unit's factor is against that default (1 V = 1000 mV).
-        self.assertAlmostEqual(3000.0, HedTag("VoltageTakesValue/3 V", hed_schema=schema).value_as_default_unit())
-        self.assertAlmostEqual(3.0, HedTag("VoltageTakesValue/3 mV", hed_schema=schema).value_as_default_unit())
+        # Conversion goes to the derived default: the listed unit's factor is against that default (1 Q = 1000 mQ).
+        self.assertAlmostEqual(3000.0, HedTag("VoltageTakesValue/3 Q", hed_schema=schema).value_as_default_unit())
+        self.assertAlmostEqual(3.0, HedTag("VoltageTakesValue/3 mQ", hed_schema=schema).value_as_default_unit())
         self.assertAlmostEqual(3.0, HedTag("VoltageTakesValue/3", hed_schema=schema).value_as_default_unit())
 
     def test_any_units_placeholder(self):

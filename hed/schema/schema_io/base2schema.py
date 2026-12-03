@@ -3,6 +3,7 @@
 import copy
 from abc import ABC, abstractmethod
 
+from hed.errors.error_types import ErrorSeverity
 from hed.errors.exceptions import HedExceptions, HedFileError
 from hed.schema import hed_schema_constants, hed_schema_constants as constants, schema_header_util
 from hed.schema.hed_schema import HedSchema
@@ -37,6 +38,8 @@ class SchemaLoader(ABC):
         self.name = name if name else filename
         self.schema_as_string = schema_as_string
         self.appending_to_schema = False
+        # Single-schema errors found before the schema object exists (header); moved to it below.
+        self._pending_load_issues = []
         try:
             self.input_data = self._open_file()
         except OSError as e:
@@ -48,7 +51,7 @@ class SchemaLoader(ABC):
 
         # self._schema.filename = filename
         hed_attributes = self._get_header_attributes(self.input_data)
-        schema_header_util.validate_attributes(hed_attributes, name=self.name)
+        self._pending_load_issues += schema_header_util.validate_attributes(hed_attributes, name=self.name)
 
         with_standard = hed_attributes.get(hed_schema_constants.WITH_STANDARD_ATTRIBUTE, "")
         self.library = hed_attributes.get(hed_schema_constants.LIBRARY_ATTRIBUTE, "")
@@ -78,6 +81,9 @@ class SchemaLoader(ABC):
             self._schema.name = name
         self._schema.filename = filename
         self._schema.header_attributes = hed_attributes
+        self._schema.load_issues = list(self._schema.load_issues) + [
+            dict(issue, severity=ErrorSeverity.ERROR) for issue in self._pending_load_issues
+        ]
         self._loading_merged = False
         self.fatal_errors = []
 
@@ -176,11 +182,13 @@ class SchemaLoader(ABC):
         rooted_tag = tag_entry.has_attribute(constants.HedKey.Rooted, return_value=True)
         if rooted_tag is not None:
             if not schema.with_standard:
-                raise HedFileError(
+                # Loaded past: the attribute is ignored; check_compliance reports it (spec 3.1.2.4).
+                record_load_issue(
+                    schema,
                     HedExceptions.SCHEMA_LIBRARY_INVALID,
                     f"Rooted tag attribute found on '{tag_entry.short_tag_name}' in a standard schema.",
-                    schema.name,
                 )
+                return None
 
             if not isinstance(rooted_tag, str):
                 raise HedFileError(
@@ -190,18 +198,22 @@ class SchemaLoader(ABC):
                 )
 
             if tag_entry.parent_name and not loading_merged:
-                raise HedFileError(
+                # Loaded past: the node stays where it is; check_compliance reports it (spec 3.1.2.4).
+                record_load_issue(
+                    schema,
                     HedExceptions.SCHEMA_LIBRARY_INVALID,
                     f"Found rooted tag '{tag_entry.short_tag_name}' as a non root node.",
-                    schema.name,
                 )
+                return None
 
             if not tag_entry.parent_name and loading_merged:
-                raise HedFileError(
+                # Loaded past: the node is already placed; check_compliance reports it (spec 3.1.2.4).
+                record_load_issue(
+                    schema,
                     HedExceptions.SCHEMA_LIBRARY_INVALID,
                     f"Found rooted tag '{tag_entry.short_tag_name}' as a root node in a merged schema.",
-                    schema.name,
                 )
+                return None
 
             if not loading_merged and schema.with_standard and not schema.merged:
                 # Library-only load of an unmerged file: the partner is not present, so the anchor is
@@ -221,6 +233,10 @@ class SchemaLoader(ABC):
 
             return rooted_entry
         return None
+
+    def _add_load_issue(self, error_code, message, line_number=None, line=None):
+        """Record a single-schema error and keep loading (spec 3.1.2.4); check_compliance reports it."""
+        record_load_issue(self._schema, error_code, message, line_number, line)
 
     def _add_fatal_error(
         self,
@@ -262,3 +278,24 @@ class SchemaLoader(ABC):
         df = df[priority_cols + other_cols + in_library_col]
         df = df.sort_values(by=priority_cols + other_cols)
         return df
+
+
+def record_load_issue(schema, error_code, message, line_number=None, line=None):
+    """Record a single-schema error that a loader loads past, for check_compliance to report.
+
+    Loading assumes that a schema is compliant and loads it even if it is not (specification 3.1.2.4); an
+    error that concerns the schema alone is reported only when the schema is validated.
+
+    Parameters:
+        schema (HedSchema): The schema being loaded.
+        error_code (str): The error code to report.
+        message (str): Human-readable description of the problem.
+        line_number (int or None): Line or row number where the problem was found, if known.
+        line (str or None): The raw line or row content, if known.
+    """
+    if line_number is not None:
+        issue = schema_util.format_error(line_number, line, message, error_code)[0]
+    else:
+        issue = {"code": error_code, "message": message}
+    issue["severity"] = ErrorSeverity.ERROR
+    schema.load_issues.append(issue)

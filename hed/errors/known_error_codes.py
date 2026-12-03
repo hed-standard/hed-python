@@ -1,4 +1,8 @@
-"""Known error codes as reported in the HED specification."""
+"""Known error codes as reported in the HED specification.
+
+The two lists follow sections B.1 (HED validation errors) and B.2 (schema validation errors) of Appendix B of the
+HED specification; a listed code need not be reported by hedtools (XML_SYNTAX_INVALID is not).
+"""
 
 known_error_codes = {
     "hed_validation_errors": [
@@ -8,12 +12,15 @@ known_error_codes = {
         "DEF_INVALID",
         "DEFINITION_INVALID",
         "ELEMENT_DEPRECATED",
+        "ONSETS_UNORDERED",
         "PARENTHESES_MISMATCH",
         "PLACEHOLDER_INVALID",
         "REQUIRED_TAG_MISSING",
+        "SCHEMA_LOAD_FAILED",
         "SIDECAR_BRACES_INVALID",
         "SIDECAR_INVALID",
         "SIDECAR_KEY_MISSING",
+        "TABULAR_INVALID",
         "TAG_EMPTY",
         "TAG_EXPRESSION_REPEATED",
         "TAG_EXTENDED",
@@ -28,12 +35,16 @@ known_error_codes = {
         "VALUE_INVALID",
     ],
     "schema_validation_errors": [
+        "SCHEMA_ANNOTATION_INVALID",
         "SCHEMA_ATTRIBUTE_INVALID",
         "SCHEMA_ATTRIBUTE_VALUE_INVALID",
         "SCHEMA_CHARACTER_INVALID",
+        "SCHEMA_DEPRECATION_ERROR",
         "SCHEMA_DUPLICATE_NODE",
         "SCHEMA_HEADER_INVALID",
+        "SCHEMA_HED_ID_INVALID",
         "SCHEMA_LIBRARY_INVALID",
+        "SCHEMA_MISSING_EXTRA",
         "SCHEMA_RESERVED_INVALID",
         "SCHEMA_SECTION_MISSING",
         "SCHEMA_VERSION_INVALID",

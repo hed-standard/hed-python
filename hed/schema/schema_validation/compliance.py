@@ -95,6 +95,7 @@ def check_compliance(hed_schema, check_for_warnings=True, name=None, error_handl
     issues += validator.check_annotation_attribute_values()
     issues += validator.check_header_attributes()
     issues += validator.check_required_sections()
+    issues += validator.check_load_issues()
 
     error_handler.pop_error_context()
     issues = sort_issues(issues)
@@ -276,6 +277,23 @@ class SchemaValidator:
         issues = []
         for section in self.hed_schema.missing_sections:
             issues += ErrorHandler.format_error(SchemaErrors.SCHEMA_SECTION_MISSING, section)
+        self.error_handler.add_context_and_filter(issues)
+        self.summary.record_issues(len(issues))
+        return issues
+
+    def check_load_issues(self):
+        """Report the single-schema errors the loader loaded past (specification 3.1.2.4).
+
+        Loading assumes that a schema is compliant and loads it even if it is not: a section out of order,
+        text between the header line and the first section, a malformed header attribute other than
+        version, library and withStandard, a malformed schemaLocation, an invalid library name, inLibrary in
+        an unmerged library, and a misplaced rooted attribute are recorded by the loader and reported here.
+        """
+        self.summary.start_check(
+            "load_issues",
+            "Report single-schema errors that loading tolerated.",
+        )
+        issues = [dict(issue) for issue in self.hed_schema.load_issues]
         self.error_handler.add_context_and_filter(issues)
         self.summary.record_issues(len(issues))
         return issues

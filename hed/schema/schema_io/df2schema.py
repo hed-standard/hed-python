@@ -340,12 +340,15 @@ class SchemaLoaderDF(SchemaLoader):
 
     def _add_to_dict(self, row_number, row, entry, key_class):
         if entry.has_attribute(HedKey.InLibrary) and not self._loading_merged and not self.appending_to_schema:
-            self._add_fatal_error(
+            # The merge sets inLibrary anyway, so the schema loads; check_compliance reports it (spec 3.1.2.4).
+            self._add_load_issue(
+                HedExceptions.SCHEMA_LIBRARY_INVALID,
+                "Library tag in unmerged schema has InLibrary attribute",
                 row_number,
                 row,
-                "Library tag in unmerged schema has InLibrary attribute",
-                HedExceptions.SCHEMA_LIBRARY_INVALID,
             )
+            # The given value is dropped, so the entry is stamped with its library as every other one is.
+            entry.attributes.pop(HedKey.InLibrary, None)
 
         return self._add_to_dict_base(entry, key_class)
 

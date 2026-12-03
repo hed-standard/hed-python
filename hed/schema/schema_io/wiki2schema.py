@@ -8,7 +8,14 @@ import pandas as pd
 
 from hed.errors import error_reporter
 from hed.errors.exceptions import HedExceptions, HedFileError
-from hed.schema.hed_schema_constants import HedKey, HedSectionKey
+from hed.schema.hed_schema_constants import (
+    LIBRARY_ATTRIBUTE,
+    UNMERGED_ATTRIBUTE,
+    VERSION_ATTRIBUTE,
+    WITH_STANDARD_ATTRIBUTE,
+    HedKey,
+    HedSectionKey,
+)
 from hed.schema.schema_io import df_constants, df_util, text_util, wiki_constants
 from hed.schema.schema_io.base2schema import SchemaLoader
 from hed.schema.schema_io.wiki_constants import WIKI_EXTRA_DICT, HedWikiSection
@@ -37,6 +44,21 @@ required_sections = [
 ]
 
 required_keys = [wiki_constants.SectionStarts[sec] for sec in required_sections]
+
+# The header attributes that identify a schema and its partner, and unmerged, which says how the file is loaded
+# (with its partner or as a merged file); a malformed one stops the load.
+_IDENTIFYING_ATTRIBUTES = (VERSION_ATTRIBUTE, LIBRARY_ATTRIBUTE, WITH_STANDARD_ATTRIBUTE, UNMERGED_ATTRIBUTE)
+_ATTRIBUTE_NAME = re.compile(r"[A-Za-z]+")
+
+
+def _names_identifying_attribute(text):
+    """True if a malformed piece of the header line names version, library, withStandard or unmerged.
+
+    Names are compared whole and without case, so ``libraryNote=other`` is not ``library``; a name with a missing
+    quote, such as ``unmerged=true``, is.
+    """
+    identifying = {name.casefold() for name in _IDENTIFYING_ATTRIBUTES}
+    return any(name.casefold() in identifying for name in _ATTRIBUTE_NAME.findall(text))
 
 
 class SchemaLoaderWiki(SchemaLoader):
@@ -126,7 +148,13 @@ class SchemaLoaderWiki(SchemaLoader):
             df_constants.PREFIXES_KEY: pd.DataFrame([], columns=df_constants.prefix_columns),
             df_constants.EXTERNAL_ANNOTATION_KEY: pd.DataFrame([], columns=df_constants.external_annotation_columns),
         }
-        extra_keys = [key for key in wiki_lines_by_section.keys() if key not in required_keys]
+        # The lines between the header line and the first section are not an extras section; _read_header_section
+        # records them.
+        extra_keys = [
+            key
+            for key in wiki_lines_by_section.keys()
+            if key not in required_keys and key != wiki_constants.HEADER_LINE_STRING
+        ]
         for extra_key in extra_keys:
             lines_for_section = wiki_lines_by_section[extra_key]
             data = []
@@ -248,10 +276,11 @@ class SchemaLoaderWiki(SchemaLoader):
             lines (int, str): Lines for the header section.
 
         """
-        for _line_number, line in lines:
+        for line_number, line in lines:
             if line.strip():
+                # The text is ignored and the schema loads; check_compliance reports it (spec 3.1.2.4).
                 msg = f"Extra content [{line}] between HED line and other sections"
-                raise HedFileError(HedExceptions.SCHEMA_HEADER_INVALID, msg, filename=self.name)
+                self._add_load_issue(HedExceptions.SCHEMA_HEADER_INVALID, msg, line_number, line)
 
     def _read_text_block(self, lines):
         text = ""
@@ -391,12 +420,13 @@ class SchemaLoaderWiki(SchemaLoader):
         attributes, malformed = text_util._parse_header_attributes_line(version_line)
 
         for m in malformed:
-            # todo: May shift this at some point to report all errors
-            raise HedFileError(
-                code=HedExceptions.SCHEMA_HEADER_INVALID,
-                message=f"Header line has a malformed attribute {m}",
-                filename=self.name,
-            )
+            message = f"Header line has a malformed attribute {m}"
+            if _names_identifying_attribute(m) or VERSION_ATTRIBUTE not in attributes:
+                # version, library and withStandard identify the schema and its partner: without them it
+                # cannot be loaded.
+                raise HedFileError(code=HedExceptions.SCHEMA_HEADER_INVALID, message=message, filename=self.name)
+            # Anything else is ignored and the schema loads; check_compliance reports it (spec 3.1.2.4).
+            self._pending_load_issues.append({"code": HedExceptions.SCHEMA_HEADER_INVALID, "message": message})
         return attributes
 
     def _get_header_attributes_internal_old(self, version_line):
@@ -414,7 +444,11 @@ class SchemaLoaderWiki(SchemaLoader):
             divider_index = pair.find(":")
             if divider_index == -1:
                 msg = f"Found poorly matched key:value pair in header: {pair}"
-                raise HedFileError(HedExceptions.SCHEMA_HEADER_INVALID, msg, filename=self.name)
+                if _names_identifying_attribute(pair):
+                    raise HedFileError(HedExceptions.SCHEMA_HEADER_INVALID, msg, filename=self.name)
+                # Ignored and the schema loads; check_compliance reports it (spec 3.1.2.4).
+                self._pending_load_issues.append({"code": HedExceptions.SCHEMA_HEADER_INVALID, "message": msg})
+                continue
             key, value = pair[:divider_index], pair[divider_index + 1 :]
             key = key.strip()
             value = value.strip()
@@ -587,15 +621,10 @@ class SchemaLoaderWiki(SchemaLoader):
         if not (line.startswith(wiki_constants.ROOT_TAG) or line.startswith(wiki_constants.END_TAG)):
             return None, current_section_number
 
-        # Identify the section separator
+        # Identify the section separator. A section out of order is still read; the caller records it.
         key_name = next((s for s in wiki_constants.SectionReversed.keys() if line.startswith(s)), None)
         if key_name:
-            section_number = wiki_constants.SectionReversed[key_name]
-            if current_section_number < section_number:
-                return key_name, section_number
-            else:
-                msg = f"Found section {key_name} out of order in file"
-                raise HedFileError(HedExceptions.SCHEMA_SECTION_MISSING, msg, filename=filename)
+            return key_name, wiki_constants.SectionReversed[key_name]
         elif line.startswith(wiki_constants.END_TAG):
             msg = f"Section separator '{line}' is invalid"
             raise HedFileError(HedExceptions.WIKI_SEPARATOR_INVALID, msg, filename=filename)
@@ -630,6 +659,7 @@ class SchemaLoaderWiki(SchemaLoader):
             if line_number == 0:
                 continue
             stripped_line = line.strip()
+            previous_section_number = current_section_number
             [new_section_name, current_section_number] = self._check_for_new_section(
                 stripped_line, current_section_number, self.name
             )
@@ -637,6 +667,11 @@ class SchemaLoaderWiki(SchemaLoader):
                 if new_section_name in strings_for_section:
                     msg = f"Found section {new_section_name} twice"
                     raise HedFileError(HedExceptions.WIKI_SEPARATOR_INVALID, msg, filename=self.name)
+                if current_section_number < previous_section_number:
+                    # The section is still read and the schema loads; check_compliance reports it (spec 3.1.2.4).
+                    msg = f"Found section {new_section_name} out of order in file"
+                    self._add_load_issue(HedExceptions.SCHEMA_SECTION_MISSING, msg, line_number + 1, stripped_line)
+                    current_section_number = previous_section_number
                 strings_for_section[new_section_name] = []
                 current_section_name = new_section_name
                 continue
@@ -700,11 +735,14 @@ class SchemaLoaderWiki(SchemaLoader):
 
     def _add_to_dict(self, row_number, row, entry, key_class):
         if entry.has_attribute(HedKey.InLibrary) and not self._loading_merged and not self.appending_to_schema:
-            self._add_fatal_error(
+            # The merge sets inLibrary anyway, so the schema loads; check_compliance reports it (spec 3.1.2.4).
+            self._add_load_issue(
+                HedExceptions.SCHEMA_LIBRARY_INVALID,
+                "Library tag in unmerged schema has InLibrary attribute",
                 row_number,
                 row,
-                "Library tag in unmerged schema has InLibrary attribute",
-                HedExceptions.SCHEMA_LIBRARY_INVALID,
             )
+            # The given value is dropped, so the entry is stamped with its library as every other one is.
+            entry.attributes.pop(HedKey.InLibrary, None)
 
         return self._add_to_dict_base(entry, key_class)
