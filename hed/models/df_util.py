@@ -232,13 +232,19 @@ def _handle_curly_braces_refs(df, refs, column_names):
 
 
 # todo: Consider updating this to be a pure string function(or at least, only instantiating the Duration tags)
-def split_delay_tags(series, hed_schema, onsets):
+def split_delay_tags(series, hed_schema, onsets, place_without_delay=None):
     """Sorts the series based on Delay tags, so that the onsets are in order after delay is applied.
 
     Parameters:
         series(pd.Series or None): the series of tags to split/sort
         hed_schema(HedSchema): The schema to use to identify tags
         onsets(pd.Series or None)
+        place_without_delay(Callable or None): If given, a function that takes a Delay group as a string and
+            returns True if the group is well formed. A well-formed group is placed at the delayed time without
+            Delay, as validation requires (specification 3.2.8.4): the inner group of a group whose only
+            reserved tag is Delay, or the group with the Delay tag removed when Delay accompanies Onset, Offset,
+            Inset or Duration. Any other group is placed as written, so its form is checked as written. If None
+            (the default), every group is placed as written, Delay included.
 
     Returns:
         Union[pd.Dataframe, None]: If we had onsets, a dataframe with 3 columns
@@ -277,7 +283,10 @@ def split_delay_tags(series, hed_schema, onsets):
             onset_mod = delay + float(onsets[i])
             to_remove.append(group)
             insert_index = split_df["original_index"].index.max() + 1
-            split_df.loc[insert_index] = {"HED": str(group), "onset": onset_mod, "original_index": i}
+            placed = str(group)
+            if place_without_delay is not None and place_without_delay(placed):
+                placed = _without_delay(group, tag)
+            split_df.loc[insert_index] = {"HED": placed, "onset": onset_mod, "original_index": i}
         delay_string.remove(to_remove)
         # update the old string with the removals done
         split_df.at[i, "HED"] = str(delay_string)
@@ -290,6 +299,29 @@ def split_delay_tags(series, hed_schema, onsets):
 
     split_df = filter_series_by_onset(split_df, split_df.onset)
     return split_df
+
+
+def _without_delay(group, delay_tag) -> str:
+    """Return what a Delay group places at its delayed time, as a string (specification 3.2.8.4).
+
+    Parameters:
+        group (HedGroup): A top-level group that contains delay_tag.
+        delay_tag (HedTag): The Delay tag of the group.
+
+    Returns:
+        str: The inner group of a group whose children are only the Delay tag and one group; the group without
+            the Delay tag when it has exactly one Delay and also Onset, Offset, Inset or Duration; otherwise the
+            group as written, whose form the reserved-tag checks then report.
+    """
+    tags = group.tags()
+    groups = group.groups()
+    if len(tags) == 1 and len(groups) == 1:
+        return str(groups[0])
+    names = [tag.short_base_tag for tag in tags]
+    others = DefTagNames.TEMPORAL_KEYS | {DefTagNames.DURATION_KEY}
+    if names.count(DefTagNames.DELAY_KEY) == 1 and any(name in others for name in names):
+        return "(" + ",".join(str(child) for child in group.children if child is not delay_tag) + ")"
+    return str(group)
 
 
 def filter_series_by_onset(series, onsets):

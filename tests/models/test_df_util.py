@@ -697,6 +697,18 @@ class TestSplitDelayTags(unittest.TestCase):
         )
         self.assertTrue(result.original_index.equals(pd.Series([0, 1, 2, 0, 1])))
 
+    def test_place_without_delay(self):
+        # Specification 3.2.8.4: a well-formed group is placed at its delayed time without Delay; any other group,
+        # and every group when no check is given, is placed as written.
+        series = pd.Series(["Tag1,(Delay/2.0 s,(Tag5))", "(Delay/1.0 s,Duration/2.0 s,(Tag7))", "(Delay/3.0 s,Tag8)"])
+        onsets = pd.Series([1.0, 2.0, 3.0])
+        result = split_delay_tags(series, self.schema, onsets, place_without_delay=lambda text: "Tag8" not in text)
+        self.assertEqual(list(result.onset), [1.0, 2.0, 3.0, 3.0, 3.0, 6.0])
+        self.assertEqual(list(result.HED)[2], ",(Tag5),(Duration/2.0 s,(Tag7))")
+        self.assertEqual(list(result.HED)[5], "(Delay/3.0 s,Tag8)")
+        unchanged = split_delay_tags(series, self.schema, onsets)
+        self.assertIn("(Delay/2.0 s,(Tag5))", list(unchanged.HED)[2])
+
     def test_delay_without_conversion_factor_raises(self):
         # month has no conversionFactor in 8.4.0, so the delayed onset cannot be computed. The error names
         # the tag and the row instead of silently adding the raw number (3 months is not 3 seconds).
