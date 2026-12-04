@@ -98,6 +98,12 @@ class GroupValidator:
             if len(validation_issues) > 0:
                 return validation_issues
 
+            # A top-level group with more than one topLevelTagGroup tag is a fatal error.
+            if is_top_level and is_group:
+                validation_issues = self._check_one_top_tag(original_tag_group.tags())
+                if len(validation_issues) > 0:
+                    return validation_issues
+
         return []
 
     def _check_reserved_group_requirements(self, group):
@@ -146,16 +152,57 @@ class GroupValidator:
         if len(validation_issues) > 0:
             return validation_issues
 
+        if not is_top_level:
+            validation_issues += GroupValidator._check_no_top_tags(GroupValidator._get_top_tags(original_tag_list))
+        return validation_issues
+
+    @staticmethod
+    def _get_top_tags(tag_list):
+        """Return the tags of a list that must be in a top-level group.
+
+        Parameters:
+            tag_list (list of HedTag): The tags directly in one group.
+
+        Returns:
+            list of HedTag: The tags that have topLevelTagGroup, from the schema (where it is inherited) or from
+                their row in reserved_tags.json.
+        """
         reserved_checker = ReservedChecker.get_instance()
-        top_level_tags = [
+        return [
             tag
-            for tag in original_tag_list
+            for tag in tag_list
             if tag.base_tag_has_attribute(HedKey.TopLevelTagGroup)
             or tag.short_base_tag in reserved_checker.top_group_tags
         ]
-        if not is_top_level:
-            validation_issues += GroupValidator._check_no_top_tags(top_level_tags)
-        return validation_issues
+
+    @staticmethod
+    def _check_one_top_tag(tag_list):
+        """Check that a top-level group has at most one tag with the top level tag group attribute.
+
+        Parameters:
+            tag_list (list of HedTag): The tags directly in a top-level group.
+
+        Returns:
+            list: Validation issues. Each issue is a dictionary.
+
+        Notes:
+            - A tag and its descendant are two tags: if A has the attribute, (A, A/B) is an error
+              (specification 3.2.7.2).
+            - A tag with a row in reserved_tags.json is not counted. Its row says which tags may share its
+              group, which is how Delay may be beside Onset, Offset, Inset or Duration (specification 3.2.8),
+              and the check against the row reports any other tag beside it.
+        """
+        reserved_checker = ReservedChecker.get_instance()
+        top_level_tags = [
+            tag
+            for tag in GroupValidator._get_top_tags(tag_list)
+            if tag.short_base_tag not in reserved_checker.special_names
+        ]
+        if len(top_level_tags) > 1:
+            return ErrorHandler.format_error(
+                ValidationErrors.HED_MULTIPLE_TOP_TAGS, tag=top_level_tags[0], multiple_tags=top_level_tags[1:]
+            )
+        return []
 
     @staticmethod
     def _check_no_top_tags(tag_list):
@@ -218,35 +265,61 @@ class GroupValidator:
 
         """
         validation_issues = []
-        required_prefixes = self._hed_schema.get_tags_with_attribute(HedKey.Required)
-        for required_prefix in required_prefixes:
-            if not any(tag.long_tag.casefold().startswith(required_prefix.casefold()) for tag in tags):
+        required_names = self._hed_schema.get_tags_with_attribute(HedKey.Required)
+        for required_name in required_names:
+            if not any(self._is_name_or_descendant(tag.long_tag, required_name) for tag in tags):
                 validation_issues += ErrorHandler.format_error(
-                    ValidationErrors.REQUIRED_TAG_MISSING, tag_namespace=required_prefix
+                    ValidationErrors.REQUIRED_TAG_MISSING, tag_namespace=required_name
                 )
         return validation_issues
 
     def check_multiple_unique_tags_exist(self, tags) -> list:
-        """Report if multiple identical unique tags exist
+        """Report a unique tag that appears more than once.
 
-            A unique Term can only appear once in a given HedString.
-            Unique terms are terms with the 'unique' property in the schema.
+            A tag with the 'unique' attribute and its descendants, taken together, appear at most once in a
+            HED string (specification 3.2.10.3).
 
         Parameters:
             tags (list): HedTags containing the tags.
 
         Returns:
             list: Validation issues. Each issue is a dictionary.
+
+        Notes:
+            - The attribute is inherited, so the schema lists the descendants of a unique tag as unique too.
+              Only the topmost unique tag of a branch is counted, and it is the tag the issue names.
         """
         validation_issues = []
-        unique_prefixes = self._hed_schema.get_tags_with_attribute(HedKey.Unique)
-        for unique_prefix in unique_prefixes:
-            unique_tag_prefix_bool_mask = [x.long_tag.casefold().startswith(unique_prefix.casefold()) for x in tags]
-            if sum(unique_tag_prefix_bool_mask) > 1:
+        unique_names = self._hed_schema.get_tags_with_attribute(HedKey.Unique)
+        topmost_names = [
+            name
+            for name in unique_names
+            if not any(other != name and self._is_name_or_descendant(name, other) for other in unique_names)
+        ]
+        for unique_name in topmost_names:
+            if sum(self._is_name_or_descendant(tag.long_tag, unique_name) for tag in tags) > 1:
                 validation_issues += ErrorHandler.format_error(
-                    ValidationErrors.TAG_NOT_UNIQUE, tag_namespace=unique_prefix
+                    ValidationErrors.TAG_NOT_UNIQUE, tag_namespace=unique_name
                 )
         return validation_issues
+
+    @staticmethod
+    def _is_name_or_descendant(long_name, ancestor_name) -> bool:
+        """Return True if a long tag name is a schema tag's long name or is below it.
+
+        Parameters:
+            long_name (str): The long form of a tag, with its value or extension if it has one.
+            ancestor_name (str): The long name of a schema tag.
+
+        Returns:
+            bool: True if long_name is ancestor_name or continues it after a slash. Case is ignored.
+
+        Notes:
+            - The slash matters: Item/Thing-other is not below Item/Thing.
+        """
+        long_name = long_name.casefold()
+        ancestor_name = ancestor_name.casefold()
+        return long_name == ancestor_name or long_name.startswith(ancestor_name + "/")
 
     def _validate_tags_in_hed_string(self, tags):
         """Validate the multi-tag properties in a HED string.
