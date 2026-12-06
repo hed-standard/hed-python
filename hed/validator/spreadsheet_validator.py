@@ -685,6 +685,9 @@ class SpreadsheetValidator:
         Only such a group is placed at its delayed time without Delay (specification 3.2.8.4); any other group
         is placed as written, so the issues of its form are reported once, by the onset checks.
 
+        The required-tag check is not run: the group is a fragment of its row, and a required tag may be
+        elsewhere in the event. The onset checks run it on the merged row.
+
         Parameters:
             group_text (str): The Delay group as written.
 
@@ -692,7 +695,7 @@ class SpreadsheetValidator:
             bool: True if the full-string checks report nothing for the group.
         """
         group_string = HedString(group_text, self._schema, self._hed_validator._def_validator)
-        return not self._hed_validator.run_full_string_checks(group_string)
+        return not self._hed_validator.run_full_string_checks(group_string, required_tags=False)
 
     def _run_onset_checks(self, onset_filtered, error_handler, row_offset):
         issues = []
