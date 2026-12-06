@@ -105,6 +105,18 @@ class TestEventContext(unittest.TestCase):
         self.assertIsNone(results[1])
         self.assertEqual(results[2], f"Agent-action,Blink,(Event-context,({MOVIE}))")
 
+    def test_rows_join_by_first_onset_of_marker(self):
+        # Rows are joined when their onset is within tolerance of the first row of the marker, not of the row before.
+        rows = [(0, "movie", "n/a"), (1, "blink", "n/a"), (1.0000000008, "n/a", "Red")]
+        rows += [(1.0000000016, "blink", "n/a"), (2, "blink", "n/a")]
+        _, results = self.get_results(rows)
+        movie = "(Def/PlayMovie,(Label/Clip1),(Label/Initiation-time,Time-value/0.0 s))"
+        context = f"Agent-action,Blink,(Event-context,({movie}))"
+        self.assertEqual(results[1], f"Agent-action,Blink,Red,(Event-context,({movie}))")
+        self.assertIsNone(results[2])
+        self.assertEqual(results[3], context)
+        self.assertEqual(results[4], context)
+
     def test_process_not_in_context_at_its_end(self):
         rows = [(1.0, "movie", "n/a"), (2.0, "blink", "n/a"), (3.0, "movie_end", "n/a"), (4.0, "blink", "n/a")]
         _, results = self.get_results(rows)

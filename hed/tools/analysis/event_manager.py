@@ -201,12 +201,13 @@ class EventManager:
         base = [[] for _ in range(len(self.hed_strings))]
         contexts = [[] for _ in range(len(self.hed_strings))]
         onsets = self.onsets.tolist()
+        joined = self._joined_rows(self.onsets)
         for events in self.event_list:
             for event in events:
                 base[event.start_index].append(str(event.contents))
                 this_str = event.get_context_entry()
                 for i in range(event.start_index + 1, event.end_index):
-                    if self._is_joined_row(onsets, i):
+                    if i in joined:
                         continue
                     if onsets[i] - event.start_time <= self.TIME_TOLERANCE:
                         continue
@@ -216,19 +217,25 @@ class EventManager:
         self.base = self.compress_strings(base)
         self.contexts = self.compress_strings(contexts)
 
-    @classmethod
-    def _is_joined_row(cls, onsets, index):
-        """Return True if the row at index has the same time as the row before it, so it was joined into that row.
+    @staticmethod
+    def _joined_rows(onsets):
+        """Return the positions of the rows that were joined into an earlier row with the same time.
 
         Parameters:
-            onsets (list): The onset times of the rows, in time order.
-            index (int): The position of the row.
+            onsets (pd.Series): The onset times of the rows, in time order.
 
         Returns:
-            bool: True if the row is part of the event marker of an earlier row.
+            set: The positions of every row of an event marker except its first.
+
+        Notes:
+            Uses the grouping of df_util.filter_series_by_onset, which joined the rows, so that a row compared with
+            the first row of its group, not the row before it, is judged the same way here.
 
         """
-        return index > 0 and abs(onsets[index] - onsets[index - 1]) <= cls.TIME_TOLERANCE
+        joined = set()
+        for indices in df_util._indexed_dict_from_onsets(onsets).values():
+            joined.update(indices[1:])
+        return joined
 
     def _filter_hed(self, hed, remove_types=None, remove_defs=None, remove_group=False):
         """Remove types and definitions from a HED string.
