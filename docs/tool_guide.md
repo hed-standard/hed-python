@@ -82,6 +82,7 @@ Generation is a one-way conversion: the result holds no `Onset`, `Offset`, `Inse
 - An `Inset` group loses its `Inset` tag: `(Def/PlayMovie, (Blue), Inset)` becomes `(Def/PlayMovie, (Blue))`.
 - A group with `Delay` is placed in a row at its delayed time, which is added if the table has no row at that time, and loses its `Delay`: `(Delay/1 s, (Sound))` becomes `(Sound)`.
 - Every `onset` value must be a number; a table with an `n/a` onset is not converted.
+- Rows with the same time form one event marker (HED specification 3.2.10.4). Their annotations are joined, in row order, in the first of those rows, and the rows after it are empty: rows at 1.0 with `(Def/PlayMovie, (Label/Clip1), Onset)` and `Agent-action, Blink` give `Agent-action, Blink, (Def/PlayMovie, (Label/Clip1))` for the first row and nothing for the second. Neither row has an `Event-context` group for the movie, because a process is not in the context of the marker at which it starts.
 
 The `Event-context` group for an event marker is generated from the event processes of the table:
 
