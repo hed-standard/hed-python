@@ -28,6 +28,7 @@ in various formats:
 
    User guide <user_guide>
    Search implementations <search_details>
+   Tool guide <tool_guide>
    API <api/index>
 
 * :ref:`genindex`
