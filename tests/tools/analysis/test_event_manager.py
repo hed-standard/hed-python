@@ -237,10 +237,13 @@ class Test(unittest.TestCase):
         )
         manager = EventManager(TabularInput(df), self.schema)
         hed, base, context = manager.unfold_context()
-        self.assertTrue(all("Black" in item for item in context[1:3]))
-        self.assertTrue(all("Red" in item for item in context[1:2]))
-        self.assertTrue(all("Black" in item for item in base[0:1]))
-        self.assertTrue(all("Red" in item for item in base[0:1]))
+        # The rows at 1 form one event marker, joined in row 0 (HED specification 3.2.10.4). Neither process is in
+        # the context of the marker at which it starts, and Red (1 to 3) is not in the context of its end (3.2.8.5).
+        self.assertEqual(context[1], "")
+        self.assertIn("Black", context[2])
+        self.assertNotIn("Red", context[2])
+        self.assertIn("Black", base[0])
+        self.assertIn("Red", base[0])
 
     def test_bad_column_names_refused(self):
         # A padded HED column would otherwise be ignored and every event would come out empty.

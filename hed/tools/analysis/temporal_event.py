@@ -8,7 +8,8 @@ from hed.models.model_constants import DefTagNames
 class TemporalEvent:
     """A single event process with starting and ending times.
 
-    Note:  the contents have the Onset and duration removed.
+    Note:  the contents are the Onset or Duration group with the Onset, Duration and Delay tags removed, so
+    each process is a group of its own (HED specification 3.2.8.5).
     """
 
     def __init__(self, contents, start_index, start_time):
@@ -21,7 +22,6 @@ class TemporalEvent:
         self.end_time = None
         self.anchor = None  # Lowercase def name with value
         self.internal_group = None
-        self.insets = []
         self._split_group(contents)
 
     def set_end(self, end_index, end_time):
@@ -40,7 +40,7 @@ class TemporalEvent:
         for item in contents.children:
             if isinstance(item, HedGroup):
                 self.internal_group = item
-            elif item.short_base_tag == DefTagNames.ONSET_KEY:
+            elif item.short_base_tag in (DefTagNames.ONSET_KEY, DefTagNames.DELAY_KEY):
                 to_remove.append(item)
             elif item.short_base_tag == DefTagNames.DURATION_KEY:
                 to_remove.append(item)
@@ -57,10 +57,24 @@ class TemporalEvent:
             elif item.short_base_tag == DefTagNames.DEF_KEY:
                 self.anchor = item.short_tag
         contents.remove(to_remove)
-        if self.internal_group:
-            self.contents = contents
-        else:
-            self.contents = self.anchor
+        # The entry of a process is the group itself, also when it has no inner group: (Def/Tone, Onset) gives
+        # (Def/Tone), not a bare Def/Tone (HED specification 3.2.8.5).
+        self.contents = contents
+
+    def get_context_entry(self):
+        """Return the entry of this event process for an Event-context group.
+
+        Returns:
+            str: The contents group with the group (Label/Initiation-time, Time-value/x s) added, where x is the
+            start time of the process in seconds (HED specification 3.2.8.5).
+
+        Notes:
+            The start time is rounded to 9 decimals, so a start computed by adding a Delay is written as 3.3,
+            not 3.3000000000000003.
+
+        """
+        initiation = f"(Label/Initiation-time,Time-value/{round(self.start_time, 9)} s)"
+        return "(" + ",".join([str(child) for child in self.contents.children] + [initiation]) + ")"
 
     def __str__(self):
         """Return a string representation of this event process.

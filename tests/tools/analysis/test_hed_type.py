@@ -3,6 +3,7 @@ import unittest
 
 from pandas import DataFrame
 
+from hed.errors.exceptions import HedFileError
 from hed.models import DefinitionDict
 from hed.models.hed_string import HedString
 from hed.models.hed_tag import HedTag
@@ -100,9 +101,9 @@ class Test(unittest.TestCase):
         )
 
     def test_constructor_unmatched(self):
-        with self.assertRaises(KeyError) as context:
+        with self.assertRaises(HedFileError) as context:
             HedType(EventManager(self.input_data3, self.schema, extra_defs=self.def_dict), "run-01")
-        self.assertEqual(context.exception.args[0], "cond3")
+        self.assertEqual(context.exception.code, "UnmatchedOffset")
 
     def test_get_variable_factors(self):
         sidecar1 = Sidecar(self.sidecar_path, name="face_sub1_json")

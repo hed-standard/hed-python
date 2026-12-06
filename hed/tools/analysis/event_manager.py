@@ -15,6 +15,8 @@ from hed.tools.analysis.temporal_event import TemporalEvent
 class EventManager:
     """Manager of events of temporal extent."""
 
+    TIME_TOLERANCE = 1e-9  # Times closer than this are the same time, as when rows with the same onset are joined.
+
     def __init__(self, input_data, hed_schema, extra_defs=None):
         """Create an event manager for an events file. Manages events of temporal extent.
 
@@ -115,9 +117,21 @@ class EventManager:
 
         to_remove = []
         for def_tag, group in group_tuples:
-            anchor_tag = group.find_def_tags(recursive=False, include_groups=0)[0]
-            anchor = anchor_tag.extension.casefold()
-            if anchor in onset_dict or def_tag == DefTagNames.OFFSET_KEY:
+            anchor_tags = group.find_def_tags(recursive=False, include_groups=0)
+            if not anchor_tags:
+                raise HedFileError(
+                    "TemporalGroupWithoutAnchor",
+                    f"The {def_tag} group '{group}' at event index {event_index} has no Def anchor.",
+                    "",
+                )
+            anchor = anchor_tags[0].extension.casefold()
+            if def_tag == DefTagNames.OFFSET_KEY and anchor not in onset_dict:
+                raise HedFileError(
+                    "UnmatchedOffset",
+                    f"The Offset group '{group}' at event index {event_index} has no ongoing Onset with its anchor.",
+                    "",
+                )
+            if anchor in onset_dict:
                 temporal_event = onset_dict.pop(anchor)
                 temporal_event.set_end(event_index, self.onsets[event_index])
             if def_tag == DefTagNames.ONSET_KEY:
@@ -176,19 +190,45 @@ class EventManager:
     def _extract_context(self):
         """Expand the onset and the ongoing context for additional processing.
 
-        Notes: For each event, the Onset goes in the base list and the remainder of the times go in the contexts list.
+        Notes:
+            For each event process, its group goes in the base list at the position where it starts, and its entry,
+            which adds the start time as (Label/Initiation-time, Time-value/x s), goes in the contexts list at every
+            event marker whose time is later than the start of the process and earlier than its end (HED
+            specification 3.2.8.5). Rows with the same time form one event marker (3.2.10.4): their
+            annotations are joined in the first of those rows, and the rows after it get no context.
 
         """
         base = [[] for _ in range(len(self.hed_strings))]
         contexts = [[] for _ in range(len(self.hed_strings))]
+        onsets = self.onsets.tolist()
         for events in self.event_list:
             for event in events:
-                this_str = str(event.contents)
-                base[event.start_index].append(this_str)
+                base[event.start_index].append(str(event.contents))
+                this_str = event.get_context_entry()
                 for i in range(event.start_index + 1, event.end_index):
+                    if self._is_joined_row(onsets, i):
+                        continue
+                    if onsets[i] - event.start_time <= self.TIME_TOLERANCE:
+                        continue
+                    if event.end_time is not None and event.end_time - onsets[i] <= self.TIME_TOLERANCE:
+                        continue
                     contexts[i].append(this_str)
         self.base = self.compress_strings(base)
         self.contexts = self.compress_strings(contexts)
+
+    @classmethod
+    def _is_joined_row(cls, onsets, index):
+        """Return True if the row at index has the same time as the row before it, so it was joined into that row.
+
+        Parameters:
+            onsets (list): The onset times of the rows, in time order.
+            index (int): The position of the row.
+
+        Returns:
+            bool: True if the row is part of the event marker of an earlier row.
+
+        """
+        return index > 0 and abs(onsets[index] - onsets[index - 1]) <= cls.TIME_TOLERANCE
 
     def _filter_hed(self, hed, remove_types=None, remove_defs=None, remove_group=False):
         """Remove types and definitions from a HED string.
