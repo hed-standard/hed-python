@@ -635,7 +635,9 @@ class SpreadsheetValidator:
                 return issues
             assembled, time_issues = self._check_time_conversions(assembled, error_handler, row_offset)
             issues += time_issues
-            split = df_util.split_delay_tags(assembled, self._schema, onsets)
+            split = df_util.split_delay_tags(
+                assembled, self._schema, onsets, place_without_delay=self._delay_group_is_well_formed
+            )
             # Keyed by row label: the split frame is sorted and renumbered, so it cannot say which row is which.
             has_onset = onsets.notna().to_dict()
             self._onset_validator = OnsetValidator()
@@ -676,6 +678,24 @@ class SpreadsheetValidator:
             error_handler.pop_error_context()  # Row
             issues += row_issues
         return issues
+
+    def _delay_group_is_well_formed(self, group_text) -> bool:
+        """Return True if a Delay group, checked on its own as written, has no issues.
+
+        Only such a group is placed at its delayed time without Delay (specification 3.2.8.4); any other group
+        is placed as written, so the issues of its form are reported once, by the onset checks.
+
+        The required-tag check is not run: the group is a fragment of its row, and a required tag may be
+        elsewhere in the event. The onset checks run it on the merged row.
+
+        Parameters:
+            group_text (str): The Delay group as written.
+
+        Returns:
+            bool: True if the full-string checks report nothing for the group.
+        """
+        group_string = HedString(group_text, self._schema, self._hed_validator._def_validator)
+        return not self._hed_validator.run_full_string_checks(group_string, required_tags=False)
 
     def _run_onset_checks(self, onset_filtered, error_handler, row_offset):
         issues = []

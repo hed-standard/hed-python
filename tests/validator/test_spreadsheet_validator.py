@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import unittest
+from unittest import mock
 
 import pandas as pd
 
@@ -10,6 +11,7 @@ from hed import Sidecar, SpreadsheetInput, TabularInput, load_schema_version
 from hed.errors.error_reporter import ErrorHandler
 from hed.errors.error_types import ErrorContext, ValidationErrors
 from hed.models.column_source import ListColumnSource
+from hed.schema.hed_schema_constants import HedKey
 from hed.validator import SpreadsheetValidator
 
 
@@ -619,6 +621,21 @@ class TestAssembledRows(unittest.TestCase):
         issues = self.validate(table, sidecar=False)
         self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TEMPORAL_TAG_ERROR])
         self.assertIn("Delay/3 month", str(issues[0][ErrorContext.HED_STRING]))
+
+    def test_delay_group_is_placed_without_delay_when_a_tag_is_required(self):
+        # A required tag outside the Delay group must not make the group look malformed: the group is a
+        # fragment of its row. No released schema >= 8.0.0 has a required tag, so one is patched in.
+        original = self.schema.get_tags_with_attribute
+
+        def with_required(attribute, *args, **kwargs):
+            if attribute == HedKey.Required:
+                return ["Agent"]
+            return original(attribute, *args, **kwargs)
+
+        table = {"onset": [1.0, 3.0], "HED": ["Agent, (Delay/2 s, (Red))", "Agent, (Red)"]}
+        with mock.patch.object(self.schema, "get_tags_with_attribute", side_effect=with_required):
+            issues = self.validate(table, sidecar=False)
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TAG_EXPRESSION_REPEATED])
 
 
 class TestTabularLines(unittest.TestCase):
