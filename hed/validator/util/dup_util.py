@@ -62,8 +62,14 @@ class DuplicateChecker:
         group_hashes = set()
         for child in group.children:
             if isinstance(child, HedTag):
-                # A value keeps its case: Label/abc and Label/ABC are different (specification 3.2.3).
-                this_hash = hash(child._comparison_key())
+                if child.is_placeholder():
+                    # The value of an unfilled # is not known, so the tag repeats no other tag and a group
+                    # that holds it repeats no other group (specification 3.2.9.3 rule 10): a sidecar
+                    # substitution (Label/#, Label/#) can be the row (Label/left, Label/right).
+                    this_hash = hash(("unfilled placeholder", id(child)))
+                else:
+                    # A value keeps its case: Label/abc and Label/ABC are different (specification 3.2.3).
+                    this_hash = hash(child._comparison_key())
             else:
                 this_hash = self._get_recursive_hash(child)
             if len(self.issues) > 0 or this_hash is None:
