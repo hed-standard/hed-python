@@ -581,6 +581,51 @@ class TestStagedValidation(unittest.TestCase):
             [(issue["code"], issue.get(ErrorContext.ROW)) for issue in issues],
         )
 
+    def test_definition_in_an_entry_of_a_column_the_table_has(self):
+        """A definition in the sidecar entry of a column of the table is DEFINITION_INVALID (3.2.8.1)."""
+        definitions = {"go": "(Definition/MyDef, (Red))"}
+        header = ["onset", "duration", "trial"]
+
+        # The sidecar alone cannot tell: all the annotations of the entry are definitions.
+        self.assertEqual(_sidecar({"trial": {"HED": definitions}}).validate(self.schema), [])
+
+        # A dummy entry, whose key is not a column, is where definitions belong.
+        dummy = _sidecar({"my_defs": {"HED": definitions}, "trial": {"HED": {"go": "Sensory-event, Def/MyDef"}}})
+        self.assertEqual(_tabular([header, [1.0, "n/a", "go"]], sidecar=dummy).validate(self.schema), [])
+
+        # The same key is a dummy entry for a table without that column.
+        other = _tabular(
+            [["onset", "duration", "HED"], [1.0, "n/a", "Def/MyDef"]], sidecar=_sidecar({"trial": {"HED": definitions}})
+        )
+        self.assertEqual([issue["code"] for issue in other.validate(self.schema)], [])
+
+        # With the column: one error at the sidecar entry, whether or not a row uses the category, and no row.
+        for rows in ([header, [1.0, "n/a", "go"]], [header, [1.0, "n/a", "n/a"]]):
+            with self.subTest(rows=rows):
+                tabular = _tabular(rows, sidecar=_sidecar({"trial": {"HED": definitions}}), name="events.tsv")
+                issues = tabular.validate(self.schema)
+                self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.DEFINITION_INVALID])
+                self.assertEqual(issues[0][ErrorContext.SIDECAR_COLUMN_NAME], "trial")
+                self.assertEqual(issues[0][ErrorContext.SIDECAR_KEY_NAME], "go")
+                self.assertEqual(issues[0][ErrorContext.FILE_NAME], "events.tsv")
+                self.assertNotIn(ErrorContext.ROW, issues[0])
+                self.assertIn("column 'trial', which the table has", issues[0]["message"])
+
+        # A dummy entry may also be a single HED string; with a column of that name it is a value entry.
+        string_defs = _sidecar({"my_defs": {"HED": "(Definition/MyDef, (Red))"}, "trial": {"HED": {"go": "Def/MyDef"}}})
+        self.assertEqual(_tabular([header, [1.0, "n/a", "go"]], sidecar=string_defs).validate(self.schema), [])
+        value_entry = _sidecar({"trial": {"HED": "(Definition/MyDef/#, (Label/#))"}})
+        self.assertEqual(value_entry.validate(self.schema), [])
+        issues = _tabular([header, [1.0, "n/a", 5]], sidecar=value_entry).validate(self.schema)
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.DEFINITION_INVALID])
+        self.assertEqual(issues[0][ErrorContext.SIDECAR_COLUMN_NAME], "trial")
+        self.assertNotIn(ErrorContext.SIDECAR_KEY_NAME, issues[0])
+
+        # The check needs the table, so it runs when the caller has validated the sidecar already.
+        tabular = _tabular([header, [1.0, "n/a", "go"]], sidecar=_sidecar({"trial": {"HED": definitions}}))
+        issues = tabular.validate(self.schema, validate_sidecar=False)
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.DEFINITION_INVALID])
+
 
 if __name__ == "__main__":
     unittest.main()

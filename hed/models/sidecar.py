@@ -223,6 +223,10 @@ class Sidecar:
                     continue
                 error_handler.push_error_context(ErrorContext.SIDECAR_COLUMN_NAME, column_data.column_name)
                 hed_strings = column_data.get_hed_strings()
+                if column_data.column_type is None and isinstance(column_data.hed_dict, str):
+                    # A dummy entry written as one HED string need not have a "#", so it is not a value column
+                    # and has no HED strings of its own; its definitions are gathered all the same.
+                    hed_strings = {0: column_data.hed_dict}
                 for key_name, hed_string in hed_strings.items():
                     hed_string_obj = HedString(hed_string, hed_schema)
                     if len(hed_strings) > 1:

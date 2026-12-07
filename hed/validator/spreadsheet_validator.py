@@ -9,7 +9,7 @@ import warnings
 import pandas as pd
 
 from hed.errors.error_reporter import ROW_COUNT_KEY, ErrorHandler, check_for_any_errors, sort_issues
-from hed.errors.error_types import ErrorContext, TemporalErrors, ValidationErrors
+from hed.errors.error_types import DefinitionErrors, ErrorContext, TemporalErrors, ValidationErrors
 from hed.models import df_util
 from hed.models.base_input import BaseInput
 from hed.models.column_mapper import ColumnMapper, ColumnType
@@ -209,10 +209,62 @@ class SpreadsheetValidator:
         if name:
             error_handler.push_error_context(ErrorContext.FILE_NAME, name)
         try:
+            if sidecar is not None:
+                # Only the table knows its columns, so this runs whether or not the caller validated the sidecar.
+                issues += self.validate_definition_columns(sidecar, source.column_names(), error_handler)
+                if check_for_any_errors(issues):
+                    return sort_issues(issues)
             return self._validate_source(source, sidecar, extra_def_dicts, error_handler, row_offset, issues)
         finally:
             if name:
                 error_handler.pop_error_context()
+
+    def validate_definition_columns(self, sidecar, column_names, error_handler) -> list[dict]:
+        """Report each definition in a sidecar entry whose key is a column of the table, as DEFINITION_INVALID.
+
+        A definition belongs in a dummy entry, whose key is not a column name and whose "HED" value, a dictionary
+        of annotations or a single HED string, holds only definitions (specification 3.2.8.1, Appendix B
+        DEFINITION_INVALID). A sidecar validated alone cannot tell a dummy entry from a categorical or value entry
+        that holds only definitions; the table can. The entry is reported whatever the rows hold, once for each
+        definition.
+
+        Parameters:
+            sidecar (Sidecar): The sidecar describing the columns.
+            column_names (list): The column names of the table, exactly as the table holds them.
+            error_handler (ErrorHandler): Holds context.
+
+        Returns:
+            list[dict]: The issues found.
+        """
+        issues = []
+        table_columns = set(column_names)
+        for column_data in sidecar:
+            column_name = column_data.column_name
+            if column_name not in table_columns:
+                continue
+            hed_dict = column_data.hed_dict
+            hed_strings = hed_dict if isinstance(hed_dict, dict) else {None: hed_dict}
+            for key_name, hed_string in hed_strings.items():
+                # Parse only the strings that can hold a definition, so tables that share a sidecar pay nothing.
+                if not isinstance(hed_string, str) or "definition/" not in hed_string.lower():
+                    continue
+                hed_string_obj = HedString(hed_string, hed_schema=self._schema)
+                def_tags = hed_string_obj.find_tags({DefTagNames.DEFINITION_KEY}, recursive=True, include_groups=0)
+                if not def_tags:
+                    continue
+                error_handler.push_error_context(ErrorContext.SIDECAR_COLUMN_NAME, column_name)
+                if key_name is not None:
+                    error_handler.push_error_context(ErrorContext.SIDECAR_KEY_NAME, key_name)
+                error_handler.push_error_context(ErrorContext.HED_STRING, hed_string_obj)
+                for def_tag in def_tags:
+                    issues += error_handler.format_error_with_context(
+                        DefinitionErrors.BAD_DEFINITION_LOCATION, def_tag, reason="column", column_name=column_name
+                    )
+                error_handler.pop_error_context()
+                if key_name is not None:
+                    error_handler.pop_error_context()
+                error_handler.pop_error_context()
+        return issues
 
     @staticmethod
     def validate_column_names(padded, blank, repeated, error_handler) -> list[dict]:
