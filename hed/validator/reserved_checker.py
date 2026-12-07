@@ -61,6 +61,10 @@ class ReservedChecker:
         }
     )
 
+    # An Event-context group refers to a definition by its Def tag and may hold no Def-expand group at any level
+    # (specification 3.2.8.5; Appendix B TAG_GROUP_ERROR f). reserved_tags.json has no field for this rule.
+    EVENT_CONTEXT_KEY = "Event-context"
+
     def __new__(cls):
         if cls._instance is None:
             with cls._lock:
@@ -97,6 +101,13 @@ class ReservedChecker:
         self.requires_def_tags = self._get_special_tags_by_property("requiresDef")
         self.group_tags = self._get_special_tags_by_property("tagGroup")
         self.timeline_tags = self._get_special_tags_by_property("requiresTimeline")
+        # The timeline-only rows whose code is TEMPORAL_TAG_ERROR: Onset, Offset, Inset and Delay need a time of
+        # their own, so they are an error in a row whose onset is n/a (Appendix B TEMPORAL_TAG_ERROR).
+        self.temporal_timeline_tags = {
+            name
+            for name in self.timeline_tags
+            if self.reserved_map[name]["ERROR_CODE"] == ValidationErrors.TEMPORAL_TAG_ERROR
+        }
         self.allow_splice_in_group = self._get_special_tags_by_property("allowSpliceInGroup")
         # The nine structural reserved tags: the rows plus the two-part tags Def and Def-expand.
         self.structural_names = frozenset(self.special_names | set(self.value_forms))
@@ -212,6 +223,8 @@ class ReservedChecker:
               row's ERROR_CODE; a top-level tag the row does not allow is a placement error, reported as
               TAG_GROUP_ERROR (specification 3.2.8 rule 6).
             - An anchor is a Def tag or a Def-expand group; neither counts as an other tag or an inner group.
+            - An Event-context group may hold no Def-expand group at any level, reported as TAG_GROUP_ERROR
+              (specification 3.2.8.5).
         """
         governing_tag = self.get_governing_tag(reserved_tags)
         row = self.reserved_map[governing_tag.short_base_tag]
@@ -243,4 +256,10 @@ class ReservedChecker:
                 tag_list=reserved_tags,
                 actual_error=error_code,
             )
+        if governing_tag.short_base_tag == self.EVENT_CONTEXT_KEY:
+            for tag, holder, _ in group.find_def_tags(recursive=True, include_groups=3):
+                if holder is not tag:
+                    return ErrorHandler.format_error(
+                        ValidationErrors.EVENT_CONTEXT_DEF_EXPAND, group=group, def_expand_group=holder
+                    )
         return []

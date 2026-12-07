@@ -29,8 +29,18 @@ class EventManager:
             HedFileError: If there are any unmatched offsets, or (BAD_COLUMN_NAMES) if a column name of
                 input_data is padded, blank or repeated, since its rows cannot be assembled.
 
-        Notes:  Keeps the events of temporal extend by their starting index in events file. These events
-        are separated from the rest of the annotations, which are contained in self.hed_strings.
+        Notes:
+            Keeps the events of temporal extent by their starting index in the events file. These events
+            are separated from the rest of the annotations, which are contained in self.hed_strings.
+
+            For a table with an onset column the manager converts the table one way: no Onset, Offset, Inset,
+            Duration or Delay tag is left in what it returns. An Onset or Duration group becomes its group without
+            that tag at the start of the process and an entry in the context of the later event markers; an Offset
+            group is removed; an Inset group loses its Inset tag; a group with Delay is placed in a row at the
+            delayed time, added if the table has none, without its Delay.
+
+            A table without an onset column is not converted: its rows are kept as assembled, with definitions
+            shrunk to Def tags, so a group such as (Duration/5 s, (Sound)) keeps its Duration tag.
 
         """
         if input_data.onsets is not None:
@@ -67,7 +77,10 @@ class EventManager:
         if input_data.onsets is None:
             self.hed_strings = [HedString(hed_string, self.hed_schema) for hed_string in hed_strings]
             return
-        delay_df = df_util.split_delay_tags(hed_strings, self.hed_schema, input_data.onsets)
+        # A group with Delay is placed at its delayed time without the Delay tag.
+        delay_df = df_util.split_delay_tags(
+            hed_strings, self.hed_schema, input_data.onsets, place_without_delay=lambda _group: True
+        )
 
         hed_strings = [HedString(hed_string, self.hed_schema) for hed_string in delay_df.HED]
         self.onsets = pd.to_numeric(delay_df.onset, errors="coerce")
@@ -77,11 +90,25 @@ class EventManager:
         for event_index, hed in enumerate(hed_strings):
             self._extract_temporal_events(hed, event_index, onset_dict)
             self._extract_duration_events(hed, event_index)
+            self._remove_inset_tags(hed)
         # Now handle the events that extend to end of list
         for item in onset_dict.values():
             item.set_end(len(self.onsets), None)
         self.hed_strings = hed_strings
         self._extract_context()
+
+    @staticmethod
+    def _remove_inset_tags(hed):
+        """Remove the Inset tag from each Inset group, leaving the rest of the group as a point event.
+
+        Parameters:
+            hed (HedString): The assembled annotation of one row; changed in place.
+
+        """
+        if not hed:
+            return
+        for inset_tag, group in hed.find_top_level_tags(anchor_tags={DefTagNames.INSET_KEY}):
+            group.remove([inset_tag])
 
     def _extract_duration_events(self, hed, event_index):
         groups = hed.find_top_level_tags(anchor_tags={DefTagNames.DURATION_KEY})
@@ -191,22 +218,22 @@ class EventManager:
         """Expand the onset and the ongoing context for additional processing.
 
         Notes:
-            For each event process, its group goes in the base list at the position where it starts, and its entry,
-            which adds the start time as (Label/Initiation-time, Time-value/x s), goes in the contexts list at every
-            event marker whose time is later than the start of the process and earlier than its end (HED
-            specification 3.2.8.5). Rows with the same time form one event marker (3.2.10.4): their
-            annotations are joined in the first of those rows, and the rows after it get no context.
+            For each event process, its group goes in the base list at the position where it starts, and its entry
+            goes in the contexts list at every event marker whose time is later than the start of the process and
+            earlier than its end. Rows with the same time form one event marker (HED specification 3.2.10.4):
+            their annotations are joined in the first of those rows, and the rows after it get no context.
 
         """
         base = [[] for _ in range(len(self.hed_strings))]
         contexts = [[] for _ in range(len(self.hed_strings))]
         onsets = self.onsets.tolist()
+        joined = self._joined_rows(self.onsets)
         for events in self.event_list:
             for event in events:
                 base[event.start_index].append(str(event.contents))
                 this_str = event.get_context_entry()
                 for i in range(event.start_index + 1, event.end_index):
-                    if self._is_joined_row(onsets, i):
+                    if i in joined:
                         continue
                     if onsets[i] - event.start_time <= self.TIME_TOLERANCE:
                         continue
@@ -216,19 +243,25 @@ class EventManager:
         self.base = self.compress_strings(base)
         self.contexts = self.compress_strings(contexts)
 
-    @classmethod
-    def _is_joined_row(cls, onsets, index):
-        """Return True if the row at index has the same time as the row before it, so it was joined into that row.
+    @staticmethod
+    def _joined_rows(onsets):
+        """Return the positions of the rows that were joined into an earlier row with the same time.
 
         Parameters:
-            onsets (list): The onset times of the rows, in time order.
-            index (int): The position of the row.
+            onsets (pd.Series): The onset times of the rows, in time order.
 
         Returns:
-            bool: True if the row is part of the event marker of an earlier row.
+            set: The positions of every row of an event marker except its first.
+
+        Notes:
+            Uses the grouping of df_util.filter_series_by_onset, which joined the rows, so that a row compared with
+            the first row of its group, not the row before it, is judged the same way here.
 
         """
-        return index > 0 and abs(onsets[index] - onsets[index - 1]) <= cls.TIME_TOLERANCE
+        joined = set()
+        for indices in df_util._indexed_dict_from_onsets(onsets).values():
+            joined.update(indices[1:])
+        return joined
 
     def _filter_hed(self, hed, remove_types=None, remove_defs=None, remove_group=False):
         """Remove types and definitions from a HED string.

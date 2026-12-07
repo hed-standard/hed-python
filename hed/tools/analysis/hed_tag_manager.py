@@ -41,7 +41,7 @@ class HedTagManager:
         Notes:
             With include_context True, every Event-context group already in the annotation is removed first, and
             then an Event-context group holding one entry per ongoing event process is added if any process is
-            ongoing (HED specification 3.2.8.5). With include_context False the annotation is left as it is.
+            ongoing. With include_context False the annotation is left as it is.
 
         """
         hed_objs = [None for _ in range(len(self.hed_strings))]
@@ -69,7 +69,7 @@ class HedTagManager:
 
         Notes:
             A tool that generates Event-context groups must first remove every Event-context group already
-            present at the event marker (HED specification 3.2.8.5). The generated group has the form
+            present at the event marker. The generated group has the form
             (Event-context, (entry, entry, ...)).
 
         """

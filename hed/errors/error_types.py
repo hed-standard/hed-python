@@ -68,6 +68,11 @@ class ValidationErrors:
 
     HED_RESERVED_TAG_REPEATED = "HED_RESERVED_TAG_REPEATED"
     HED_RESERVED_TAG_GROUP_ERROR = "HED_RESERVED_TAG_GROUP_ERROR"
+    # A timeline-only tag whose row's code is TAG_GROUP_ERROR (Event-context) in a table without an onset column
+    # (spec 3.2.8.5; Appendix B TAG_GROUP_ERROR g).
+    RESERVED_TAG_NO_TIMELINE = "RESERVED_TAG_NO_TIMELINE"
+    # A Def-expand group at any level of an Event-context group (spec 3.2.8.5; Appendix B TAG_GROUP_ERROR f).
+    EVENT_CONTEXT_DEF_EXPAND = "EVENT_CONTEXT_DEF_EXPAND"
     # A {column} reference in a group whose reserved tag does not allow one (spec 3.2.8 rule 5); the row's code.
     HED_RESERVED_TAG_SPLICE = "HED_RESERVED_TAG_SPLICE"
     HED_TAG_REPEATED = "HED_TAG_REPEATED"
