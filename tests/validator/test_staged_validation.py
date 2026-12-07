@@ -581,6 +581,21 @@ class TestStagedValidation(unittest.TestCase):
             [(issue["code"], issue.get(ErrorContext.ROW)) for issue in issues],
         )
 
+    def test_placeholders_of_two_columns_repeat_only_when_their_values_are_equal(self):
+        """(Label/#, {b}) with b annotated Label/# is checked on the assembled row (3.2.9.3 rule 10)."""
+        header = ["onset", "duration", "a", "b"]
+        for sidecar_dict in (
+            {"a": {"HED": "(Label/#, {b})"}, "b": {"HED": "Label/#"}},
+            {"a": {"HED": "(Label/#, Red), {b}"}, "b": {"HED": "(Label/#, Red)"}},
+        ):
+            with self.subTest(sidecar=sidecar_dict):
+                different = _tabular([header, [1.0, 0, "left", "right"]], sidecar=_sidecar(sidecar_dict))
+                self.assertEqual(different.validate(self.schema), [])
+                equal = _tabular([header, [1.0, 0, "left", "left"]], sidecar=_sidecar(sidecar_dict))
+                issues = equal.validate(self.schema)
+                self.assertEqual([issue["code"] for issue in issues], ["TAG_EXPRESSION_REPEATED"])
+                self.assertEqual(issues[0].get(ErrorContext.ROW), 2)
+
     def test_definition_in_an_entry_of_a_column_the_table_has(self):
         """A definition in the sidecar entry of a column of the table is DEFINITION_INVALID (3.2.8.1)."""
         definitions = {"go": "(Definition/MyDef, (Red))"}

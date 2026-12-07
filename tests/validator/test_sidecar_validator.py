@@ -423,6 +423,18 @@ class TestRemovalSubstitution(unittest.TestCase):
         sidecar = {"event_code": {"HED": {"face": "(Red, {color})"}}, "color": {"HED": {"warm": "Red", "cool": "Blue"}}}
         self.assertEqual(self.codes(sidecar), ["TAG_EXPRESSION_REPEATED"])
 
+    def test_unfilled_placeholders_do_not_repeat(self):
+        # The substitution (Label/#, Label/#) can be the row (Label/left, Label/right) (3.2.9.3 rule 10).
+        self.assertEqual(self.codes({"a": {"HED": "(Label/#, {b})"}, "b": {"HED": "Label/#"}}), [])
+
+    def test_groups_with_unfilled_placeholders_do_not_repeat(self):
+        self.assertEqual(self.codes({"a": {"HED": "(Label/#, Red), {b}"}, "b": {"HED": "(Label/#, Red)"}}), [])
+
+    def test_repeat_beside_unfilled_placeholders_kept(self):
+        self.assertEqual(self.codes({"a": {"HED": "(Label/#, Red, Red)"}}), ["TAG_EXPRESSION_REPEATED"])
+        sidecar = {"a": {"HED": "(Label/#, {b}), (Blue), (Blue)"}, "b": {"HED": "Label/#"}}
+        self.assertEqual(self.codes(sidecar), ["TAG_EXPRESSION_REPEATED"])
+
     def test_removal_reports_only_repeats(self):
         # Each removal leaves a group that breaks another rule ((Duration/# s) with no inner group, a lone
         # (Onset)); only the repeat is reported.
