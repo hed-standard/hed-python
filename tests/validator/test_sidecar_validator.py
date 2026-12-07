@@ -346,9 +346,13 @@ class TestSidecarFalseNegatives(unittest.TestCase):
                 self.assertEqual(self.codes(sidecar), ["DEFINITION_INVALID"])
 
     def test_definitions_alone_valid(self):
+        # A dummy entry holds only definitions; its "HED" value is a dictionary of annotations or one HED string
+        # (specification 3.2.8.1). A sidecar alone cannot know the table's columns, so any key may be a dummy entry.
         cases = [
             {"defs": {"HED": {"a": "(Definition/MyDef, (Red))", "b": "(Definition/Other, (Blue))"}}},
             {"defs": {"HED": "(Definition/MyDef, (Red)), (Definition/Other/#, (Label/#))"}},
+            {"defs": {"HED": "(Definition/MyDef, (Red))"}},
+            {"rt": {"HED": "(Definition/MyDef/#, (Label/#))"}},
         ]
         for sidecar in cases:
             with self.subTest(sidecar=sidecar):

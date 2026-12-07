@@ -521,8 +521,13 @@ def def_error_bad_prop_in_definition(tag, def_name):
 
 
 @hed_tag_error(DefinitionErrors.BAD_DEFINITION_LOCATION, actual_code=ValidationErrors.DEFINITION_INVALID)
-def def_error_bad_location(tag, reason=None):
+def def_error_bad_location(tag, reason=None, column_name=None):
     # DEFINITION_INVALID k, specification Appendix B: the sidecar variants say which rule the definition breaks.
+    if reason == "column":
+        return (
+            f"'{str(tag)}' is in the sidecar entry of column '{column_name}', which the table has; "
+            "definitions belong in an entry whose key is not a column name."
+        )
     if reason == "string":
         return (
             f"'{str(tag)}' is in a sidecar string that also holds annotations that are not definitions; "
