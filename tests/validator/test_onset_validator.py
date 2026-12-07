@@ -2,7 +2,7 @@ import copy
 import unittest
 
 from hed import schema
-from hed.errors import ErrorContext, ErrorHandler, TemporalErrors
+from hed.errors import ErrorContext, ErrorHandler, TemporalErrors, ValidationErrors
 from hed.models import DefinitionDict, HedString
 from hed.validator import DefValidator, HedValidator, OnsetValidator
 from tests.validator.test_tag_validator_base import TestHedBase
@@ -297,6 +297,13 @@ class Test(TestHedBase):
         hed_string = HedString("(Onset, Duration/5.0), Label/Example", self.hed_schema)
         issues = OnsetValidator.check_for_banned_tags(hed_string)
         self.assertEqual(len(issues), 1)
+
+    def test_check_for_banned_tags_uses_the_row_code(self):
+        hed_string = HedString("(Event-context, ((Red))), (Onset, Def/Something)", self.hed_schema)
+        issues = OnsetValidator.check_for_banned_tags(hed_string)
+        self.assertEqual(
+            [issue["code"] for issue in issues], [ValidationErrors.TAG_GROUP_ERROR, ValidationErrors.TEMPORAL_TAG_ERROR]
+        )
 
 
 if __name__ == "__main__":

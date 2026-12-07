@@ -56,7 +56,7 @@
       "minNonDefSubgroups": 0,
       "maxNonDefSubgroups": null,
       "requiresDef": false,
-      "requiresTimeline": false,
+      "requiresTimeline": true,
       "allowSpliceInGroup": false,
       "otherAllowedNonDefTags": [],
       "ERROR_CODE": "TAG_GROUP_ERROR"

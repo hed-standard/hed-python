@@ -94,7 +94,7 @@ class TestReservedCheckerData(unittest.TestCase):
         self.assertEqual(checker.special_names, rows)
         self.assertEqual(checker.no_extension_tags, rows)
         self.assertEqual(checker.require_value_tags, {"Definition", "Delay", "Duration"})
-        self.assertEqual(checker.timeline_tags, {"Delay", "Inset", "Offset", "Onset"})
+        self.assertEqual(checker.timeline_tags, {"Delay", "Event-context", "Inset", "Offset", "Onset"})
         self.assertEqual(checker.allow_splice_in_group, rows - {"Definition", "Event-context"})
         self.assertEqual(checker.structural_names, rows | {"Def", "Def-expand"})
         self.assertEqual(len(checker.reserved_names), 19)
@@ -353,6 +353,72 @@ class TestTimelineBan(ReservedTestBase):
             with self.subTest(text=text):
                 self.assertEqual(self.descriptor_codes(text), [ValidationErrors.TEMPORAL_TAG_ERROR])
         self.assertEqual(self.descriptor_codes("(Duration/3 s, (Red))"), [])
+
+    def test_event_context_banned_with_its_row_code(self):
+        # Event-context is timeline only, reported with its row's code (specification 3.2.8.5).
+        text = "participant_id\tHED\nsub-01\tBlue, (Event-context, ((Red)))\n"
+        tabular = TabularInput(io.BytesIO(text.encode("utf-8")))
+        issues = tabular.validate(self.schema, extra_def_dicts=self.def_dict)
+        errors = [issue for issue in issues if issue["severity"] == ErrorSeverity.ERROR]
+        self.assertEqual(len(errors), 1, errors)
+        self.assertEqual(errors[0]["code"], ValidationErrors.TAG_GROUP_ERROR)
+
+    def test_event_context_passes_in_a_timeline_table(self):
+        self.assertEqual(self.timeline_codes("Blue, (Event-context, ((Red)))"), [])
+        self.assertEqual(self.timeline_codes("(Event-context, ((Def/MyDef)))"), [])
+
+
+class TestOnsetNotAvailable(ReservedTestBase):
+    """A row whose onset is n/a may not hold Onset, Offset, Inset or Delay (TEMPORAL_TAG_ERROR)."""
+
+    def na_onset_codes(self, hed_cell):
+        text = f"onset\tduration\tHED\n1.0\tn/a\tGreen\nn/a\tn/a\t{hed_cell}\n"
+        tabular = TabularInput(io.BytesIO(text.encode("utf-8")))
+        return error_codes(tabular.validate(self.schema, extra_def_dicts=self.def_dict))
+
+    def test_onset_in_a_row_without_onset_is_an_error(self):
+        self.assertEqual(self.na_onset_codes("(Onset, Def/MyDef)"), [ValidationErrors.TEMPORAL_TAG_ERROR])
+
+    def test_event_context_in_a_row_without_onset_is_not_a_temporal_error(self):
+        self.assertEqual(self.na_onset_codes("(Event-context, ((Red)))"), [])
+
+
+class TestEventContextDefExpand(ReservedTestBase):
+    """An Event-context group refers to a definition by Def, never by a Def-expand group (specification 3.2.8.5)."""
+
+    def test_def_expand_inside_an_entry_fails(self):
+        for text in (
+            "(Event-context, ((Def-expand/MyDef, (Red))))",
+            "(Event-context, (Blue, ((Def-expand/MyDef, (Red)))))",
+            "(Event-context, ((Blue, (Green, (Def-expand/MyDef, (Red))))))",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.string_codes(text), [ValidationErrors.TAG_GROUP_ERROR])
+                self.assertEqual(self.timeline_codes(text), [ValidationErrors.TAG_GROUP_ERROR])
+                self.assertEqual(
+                    self.sidecar_codes({"event_code": {"HED": {"code1": text}}}), [ValidationErrors.TAG_GROUP_ERROR]
+                )
+
+    def test_def_expand_is_reported_once(self):
+        validator = HedValidator(self.schema, def_dicts=self.def_dict)
+        hed_string = HedString("(Event-context, ((Def-expand/MyDef, (Red)), (Def-expand/Other, (Blue))))", self.schema)
+        issues = validator.run_basic_checks(hed_string, False) + validator.run_full_string_checks(hed_string)
+        self.assertEqual(len(issues), 1, issues)
+
+    def test_def_inside_an_entry_passes(self):
+        for text in ("(Event-context, ((Def/MyDef)))", "(Event-context, ((Def/MyDef), ((Red))))"):
+            with self.subTest(text=text):
+                self.assertEqual(self.string_codes(text), [])
+                self.assertEqual(self.timeline_codes(text), [])
+
+    def test_def_expand_outside_event_context_passes(self):
+        text = "(Def-expand/MyDef, (Red)), (Event-context, ((Def/Other)))"
+        self.assertEqual(self.string_codes(text), [])
+        self.assertEqual(self.timeline_codes(text), [])
+
+    def test_initiation_time_entry_passes(self):
+        text = "(Event-context, ((Def/MyDef, (Label/Initiation-time, Time-value/1.0 s))))"
+        self.assertEqual(self.string_codes(text), [])
 
 
 if __name__ == "__main__":

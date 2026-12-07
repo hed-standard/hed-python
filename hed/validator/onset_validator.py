@@ -1,7 +1,7 @@
 """Validates the onset/offset conditions."""
 
 from hed.errors.error_reporter import ErrorHandler
-from hed.errors.error_types import TemporalErrors
+from hed.errors.error_types import TemporalErrors, ValidationErrors
 from hed.models.model_constants import DefTagNames
 from hed.validator.reserved_checker import ReservedChecker
 
@@ -65,21 +65,31 @@ class OnsetValidator:
         return []
 
     @staticmethod
-    def check_for_banned_tags(hed_string) -> list[dict]:
+    def check_for_banned_tags(hed_string, banned_tags=None) -> list[dict]:
         """Returns an issue for every tag found from the banned list (for files without onset column).
 
         Parameters:
             hed_string (HedString): The string to check.
+            banned_tags (set of str or None): The short tag names to ban. None (the default) bans every row of
+                reserved_tags.json with requiresTimeline.
 
         Returns:
             list[dict]: The validation issues associated with the characters. Each issue is dictionary.
 
         Notes:
             - The banned tags are the rows of reserved_tags.json with requiresTimeline (specification 3.2.8 rule 4).
+            - Each is reported with its row's ERROR_CODE: TEMPORAL_TAG_ERROR for Onset, Offset, Inset and Delay,
+              TAG_GROUP_ERROR for Event-context (specification 3.2.8.5; Appendix B TAG_GROUP_ERROR g).
         """
-        banned_tag_list = ReservedChecker.get_instance().timeline_tags
+        checker = ReservedChecker.get_instance()
+        if banned_tags is None:
+            banned_tags = checker.timeline_tags
         issues = []
         for tag in hed_string.get_all_tags():
-            if tag.short_base_tag in banned_tag_list:
+            if tag.short_base_tag not in banned_tags:
+                continue
+            if checker.get_error_code(tag.short_base_tag) == ValidationErrors.TAG_GROUP_ERROR:
+                issues += ErrorHandler.format_error(ValidationErrors.RESERVED_TAG_NO_TIMELINE, tag)
+            else:
                 issues += ErrorHandler.format_error(TemporalErrors.TEMPORAL_TAG_NO_TIME, tag)
         return issues

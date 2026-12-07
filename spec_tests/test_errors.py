@@ -14,8 +14,6 @@ skip_tests = {
     # "tag-extension-invalid-bad-node-name": "Part of character invalid checking/didn't get to it yet",
     # "curly-braces-has-no-hed": "Need to fix issue #1006",
     # "character-invalid-non-printing appears": "Need to recheck how this is verified for textClass",
-    "tag-group-error-event-context-def-expand": "TAG_GROUP_ERROR f (specification 3.2.8.5) not implemented yet",
-    "tag-group-error-event-context-no-timeline": "TAG_GROUP_ERROR g (specification 3.2.8.5) not implemented yet",
 }
 
 

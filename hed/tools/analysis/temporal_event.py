@@ -9,7 +9,7 @@ class TemporalEvent:
     """A single event process with starting and ending times.
 
     Note:  the contents are the Onset or Duration group with the Onset, Duration and Delay tags removed, so
-    each process is a group of its own (HED specification 3.2.8.5).
+    each process is a group of its own (Tool guide, Event-context generation, docs/tool_guide.md).
     """
 
     def __init__(self, contents, start_index, start_time):
@@ -58,7 +58,7 @@ class TemporalEvent:
                 self.anchor = item.short_tag
         contents.remove(to_remove)
         # The entry of a process is the group itself, also when it has no inner group: (Def/Tone, Onset) gives
-        # (Def/Tone), not a bare Def/Tone (HED specification 3.2.8.5).
+        # (Def/Tone), not a bare Def/Tone (Tool guide, Event-context generation, docs/tool_guide.md).
         self.contents = contents
 
     def get_context_entry(self):
@@ -66,7 +66,7 @@ class TemporalEvent:
 
         Returns:
             str: The contents group with the group (Label/Initiation-time, Time-value/x s) added, where x is the
-            start time of the process in seconds (HED specification 3.2.8.5).
+            start time of the process in seconds (Tool guide, Event-context generation, docs/tool_guide.md).
 
         Notes:
             The start time is rounded to 9 decimals, so a start computed by adding a Delay is written as 3.3,

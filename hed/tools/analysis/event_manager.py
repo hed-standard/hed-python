@@ -33,11 +33,14 @@ class EventManager:
             Keeps the events of temporal extent by their starting index in the events file. These events
             are separated from the rest of the annotations, which are contained in self.hed_strings.
 
-            The manager converts the table one way: no Onset, Offset, Inset, Duration or Delay tag is left in
-            what it returns. An Onset or Duration group becomes its group without that tag at the start of the
-            process and an entry in the context of the later event markers; an Offset group is removed; an Inset
-            group loses its Inset tag; a group with Delay is placed in a row at the delayed time, added if the
-            table has none, without its Delay.
+            For a table with an onset column the manager converts the table one way: no Onset, Offset, Inset,
+            Duration or Delay tag is left in what it returns. An Onset or Duration group becomes its group without
+            that tag at the start of the process and an entry in the context of the later event markers; an Offset
+            group is removed; an Inset group loses its Inset tag; a group with Delay is placed in a row at the
+            delayed time, added if the table has none, without its Delay.
+
+            A table without an onset column is not converted: its rows are kept as assembled, with definitions
+            shrunk to Def tags, so a group such as (Duration/5 s, (Sound)) keeps its Duration tag.
 
         """
         if input_data.onsets is not None:

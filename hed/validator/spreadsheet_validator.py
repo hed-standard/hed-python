@@ -67,9 +67,13 @@ class SpreadsheetValidator:
     SIDECAR_KEY_MISSING warning per column naming every unknown value, with no row, as before.
     """
 
-    # The rows of reserved_tags.json with requiresTimeline (specification 3.2.8 rule 4): they need a row time.
+    # The rows of reserved_tags.json with requiresTimeline (specification 3.2.8 rule 4): banned in a table without
+    # an onset column.
     TIMELINE_TAGS = frozenset(ReservedChecker.get_instance().timeline_tags)
-    TEMPORAL_ANCHORS = re.compile(r"|".join(map(re.escape, sorted(tag.casefold() for tag in TIMELINE_TAGS))))
+    # Those of them whose row code is TEMPORAL_TAG_ERROR (Onset, Offset, Inset, Delay): they need a time of their
+    # own, so they are banned in a row whose onset is n/a. Event-context is not (specification 3.2.8.5).
+    ONSET_NA_BANNED_TAGS = frozenset(ReservedChecker.get_instance().temporal_timeline_tags)
+    TEMPORAL_ANCHORS = re.compile(r"|".join(map(re.escape, sorted(tag.casefold() for tag in ONSET_NA_BANNED_TAGS))))
 
     def __init__(self, hed_schema, def_dicts=None):
         """
@@ -672,7 +676,9 @@ class SpreadsheetValidator:
             error_handler.push_error_context(ErrorContext.ROW, label + row_offset)
             error_handler.push_error_context(ErrorContext.HED_STRING, row_string)
             row_issues = self._hed_validator.run_full_string_checks(row_string)
-            row_issues += OnsetValidator.check_for_banned_tags(row_string)
+            # A row whose onset is n/a in a timeline file may hold Event-context (specification 3.2.8.5).
+            banned = None if has_onset is None else self.ONSET_NA_BANNED_TAGS
+            row_issues += OnsetValidator.check_for_banned_tags(row_string, banned)
             error_handler.add_context_and_filter(row_issues)
             error_handler.pop_error_context()  # HedString
             error_handler.pop_error_context()  # Row
@@ -785,7 +791,7 @@ class SpreadsheetValidator:
             error_handler.push_error_context(ErrorContext.ROW, index + row_offset)
             error_handler.push_error_context(ErrorContext.HED_STRING, hed_obj)
             for tag in hed_obj.find_top_level_tags(
-                anchor_tags=self.TIMELINE_TAGS, include_groups=TopTagReturnType.TAGS
+                anchor_tags=self.ONSET_NA_BANNED_TAGS, include_groups=TopTagReturnType.TAGS
             ):
                 issues += error_handler.format_error_with_context(TemporalErrors.TEMPORAL_TAG_NO_TIME, tag=tag)
             error_handler.pop_error_context()
