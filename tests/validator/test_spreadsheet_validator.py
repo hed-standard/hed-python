@@ -240,10 +240,12 @@ class TestSpreadsheetValidation(unittest.TestCase):
         self.assertIn("Delay/3 month", issues[0]["message"])
 
         # An unmatched Offset later in the file is still reported, so the onset checks did run.
-        tsv["HED"][3] = "(Def/Def1, Offset), (Def/Def1, Offset)"
+        tsv["HED"][0] = "Blue"
         issues = self.validator.validate(TabularInput(pd.DataFrame(tsv)), extra_def_dicts=def_dict)
-        codes = [issue["code"] for issue in issues]
-        self.assertGreaterEqual(codes.count(ValidationErrors.TEMPORAL_TAG_ERROR), 2, codes)
+        self.assertEqual(
+            [(issue["code"], issue[ErrorContext.ROW]) for issue in issues],
+            [(ValidationErrors.TEMPORAL_TAG_ERROR, 3), (ValidationErrors.TEMPORAL_TAG_ERROR, 5)],
+        )
 
     def test_duration_without_conversion_factor_in_timeline_file(self):
         # In a timeline file a Duration gives the end time of its group, so 'Duration/3 year' (year has no
@@ -636,6 +638,40 @@ class TestAssembledRows(unittest.TestCase):
         with mock.patch.object(self.schema, "get_tags_with_attribute", side_effect=with_required):
             issues = self.validate(table, sidecar=False)
         self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TAG_EXPRESSION_REPEATED])
+
+    def test_same_onset_group_twice_at_one_time_is_reported_once(self):
+        # One defect, one code: the repeated group. Appendix B TEMPORAL_TAG_ERROR i also fits it, and is
+        # reported only when the two groups of the anchor differ.
+        repeated = {
+            "one row": {"onset": [3.0], "HED": ["(Def/MyDef, Onset), (Def/MyDef, Onset)"]},
+            "two rows at one onset": {"onset": [3.0, 3.0], "HED": ["(Def/MyDef, Onset)", "(Onset, Def/MyDef)"]},
+            "a delayed group and a row": {
+                "onset": [1.0, 3.0],
+                "HED": ["(Def/MyDef, Onset, Delay/2 s)", "(Def/MyDef, Onset)"],
+            },
+            "two delayed groups": {
+                "onset": [1.0, 2.0],
+                "HED": ["(Def/MyDef, Onset, Delay/2 s)", "(Def/MyDef, Onset, Delay/1 s)"],
+            },
+        }
+        for name, table in repeated.items():
+            with self.subTest(name=name):
+                codes = [issue["code"] for issue in self.validate(table, sidecar=False)]
+                self.assertEqual(codes, [ValidationErrors.TAG_EXPRESSION_REPEATED])
+        different = {
+            "two rows at one onset": {
+                "onset": [3.0, 3.0],
+                "HED": ["(Def/MyDef, (Green), Onset)", "(Def/MyDef, Onset)"],
+            },
+            "a delayed group and a row": {
+                "onset": [1.0, 3.0],
+                "HED": ["(Def/MyDef, (Green), Onset, Delay/2 s)", "(Def/MyDef, Onset)"],
+            },
+        }
+        for name, table in different.items():
+            with self.subTest(name=name, groups="different"):
+                codes = [issue["code"] for issue in self.validate(table, sidecar=False)]
+                self.assertEqual(codes, [ValidationErrors.TEMPORAL_TAG_ERROR])
 
 
 class TestTabularLines(unittest.TestCase):

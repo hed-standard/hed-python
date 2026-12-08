@@ -285,6 +285,28 @@ class Test(TestHedBase):
 
         self._test_issues_base(test_strings, test_issues, expected_context, placeholder_def_only=False)
 
+    def test_repeated_temporal_group_is_reported_once(self):
+        # The same group twice is a repeated expression; when that was reported, the temporal check is silent.
+        same = HedString("(Def/TestDefNormal, Onset), (Onset, Def/TestDefNormal)", self.hed_schema)
+        different = HedString("(Def/TestDefNormal, Onset), (Def/TestDefNormal, (Red), Onset)", self.hed_schema)
+        mixed = HedString(
+            "(Def/TestDefNormal, Onset), (Def/TestDefNormal, Onset), (Def/TestDefNormal, (Red), Onset)",
+            self.hed_schema,
+        )
+
+        def codes(hed_string, repeat_reported):
+            issues = OnsetValidator().validate_temporal_relations(hed_string, repeat_reported=repeat_reported)
+            return [issue["code"] for issue in issues]
+
+        self.assertEqual(codes(same, True), [])
+        self.assertEqual(codes(same, False), [ValidationErrors.TEMPORAL_TAG_ERROR])
+        # By default nothing is taken as reported.
+        issues = OnsetValidator().validate_temporal_relations(same)
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TEMPORAL_TAG_ERROR])
+        # Groups that differ are not a repeated expression: reason i is theirs alone.
+        self.assertEqual(codes(different, True), [ValidationErrors.TEMPORAL_TAG_ERROR])
+        self.assertEqual(codes(mixed, True), [ValidationErrors.TEMPORAL_TAG_ERROR])
+
     def test_check_for_banned_tags(self):
         hed_string = HedString("Event, (Delay/5, (Label/Example))", self.hed_schema)
         issues = OnsetValidator.check_for_banned_tags(hed_string)

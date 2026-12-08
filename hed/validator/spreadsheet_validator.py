@@ -764,7 +764,13 @@ class SpreadsheetValidator:
             if row_string:
                 error_handler.push_error_context(ErrorContext.HED_STRING, row_string)
                 new_column_issues = self._hed_validator.run_full_string_checks(row_string)
-                new_column_issues += self._onset_validator.validate_temporal_relations(row_string)
+                # The same Onset, Offset or Inset group twice at one time is one defect, already reported.
+                repeat_reported = any(
+                    issue["code"] == ValidationErrors.TAG_EXPRESSION_REPEATED for issue in new_column_issues
+                )
+                new_column_issues += self._onset_validator.validate_temporal_relations(
+                    row_string, repeat_reported=repeat_reported
+                )
                 error_handler.add_context_and_filter(new_column_issues)
                 error_handler.pop_error_context()  # HedString
                 issues += new_column_issues
