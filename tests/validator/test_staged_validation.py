@@ -221,17 +221,23 @@ class TestStagedValidation(unittest.TestCase):
     def test_column_source_with_a_base_input_reaches_assembly(self):
         """A non-BaseInput source that hands over a BaseInput gets the assembly stage (ndx-hed assemble=True)."""
         columns = {
-            "onset": [1.0, 2.0],
-            "duration": [0, 0],
-            "HED": ["(Onset, Def/Acc/3.5)", "(Offset, Def/Acc/3.5), (Offset, Def/Acc/3.5)"],
+            "onset": [1.0, 2.0, 3.0],
+            "duration": [0, 0, 0],
+            "HED": [
+                "(Onset, Def/Acc/3.5)",
+                "(Offset, Def/Acc/3.5), (Offset, Def/Acc/3.5)",
+                "(Offset, Def/Acc/3.5)",
+            ],
         }
         frame = TabularInput(pd.DataFrame({name: [str(v) for v in values] for name, values in columns.items()}))
         source = ListColumnSource(columns, base_input=frame)
         issues = self.validator.validate(source, extra_def_dicts=self.definitions)
-        codes = {issue["code"] for issue in issues}
-        self.assertIn(ValidationErrors.TAG_EXPRESSION_REPEATED, codes)
-        self.assertIn(ValidationErrors.TEMPORAL_TAG_ERROR, codes)
-        self.assertTrue(all(issue[ErrorContext.ROW] == 1 for issue in issues))  # row_offset 0 for a plain source
+        # The repeated Offset group is one defect, reported once; the Offset of the last row has no Onset
+        # before it, which only the assembled table shows. row_offset is 0 for a plain source.
+        self.assertEqual(
+            [(issue["code"], issue[ErrorContext.ROW]) for issue in issues],
+            [(ValidationErrors.TAG_EXPRESSION_REPEATED, 1), (ValidationErrors.TEMPORAL_TAG_ERROR, 2)],
+        )
 
         # Without a BaseInput the string-level repeat is found in stage 3; the cross-row temporal check needs assembly.
         issues = self.validator.validate(ListColumnSource(columns), extra_def_dicts=self.definitions)

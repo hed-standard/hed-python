@@ -4,6 +4,7 @@ from hed.errors.error_reporter import ErrorHandler
 from hed.errors.error_types import TemporalErrors, ValidationErrors
 from hed.models.model_constants import DefTagNames
 from hed.validator.reserved_checker import ReservedChecker
+from hed.validator.util.dup_util import DuplicateChecker
 
 
 class OnsetValidator:
@@ -12,17 +13,26 @@ class OnsetValidator:
     def __init__(self):
         self._onsets = {}
 
-    def validate_temporal_relations(self, hed_string_obj) -> list[dict]:
+    def validate_temporal_relations(self, hed_string_obj, repeat_reported=False) -> list[dict]:
         """Validate onset/offset/inset tag relations
 
         Parameters:
             hed_string_obj (HedString): The HED string to check.
+            repeat_reported (bool): True if a repeated expression (TAG_EXPRESSION_REPEATED) was already reported
+                for this string. A temporal group that repeats an earlier group of its anchor is then not
+                reported a second time here.
 
         Returns:
             list[dict]: A list of issues found in validating onsets (i.e., out of order onsets, repeated def names).
+
+        Notes:
+            - Two temporal groups with one anchor at one time are TEMPORAL_TAG_ERROR (specification Appendix B,
+              reason i). When the two groups are the same group, as (Def/MyDef, Onset) written twice, they are
+              also a repeated expression, and a defect is reported under one code.
         """
         onset_issues = []
-        used_def_names = set()
+        used_def_names = {}  # Anchor name -> the duplicate-check hashes of its temporal groups so far
+        duplicate_checker = DuplicateChecker() if repeat_reported else None
         for temporal_tag, temporal_group in hed_string_obj.find_top_level_tags(anchor_tags=DefTagNames.TEMPORAL_KEYS):
             if not temporal_tag:
                 return []
@@ -33,13 +43,18 @@ class OnsetValidator:
 
             def_tag = def_tags[0]
             def_name = def_tag.extension
-            if def_name.casefold() in used_def_names:
-                onset_issues += ErrorHandler.format_error(
-                    TemporalErrors.ONSET_SAME_DEFS_ONE_ROW, tag=temporal_tag, def_name=def_name
-                )
+            # The hash the duplicate check compares groups by; None if the group repeats a tag inside itself.
+            group_hash = duplicate_checker.get_hash(temporal_group) if repeat_reported else None
+            earlier_hashes = used_def_names.get(def_name.casefold())
+            if earlier_hashes is not None:
+                if group_hash is None or group_hash not in earlier_hashes:
+                    onset_issues += ErrorHandler.format_error(
+                        TemporalErrors.ONSET_SAME_DEFS_ONE_ROW, tag=temporal_tag, def_name=def_name
+                    )
+                earlier_hashes.add(group_hash)
                 continue
 
-            used_def_names.add(def_tag.extension.casefold())
+            used_def_names[def_name.casefold()] = {group_hash}
 
             # At this point we have either an onset or offset tag and it's name
             onset_issues += self._handle_onset_or_offset(def_tag, temporal_tag)
