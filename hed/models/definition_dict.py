@@ -67,7 +67,7 @@ class DefinitionDict:
                 DefinitionErrors.DUPLICATE_DEFINITION,
                 error_context=error_context,
                 def_name=def_tag,
-                actual_error=DefinitionErrors.DUPLICATE_DEFINITION,
+                actual_error=None,  # Reported as DEFINITION_INVALID, the code this message is registered with
             )
         else:
             self.defs[def_tag] = def_value

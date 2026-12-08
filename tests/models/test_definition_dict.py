@@ -231,6 +231,23 @@ class TestDefinitionDictInput(unittest.TestCase):
             DefinitionDict([5], self.hed_schema)
         self.assertIn("int", str(context.exception))
 
+    def test_merged_dictionary_that_differs_is_definition_invalid(self):
+        # A definition dictionary merged into another: differing contents get the same code as in one string.
+        first = DefinitionDict("(Definition/MyColor, (Blue, Square))", self.hed_schema)
+        same = DefinitionDict("(Definition/mycolor, (Square, Blue))", self.hed_schema)
+        merged = DefinitionDict([first, same], self.hed_schema)
+        self.assertEqual(merged.issues, [])
+
+        different = DefinitionDict("(Definition/MyColor, (Red, Square))", self.hed_schema)
+        merged = DefinitionDict([first, different], self.hed_schema)
+        self.assertEqual([issue["code"] for issue in merged.issues], [ValidationErrors.DEFINITION_INVALID])
+        self.assertIn("mycolor", merged.issues[0]["message"].casefold())
+
+        in_one_string = DefinitionDict(
+            ["(Definition/MyColor, (Blue, Square))", "(Definition/MyColor, (Red, Square))"], self.hed_schema
+        )
+        self.assertEqual([issue["code"] for issue in in_one_string.issues], [ValidationErrors.DEFINITION_INVALID])
+
 
 if __name__ == "__main__":
     unittest.main()
