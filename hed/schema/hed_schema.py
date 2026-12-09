@@ -599,9 +599,16 @@ class HedSchema(HedSchemaBase):
 
         """
         if not self._same_namespace(schema_namespace):
-            validation_issues = ErrorHandler.format_error(
-                ValidationErrors.HED_LIBRARY_UNMATCHED, tag, schema_namespace, self.valid_prefixes
-            )
+            if schema_namespace and not schema_namespace[:-1].isalpha():
+                # A prefix with invalid characters has no schema; report the characters, once (Appendix B,
+                # TAG_NAMESPACE_PREFIX_INVALID a).
+                validation_issues = ErrorHandler.format_error(
+                    ValidationErrors.TAG_NAMESPACE_PREFIX_INVALID, tag=tag, tag_namespace=schema_namespace
+                )
+            else:
+                validation_issues = ErrorHandler.format_error(
+                    ValidationErrors.HED_LIBRARY_UNMATCHED, tag, schema_namespace, self.valid_prefixes
+                )
             return None, None, validation_issues
         return self._find_tag_entry(tag, schema_namespace)
 

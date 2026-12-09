@@ -182,6 +182,10 @@ class CharValidator:
         """
         issues = []
         schema_namespace = original_tag.schema_namespace
+        if original_tag._schema_entry is None and original_tag._schema is not None:
+            # The schema lookup found no schema for this prefix and has reported it, as
+            # TAG_NAMESPACE_PREFIX_INVALID. A prefix with invalid characters is one defect, reported once.
+            return issues
         if schema_namespace and not schema_namespace[:-1].isalpha():
             issues += ErrorHandler.format_error(
                 ValidationErrors.TAG_NAMESPACE_PREFIX_INVALID, tag=original_tag, tag_namespace=schema_namespace

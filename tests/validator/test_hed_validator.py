@@ -362,6 +362,18 @@ class TestOneReportPerProblem(unittest.TestCase):
         )
         self.assertEqual(self.codes("Acceleration/# fish", allow_placeholders=True), [ValidationErrors.UNITS_INVALID])
 
+    def test_namespace_prefix_with_invalid_characters_reported_once(self):
+        # A prefix with a digit has no schema either; that is one defect (TAG_NAMESPACE_PREFIX_INVALID a).
+        for hed_string in ["sc1:Red, Blue", "s1:Red"]:
+            with self.subTest(hed_string=hed_string):
+                issues = self.issues(hed_string)
+                self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TAG_NAMESPACE_PREFIX_INVALID])
+                self.assertIn("only contain alpha characters", issues[0]["message"])
+        # A prefix of letters with no schema is reported as an unknown namespace.
+        issues = self.issues("sca:Red")
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TAG_NAMESPACE_PREFIX_INVALID])
+        self.assertIn("unknown namespace", issues[0]["message"])
+
     def test_invalid_characters_of_a_value_reported_once(self):
         # A value or a string with several invalid characters is reported at the first one only.
         for hed_string in ["Label/a$b$c", "Label/a$b?c", "Label/{x}{y}", "Label/{x}, Black", "[Red], ~Blue"]:
