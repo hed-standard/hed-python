@@ -362,6 +362,14 @@ class TestOneReportPerProblem(unittest.TestCase):
         )
         self.assertEqual(self.codes("Acceleration/# fish", allow_placeholders=True), [ValidationErrors.UNITS_INVALID])
 
+    def test_invalid_characters_of_a_value_reported_once(self):
+        # A value or a string with several invalid characters is reported at the first one only.
+        for hed_string in ["Label/a$b$c", "Label/a$b?c", "Label/{x}{y}", "Label/{x}, Black", "[Red], ~Blue"]:
+            with self.subTest(hed_string=hed_string):
+                self.assertEqual(self.codes(hed_string), [ValidationErrors.CHARACTER_INVALID])
+        # Each value of a string is still reported.
+        self.assertEqual(self.codes("Label/a$b, Label/c?d"), [ValidationErrors.CHARACTER_INVALID] * 2)
+
     def test_other_characters_after_misplaced_placeholder_still_checked(self):
         # The # and the ? are two problems: CHARACTER_INVALID in a value, TAG_EXTENSION_INVALID in an extension.
         self.assertEqual(

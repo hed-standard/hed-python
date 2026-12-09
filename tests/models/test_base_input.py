@@ -310,10 +310,11 @@ class TestDuplicateColumns(unittest.TestCase):
         input_file = BaseInput(io.StringIO(text), file_type=".tsv")
         self.assertEqual(list(input_file.dataframe["note"]), ['"a, b"', '"open'])
         self.assertEqual(list(input_file.dataframe["HED"]), ['"Red"', "Blue"])
-        # A quote is an invalid HED character, so a quoted HED cell is reported rather than unquoted.
+        # A quote is an invalid HED character, so a quoted HED cell is reported rather than unquoted: once,
+        # at the first quote.
         tabular = TabularInput(io.StringIO('onset\tHED\n1\t"Red"\n'))
         issues = tabular.validate(load_schema_version("8.4.0"))
-        self.assertEqual([issue["code"] for issue in issues], ["CHARACTER_INVALID", "CHARACTER_INVALID"])
+        self.assertEqual([issue["code"] for issue in issues], ["CHARACTER_INVALID"])
 
     def test_quotes_survive_save_and_reload(self):
         text = 'onset\tsay "x"\tHED\n1\tsay "go"\tRed\n2\t"quoted"\tBlue\n'

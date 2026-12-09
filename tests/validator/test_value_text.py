@@ -171,8 +171,9 @@ class TestValueWithoutValueClass(unittest.TestCase):
 
     def test_structural_characters_are_rejected(self):
         issues = self.value_issues("DOI/10.1000/(abc)")
-        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.CHARACTER_INVALID] * 2)
-        self.assertEqual([issue["code_point"] for issue in issues], ["U+0028", "U+0029"])
+        # Only the first invalid character of a value is reported.
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.CHARACTER_INVALID])
+        self.assertEqual([issue["code_point"] for issue in issues], ["U+0028"])
         self.assertEqual({issue["char_set"] for issue in issues}, {"value-text"})
         self.assertEqual(
             issues[0]["message"],
@@ -200,8 +201,8 @@ class TestDoubleQuote(unittest.TestCase):
     def test_double_quote_in_a_text_value(self):
         schema = load_schema_version("8.4.0")
         issues = HedValidator(schema).validate(HedString('Description/He said "hi"', schema), allow_placeholders=False)
-        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.CHARACTER_INVALID] * 2)
-        self.assertEqual([issue["code_point"] for issue in issues], ["U+0022", "U+0022"])
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.CHARACTER_INVALID])
+        self.assertEqual([issue["code_point"] for issue in issues], ["U+0022"])
         self.assertEqual({issue["char_set"] for issue in issues}, {"forbidden"})
 
 

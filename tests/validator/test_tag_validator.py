@@ -1151,35 +1151,11 @@ class FullHedString(TestHed):
                 char_set="forbidden",
                 code_point="U+007E",
                 allows=self.TILDE_ALLOWS,
-            )
-            + self.format_error(
-                ValidationErrors.CHARACTER_INVALID,
-                source_string=test_strings["twoTildeGroup"],
-                char_index=77,
-                char_set="forbidden",
-                code_point="U+007E",
-                allows=self.TILDE_ALLOWS,
             ),
             "invalidTildeGroup": self.format_error(
                 ValidationErrors.CHARACTER_INVALID,
                 source_string=test_strings["invalidTildeGroup"],
                 char_index=49,
-                char_set="forbidden",
-                code_point="U+007E",
-                allows=self.TILDE_ALLOWS,
-            )
-            + self.format_error(
-                ValidationErrors.CHARACTER_INVALID,
-                source_string=test_strings["invalidTildeGroup"],
-                char_index=77,
-                char_set="forbidden",
-                code_point="U+007E",
-                allows=self.TILDE_ALLOWS,
-            )
-            + self.format_error(
-                ValidationErrors.CHARACTER_INVALID,
-                source_string=test_strings["invalidTildeGroup"],
-                char_index=147,
                 char_set="forbidden",
                 code_point="U+007E",
                 allows=self.TILDE_ALLOWS,
