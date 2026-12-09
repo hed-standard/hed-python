@@ -73,7 +73,13 @@ class DefValidator(DefinitionDict):
                                                    Same as def_tag if this is not a def-expand tag.
         Returns:
             list[dict]: Issues found from validating placeholders.
+
+        Notes:
+            - A Def or Def-expand tag with no value has no definition name to look up. It is reported once, as
+              TAG_REQUIRES_CHILD, by the tag validator (specification Appendix B, TAG_REQUIRES_CHILD a).
         """
+        if not def_tag.extension:
+            return []
         is_def_expand_tag = def_expand_group != def_tag
         tag_label, _, placeholder = def_tag.extension.partition("/")
         label_tag_lower = tag_label.casefold()

@@ -402,6 +402,13 @@ class TestOneReportPerProblem(unittest.TestCase):
                 self.assertEqual(self.codes(hed_string, allow_placeholders=True), [ValidationErrors.TAG_INVALID])
         self.assertEqual(self.codes("Sensory-event, Green"), [])
 
+    def test_def_without_name_reported_once_as_tag_requires_child(self):
+        # TAG_REQUIRES_CHILD (a), specification Appendix B: Def and Def-expand have requireChild.
+        for hed_string in ["Def, Red", "(Blue, Def)", "Def-expand, Red", "(Def-expand, (Red))"]:
+            with self.subTest(hed_string=hed_string):
+                self.assertEqual(self.codes(hed_string), [ValidationErrors.TAG_REQUIRES_CHILD])
+        self.assertEqual(self.codes("Def/Missing"), [ValidationErrors.DEF_INVALID])
+
     def test_span_text_added_once(self):
         error_handler = ErrorHandler(check_for_warnings=True)
         issues = self.issues("Item/MyExt, Red", error_handler=error_handler)
