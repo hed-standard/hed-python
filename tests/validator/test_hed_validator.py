@@ -392,6 +392,10 @@ class TestOneReportPerProblem(unittest.TestCase):
             "Red$",
             "Bl?ech",
             "Red*, Blue",
+            "Red#",
+            "Label#",
+            "Label #",
+            "#/x",
         ]:
             with self.subTest(hed_string=hed_string):
                 self.assertEqual(self.codes(hed_string), [ValidationErrors.TAG_INVALID])

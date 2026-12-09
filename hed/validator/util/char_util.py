@@ -13,8 +13,6 @@ from hed.validator.util.character_sets import CharacterSets, code_point
 # slash that separates extension terms. Any other character is TAG_EXTENSION_INVALID (Appendix B, reason b),
 # except ``#``, which TagValidator.check_for_placeholder reports as PLACEHOLDER_INVALID.
 EXTENSION_SETS = ("name", "forward-slash")
-# The character sets of the schema path of a tag (the part matched to schema nodes).
-TAG_PATH_SETS = ("alphanumeric", "hyphen", "underscore", "forward-slash", "colon", "nonascii")
 # The value class used for a value whose placeholder declares no valueClass: such a placeholder takes textClass
 # values (specification 3.1.4.6), and value-text is the textClass character set (specification 2.2).
 UNCLASSED_VALUE_SETS = ("value-text",)
@@ -95,33 +93,22 @@ class CharValidator:
         return validation_issues
 
     def check_tag_invalid_chars(self, original_tag, allow_placeholders) -> list[dict]:
-        """Report invalid characters in the given tag.
+        """Report an invalid namespace prefix of the given tag.
 
         Parameters:
             original_tag (HedTag): The original tag that is used to report the error.
-            allow_placeholders (bool): Allow placeholder characters(#) if True.
+            allow_placeholders (bool): Not used; kept for callers.
 
         Returns:
             list: Validation issues. Each issue is a dictionary.
 
         Notes:
-            - Only a ``#`` where placeholders are not allowed is reported here. No schema tag has any other
-              character outside the tag path sets in its name, so a tag path with one (``Sensory- event``,
-              ``Red Blue``, ``Sensory$event``) is reported once, as TAG_INVALID, when the tag is looked up in
-              the schema (specification 3.2.2; Appendix B TAG_INVALID a and d).
+            - The characters of the tag name are not reported here. No schema tag has a character outside the
+              tag path sets in its name, so a tag with one (``Sensory- event``, ``Red Blue``, ``Sensory$event``,
+              ``Red#``) is reported once, as TAG_INVALID, when the tag is looked up in the schema
+              (specification 3.2.2; Appendix B TAG_INVALID a and d).
         """
-        validation_issues = self._check_invalid_prefix_issues(original_tag)
-        if allow_placeholders:
-            return validation_issues
-        number_sign = code_point("#")
-        validation_issues += [
-            issue
-            for issue in self._check_invalid_chars(
-                original_tag.org_base_tag, list(TAG_PATH_SETS), original_tag, subject="a tag path"
-            )
-            if issue["code_point"] == number_sign
-        ]
-        return validation_issues
+        return self._check_invalid_prefix_issues(original_tag)
 
     def check_for_invalid_extension_chars(
         self, original_tag, validate_text, error_code=None, index_offset=0
