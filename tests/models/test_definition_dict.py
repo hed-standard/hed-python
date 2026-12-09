@@ -145,10 +145,9 @@ class TestDefinitionDict(TestDefBase):
                 def_name="ValidDefName",
             ),
             "defExpandInGroup": self.format_error(
-                ValidationErrors.HED_TAGS_NOT_ALLOWED,
-                tag=HedTag("Definition/ValidDefName", self.hed_schema),
-                group="(Definition/ValidDefName,(Def-expand/OkayDef,(White)))",
-                actual_error=ValidationErrors.DEFINITION_INVALID,
+                DefinitionErrors.DEF_TAG_IN_DEFINITION,
+                tag=HedTag("Def-expand/OkayDef", self.hed_schema),
+                def_name="ValidDefName",
             ),
             "doublePoundSignPlaceholder": self.format_error(
                 DefinitionErrors.INVALID_DEFINITION_EXTENSION, tag=0, def_name="InvalidDef"
@@ -247,6 +246,36 @@ class TestDefinitionDictInput(unittest.TestCase):
             ["(Definition/MyColor, (Blue, Square))", "(Definition/MyColor, (Red, Square))"], self.hed_schema
         )
         self.assertEqual([issue["code"] for issue in in_one_string.issues], [ValidationErrors.DEFINITION_INVALID])
+
+    def test_def_inside_definition_is_definition_invalid(self):
+        # DEFINITION_INVALID (c), specification Appendix B: whether or not the Def names a known definition.
+        known = "(Definition/MyColor, (Label/Pie))"
+        for contents in [
+            "(Red, Def/MyColor)",
+            "(Red, Def/Unknown)",
+            "(Red, (Def-expand/MyColor, (Label/Pie)))",
+            "(Red, (Def-expand/Unknown, (Label/Pie)))",
+            "(Red, Def/MyColor/3)",
+        ]:
+            for strings in ([f"(Definition/Blech, {contents})"], [known, f"(Definition/Blech, {contents})"]):
+                with self.subTest(strings=strings):
+                    def_dict = DefinitionDict(strings, self.hed_schema)
+                    self.assertEqual(
+                        [issue["code"] for issue in def_dict.issues], [ValidationErrors.DEFINITION_INVALID]
+                    )
+                    self.assertNotIn("blech", def_dict.defs)
+
+    def test_def_inside_definition_is_reported_by_the_string_validator(self):
+        # The same single DEFINITION_INVALID when the string is validated directly, with definitions allowed.
+        from hed import HedString
+        from hed.validator import HedValidator
+
+        known = DefinitionDict(["(Definition/MyColor, (Label/Pie))"], self.hed_schema)
+        for contents in ["(Red, Def/MyColor)", "(Red, Def/Unknown)", "(Red, (Def-expand/MyColor, (Label/Pie)))"]:
+            with self.subTest(contents=contents):
+                validator = HedValidator(self.hed_schema, def_dicts=known, definitions_allowed=True)
+                issues = validator.validate(HedString(f"(Definition/Blech, {contents})", self.hed_schema), False)
+                self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.DEFINITION_INVALID])
 
 
 if __name__ == "__main__":

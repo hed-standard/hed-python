@@ -343,9 +343,12 @@ class HedValidator:
                     hed_tag.short_base_tag == DefTagNames.DEF_KEY
                     or hed_tag.short_base_tag == DefTagNames.DEF_EXPAND_KEY
                 ):
-                    validation_issues += self._def_validator.validate_def_value_units(
-                        hed_tag, self, allow_placeholders=allow_placeholders
-                    )
+                    # A Def or Def-expand inside a definition is DEFINITION_INVALID whatever its value, and is
+                    # reported when the definition's contents are checked (Appendix B, DEFINITION_INVALID c).
+                    if not is_definition:
+                        validation_issues += self._def_validator.validate_def_value_units(
+                            hed_tag, self, allow_placeholders=allow_placeholders
+                        )
                 elif hed_tag.short_base_tag == DefTagNames.DEFINITION_KEY:
                     validation_issues += self._validate_definition_value(hed_tag, allow_placeholders)
                 elif allow_placeholders and self._placeholder_not_whole_value(hed_tag):
