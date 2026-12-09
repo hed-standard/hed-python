@@ -248,6 +248,24 @@ class TestDefinitionDictInput(unittest.TestCase):
         )
         self.assertEqual([issue["code"] for issue in in_one_string.issues], [ValidationErrors.DEFINITION_INVALID])
 
+    def test_def_inside_definition_is_definition_invalid(self):
+        # DEFINITION_INVALID (c), specification Appendix B: whether or not the Def names a known definition.
+        known = "(Definition/MyColor, (Label/Pie))"
+        for contents in [
+            "(Red, Def/MyColor)",
+            "(Red, Def/Unknown)",
+            "(Red, (Def-expand/MyColor, (Label/Pie)))",
+            "(Red, (Def-expand/Unknown, (Label/Pie)))",
+            "(Red, Def/MyColor/3)",
+        ]:
+            for strings in ([f"(Definition/Blech, {contents})"], [known, f"(Definition/Blech, {contents})"]):
+                with self.subTest(strings=strings):
+                    def_dict = DefinitionDict(strings, self.hed_schema)
+                    self.assertEqual(
+                        [issue["code"] for issue in def_dict.issues], [ValidationErrors.DEFINITION_INVALID]
+                    )
+                    self.assertNotIn("blech", def_dict.defs)
+
 
 if __name__ == "__main__":
     unittest.main()

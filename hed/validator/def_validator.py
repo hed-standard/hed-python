@@ -31,14 +31,39 @@ class DefValidator(DefinitionDict):
 
         Returns:
             list[dict]: Issues found related to validating defs. Each issue is a dictionary.
+
+        Notes:
+            - A Def or Def-expand tag inside a definition is not looked up. It may not be there whatever it
+              names, and is reported once, as DEFINITION_INVALID, when the definition's contents are checked
+              (specification Appendix B, DEFINITION_INVALID c).
         """
         # This is needed primarily to validate the contents of a def-expand matches the default.
         def_issues = []
+        tags_in_definitions = self._tags_in_definitions(hed_string_obj)
         # We need to check for labels to expand in ALL groups
         for def_tag, def_expand_group, _def_group in hed_string_obj.find_def_tags(recursive=True):
+            if id(def_tag) in tags_in_definitions:
+                continue
             def_issues += self._validate_def_contents(def_tag, def_expand_group)
 
         return def_issues
+
+    @staticmethod
+    def _tags_in_definitions(hed_string_obj) -> set[int]:
+        """Return the ids of the tags that are inside a top-level Definition group of the string.
+
+        Parameters:
+            hed_string_obj (HedString): The HED string to process.
+
+        Returns:
+            set[int]: The id() of each tag at any level of a group that holds a top-level Definition tag.
+        """
+        from hed.models.model_constants import TopTagReturnType
+
+        definition_groups = hed_string_obj.find_top_level_tags(
+            anchor_tags={DefTagNames.DEFINITION_KEY}, include_groups=TopTagReturnType.GROUPS
+        )
+        return {id(tag) for group in definition_groups for tag in group.get_all_tags()}
 
     @staticmethod
     def _report_missing_or_invalid_value(def_tag, def_entry, is_def_expand_tag) -> list[dict]:
