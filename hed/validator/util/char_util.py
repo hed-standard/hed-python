@@ -103,14 +103,24 @@ class CharValidator:
 
         Returns:
             list: Validation issues. Each issue is a dictionary.
+
+        Notes:
+            - Only a ``#`` where placeholders are not allowed is reported here. No schema tag has any other
+              character outside the tag path sets in its name, so a tag path with one (``Sensory- event``,
+              ``Red Blue``, ``Sensory$event``) is reported once, as TAG_INVALID, when the tag is looked up in
+              the schema (specification 3.2.2; Appendix B TAG_INVALID a and d).
         """
         validation_issues = self._check_invalid_prefix_issues(original_tag)
-        allowed_names = list(TAG_PATH_SETS)
         if allow_placeholders:
-            allowed_names.append("number-sign")
-        validation_issues += self._check_invalid_chars(
-            original_tag.org_base_tag, allowed_names, original_tag, subject="a tag path"
-        )
+            return validation_issues
+        number_sign = code_point("#")
+        validation_issues += [
+            issue
+            for issue in self._check_invalid_chars(
+                original_tag.org_base_tag, list(TAG_PATH_SETS), original_tag, subject="a tag path"
+            )
+            if issue["code_point"] == number_sign
+        ]
         return validation_issues
 
     def check_for_invalid_extension_chars(
