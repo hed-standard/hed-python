@@ -214,15 +214,16 @@ class HedValidator:
         else:
             spans = [match.span() for match in self.pattern_doubleslash.finditer(text)]
 
-        validation_issues = []
-        for start, end in spans:
-            validation_issues += error_reporter.ErrorHandler.format_error(
-                ValidationErrors.NODE_NAME_EMPTY,
-                tag=original_tag,
-                index_in_tag=start,
-                index_in_tag_end=end,
-            )
-        return validation_issues
+        if not spans:
+            return []
+        # Several misplaced slashes or blanks in one tag are one defect of that tag: only the first is reported.
+        start, end = min(spans)
+        return error_reporter.ErrorHandler.format_error(
+            ValidationErrors.NODE_NAME_EMPTY,
+            tag=original_tag,
+            index_in_tag=start,
+            index_in_tag_end=end,
+        )
 
     @staticmethod
     def _blank_slash_spans(text, slash) -> list[tuple[int, int]]:

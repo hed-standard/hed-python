@@ -340,6 +340,16 @@ class TestOneReportPerProblem(unittest.TestCase):
     def codes(self, hed_string, allow_placeholders=False):
         return [issue["code"] for issue in self.issues(hed_string, allow_placeholders)]
 
+    def test_misplaced_slashes_of_a_tag_reported_once(self):
+        # TAG_INVALID c, specification Appendix B: leading, trailing or consecutive slashes are one defect of the tag.
+        for hed_string in ["/Event/", "/ /Def/Acc/4.5/", "Event//Sensory-event//Visual-presentation", "//Event"]:
+            with self.subTest(hed_string=hed_string):
+                self.assertEqual(self.codes(hed_string), ["TAG_INVALID"])
+        issues = self.issues("/ /Def/Acc/4.5/")
+        self.assertIn("'/ /'", issues[0]["message"])
+        # Each tag with a misplaced slash is still reported.
+        self.assertEqual(self.codes("/Event/, Red//Blue"), ["TAG_INVALID", "TAG_INVALID"])
+
     def test_placeholder_not_allowed_reported_once(self):
         # PLACEHOLDER_INVALID, specification Appendix B: a # where placeholders are not allowed.
         for hed_string in [
