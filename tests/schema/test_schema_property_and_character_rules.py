@@ -101,6 +101,20 @@ class TestPrologueComma(unittest.TestCase):
         self.assertEqual(compliance(library_schema(prologue="A, B.")), [])
         self.assertEqual(compliance(library_schema(epilogue="A, B.")), [])
 
+    def test_a_double_quote_is_allowed_in_the_prologue_and_epilogue_only(self):
+        # The character sets are those of the specification's character_sets.json, where "text" has no double quote.
+        self.assertEqual(compliance(library_schema(prologue='A "B".')), [])
+        self.assertEqual(compliance(library_schema(epilogue='A "B".')), [])
+        self.assertEqual(
+            compliance(library_schema(tag="'''Tag-one''' [A \"quoted\" description.]")),
+            [("SCHEMA_CHARACTER_INVALID", ErrorSeverity.ERROR)],
+        )
+
+    def test_a_period_is_not_a_name_character(self):
+        self.assertEqual(
+            compliance(library_schema(tag="'''Tag.one'''")), [("SCHEMA_CHARACTER_INVALID", ErrorSeverity.ERROR)]
+        )
+
     def test_another_character_is_still_invalid(self):
         self.assertEqual(
             compliance(library_schema(prologue="A [B].")),

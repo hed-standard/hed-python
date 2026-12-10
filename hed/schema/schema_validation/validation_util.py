@@ -3,7 +3,6 @@
 from hed.errors.error_reporter import ErrorHandler
 from hed.errors.error_types import SchemaWarnings
 from hed.schema import hed_schema_constants as constants
-from hed.schema.hed_schema_constants import character_types
 
 
 def validate_schema_tag(hed_entry) -> list[dict]:
@@ -130,23 +129,43 @@ def get_allowed_characters(value_classes) -> set[str]:
     return character_set
 
 
+# Marks, in a set returned by get_allowed_characters_by_name, that the characters of the "nonascii" set are allowed.
+_NONASCII = "nonascii"
+
+
+def _character_sets():
+    # Imported here because hed.validator imports hed.schema.
+    from hed.validator.util.character_sets import CharacterSets
+
+    return CharacterSets.load()
+
+
 def get_allowed_characters_by_name(character_set_names) -> set[str]:
     """Returns the allowed characters from a list of character set names
 
-    Note: "nonascii" is a special case "character" that can be included as well
+    The sets are those of the specification's ``character_sets.json`` (section 2.2), the file the validator uses
+    for values. A name that is not a set or an alias is a literal character.
+
+    Note: "nonascii" is a special case "character" that is included when one of the sets allows non-ASCII
+    characters.
 
     Parameters:
-        character_set_names (list of str): A list of character sets to allow. See hed_schema_constants.character_types
+        character_set_names (list of str): A list of character sets to allow.
 
     Returns:
         set[str]: The set of all characters from the names
     """
+    sets = _character_sets()
     character_set = set()
     for name in character_set_names:
-        if name in character_types and name != "nonascii":
-            character_set.update(character_types[name])
-        else:
+        if sets.canonical_name(name) not in sets.sets:
             character_set.add(name)
+            continue
+        regex = sets.regex_for([name])
+        character_set.update(chr(code) for code in range(128) if regex.fullmatch(chr(code)))
+        # A set that allows one non-ASCII character allows all of the "nonascii" set (text, value-text, name).
+        if regex.fullmatch("\u00e9"):
+            character_set.add(_NONASCII)
     return character_set
 
 
@@ -165,7 +184,8 @@ def get_problem_indexes(validation_string, character_set, index_adj=0) -> list[t
         return []
 
     indexes = [(char, index + index_adj) for index, char in enumerate(validation_string) if char not in character_set]
-    if "nonascii" in character_set:
-        indexes = [(char, index) for char, index in indexes if not ord(char) > 127]
+    if _NONASCII in character_set:
+        nonascii = _character_sets().regex_for([_NONASCII])
+        indexes = [(char, index) for char, index in indexes if not nonascii.fullmatch(char)]
 
     return indexes
