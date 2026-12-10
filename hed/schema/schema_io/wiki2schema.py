@@ -533,7 +533,15 @@ class SchemaLoaderWiki(SchemaLoader):
             - The last index we found tag attributes at.
 
         """
-        attr_string, starting_index = self._get_line_section(row, starting_index, "{", "}")
+        attr_string, attribute_end = self._get_line_section(row, starting_index, "{", "}")
+        # The attributes come before the description (node-name {attributes}[description]), so a matched pair of
+        # curly braces after the [ that starts the description is part of the description, not an attribute block.
+        # Unmatched or repeated braces anywhere on the line are still WIKI_DELIMITERS_INVALID.
+        description_start = row.find("[", starting_index)
+        if attr_string and description_start != -1 and row.find("{", starting_index) > description_start:
+            attr_string = ""
+        else:
+            starting_index = attribute_end
         try:
             return text_util.parse_attribute_string(attr_string), starting_index
         except ValueError as e:

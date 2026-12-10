@@ -61,7 +61,7 @@ def validate_schema_description(hed_entry) -> list[dict]:
         hed_entry (HedSchemaEntry): A single schema entry
 
     Returns:
-        list[dict]: A list issues pertaining to all invalid characters found in description. Each issue is a dictionary.
+        list[dict]: The issue for the first invalid character of the description, if any. Each issue is a dictionary.
     """
     if not hed_entry.description:
         return []
@@ -72,7 +72,8 @@ def validate_schema_description(hed_entry) -> list[dict]:
     name = hed_entry.name
     if hasattr(hed_entry, "short_tag_name"):
         name = hed_entry.short_tag_name
-    for char, index in indexes:
+    # Several invalid characters in one description are one defect of that description: only the first is reported.
+    for char, index in indexes[:1]:
         issues_list += ErrorHandler.format_error(
             SchemaWarnings.SCHEMA_INVALID_CHARACTERS_IN_DESC,
             hed_entry.description,

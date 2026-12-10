@@ -2,7 +2,7 @@ import copy
 import unittest
 
 from hed import load_schema_version
-from hed.errors import ErrorHandler
+from hed.errors import ErrorHandler, HedFileError
 from hed.models import HedString
 from hed.schema import HedSectionKey, from_string
 from hed.schema.schema_validation import attribute_validators as schema_attribute_validators
@@ -312,6 +312,43 @@ class Test(unittest.TestCase):
         self.assertIn("Only placeholder nodes", issues[0]["message"])
         for own_message in ("more than one unit class", "must have valueClass=numericClass"):
             self.assertNotIn(own_message, issues[0]["message"])
+
+    def test_braces_in_a_description_are_not_attributes(self):
+        # node-name {attributes}[description]: braces after the [ belong to the description (Appendix A.2).
+        def issues_of(node_line):
+            lines = [
+                'HED version="1.0.0" library="score" withStandard="8.5.0" unmerged="True"',
+                "'''Prologue'''",
+                "!# start schema",
+                node_line,
+                "!# end schema",
+                "'''Unit classes'''",
+                "'''Unit modifiers'''",
+                "'''Value classes'''",
+                "'''Schema attributes'''",
+                "'''Properties'''",
+                "'''Epilogue'''",
+                "!# end hed",
+            ]
+            schema = from_string("\n".join(lines), schema_format=".mediawiki")
+            return schema, schema.check_compliance()
+
+        schema, issues = issues_of("'''Base-tag''' [A description with { braces }]")
+        self.assertEqual(schema.tags["Base-tag"].description, "A description with { braces }")
+        self.assertEqual([issue["code"] for issue in issues], ["SCHEMA_CHARACTER_INVALID"], issues)
+        self.assertIn("'{'", issues[0]["message"])
+        # An attribute block before the description is still read.
+        schema, issues = issues_of("'''Base-tag''' {relatedTag=Event}[A description]")
+        self.assertEqual(schema.tags["Base-tag"].attributes.get("relatedTag"), "Event")
+        self.assertEqual(issues, [])
+        # Unmatched or repeated braces on a line are still WIKI_DELIMITERS_INVALID (Appendix B, reason c).
+        for node_line in [
+            "'''Base-tag''' [A description with { one brace]",
+            "'''Base-tag''' {relatedTag=Event}[A description with { braces }]",
+        ]:
+            with self.subTest(node_line=node_line), self.assertRaises(HedFileError) as context:
+                issues_of(node_line)
+            self.assertEqual(context.exception.code, "WIKI_DELIMITERS_INVALID")
 
     def test_deprecatedFrom(self):
         tag_entry = self.hed_schema.tags["Event/Measurement-event"]

@@ -53,6 +53,7 @@
 
 ## Schema compliance
 
+- **Invalid characters in a description are reported once per description**, at the first one (specification Appendix B, `SCHEMA_CHARACTER_INVALID` e). A description ending in `{}[]` gave four `SCHEMA_CHARACTER_INVALID`.
 - **`takesValue`, `unitClass` or `valueClass` on a node that is not a `#` placeholder is `SCHEMA_ATTRIBUTE_INVALID`** (specification Appendix B, `SCHEMA_ATTRIBUTE_INVALID` c and its table of invalid usage locations). It was reported as `SCHEMA_ATTRIBUTE_VALUE_INVALID`, which is for a non-boolean attribute whose value is wrong; here the value is not at fault, and `takesValue` is boolean. The message is unchanged.
 - **A bad `hedId` is reported as `SCHEMA_HED_ID_INVALID`** (specification Appendix B, reasons a-d: malformed, outside the range of its schema, used by two entities, or changed from the previous release). It was reported as `SCHEMA_ATTRIBUTE_VALUE_INVALID`; the checks and messages are unchanged.
 - **A retired `hedId` is `SCHEMA_HED_ID_INVALID`** (specification Appendix B, reason e): an entity whose `hedId` is listed under `retired_ids` in `library_data.json` with a `removed_in` version not later than the schema's version. In an 8.5.0 schema, `hedId=HED_0011644` (the id of `uV`, removed in 8.5.0) is now reported; 8.4.0, which still lists `uV` with it, is not.
@@ -68,6 +69,7 @@
 
 ## Schema loading
 
+- **Curly braces in the description of a `.mediawiki` line are read as part of the description.** The line format is `node-name {attributes}[description]`, but the reader took the first `{...}` anywhere on the line as the attribute block, so `'''BaseTag''' [Invalid { character }]` got an attribute named `character` (`SCHEMA_ATTRIBUTE_INVALID`) and the description `}`. A matched pair of braces after the `[` that starts the description now belongs to the description, and the line gives one `SCHEMA_CHARACTER_INVALID` for the `{`. Unmatched or repeated braces on a line are still `WIKI_DELIMITERS_INVALID` (specification Appendix B, reason c).
 - **A shared element whose `hedId` differs loads** (specification 3.1.2.4, element compatibility): two libraries of one merge group that share an element necessarily give it different `hedId` values, and `hedId`, like `inLibrary`, is no longer compared. Such a group failed with `SCHEMA_LOAD_FAILED`.
 - **A shared unit must be in the same unit class in each library** (specification 3.1.2.4: the unit class is the parent of a unit): a unit that one library lists in another unit class than a second library of the merge group is `SCHEMA_LOAD_FAILED`. It loaded, and the unit stayed only in the first class.
 - **A partnered library schema that reuses a name of its standard schema partner cannot be loaded** (specification 3.1.2.4, Standard partner; 7.4.1): a tag, unit class (other than one named only to add units), unit, unit modifier, value class or schema attribute with the name of one of the partner's is `SCHEMA_LOAD_FAILED`. It loaded, and `check_compliance` reported `SCHEMA_LIBRARY_INVALID` i. A library that declares a schema property of its partner still loads and is reported by `check_compliance` (`SCHEMA_LIBRARY_INVALID` j).
