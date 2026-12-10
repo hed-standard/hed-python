@@ -117,7 +117,7 @@ class TestSchemaErrorSeverity(unittest.TestCase):
     def test_a_unit_class_on_a_non_placeholder_is_an_error(self):
         self.assertEqual(
             compliance(library_schema(tag="'''Tag-one''' {unitClass=timeUnits}")),
-            [("SCHEMA_ATTRIBUTE_VALUE_INVALID", ErrorSeverity.ERROR)],
+            [("SCHEMA_ATTRIBUTE_INVALID", ErrorSeverity.ERROR)],
         )
 
 

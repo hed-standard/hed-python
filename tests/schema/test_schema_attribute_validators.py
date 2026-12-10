@@ -290,7 +290,7 @@ class Test(unittest.TestCase):
         self.assertNotIn("SCHEMA_DUPLICATE_NODE", compliance_codes(load_schema_version("8.3.0")))
 
     def test_unit_class_checks_skip_non_placeholders(self):
-        # unitClass on a non-placeholder is the existing SCHEMA_NON_PLACEHOLDER_HAS_CLASS warning, nothing more.
+        # unitClass on a non-placeholder is the existing SCHEMA_NON_PLACEHOLDER_HAS_CLASS error, nothing more.
         lines = [
             'HED version="1.0.0" library="score" withStandard="8.5.0" unmerged="True"',
             "'''Prologue'''",
@@ -306,8 +306,9 @@ class Test(unittest.TestCase):
             "!# end hed",
         ]
         schema = from_string("\n".join(lines), schema_format=".mediawiki")
-        issues = [issue for issue in schema.check_compliance() if issue["code"] == "SCHEMA_ATTRIBUTE_VALUE_INVALID"]
-        self.assertEqual(len(issues), 1, issues)
+        # The one issue is SCHEMA_ATTRIBUTE_INVALID: the attribute is on the wrong kind of node (Appendix B).
+        issues = schema.check_compliance()
+        self.assertEqual([issue["code"] for issue in issues], ["SCHEMA_ATTRIBUTE_INVALID"], issues)
         self.assertIn("Only placeholder nodes", issues[0]["message"])
         for own_message in ("more than one unit class", "must have valueClass=numericClass"):
             self.assertNotIn(own_message, issues[0]["message"])

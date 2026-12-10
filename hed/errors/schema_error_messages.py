@@ -207,7 +207,7 @@ def schema_warning_SCHEMA_INVALID_CAPITALIZATION(tag_name, problem_char, char_in
 @hed_error(
     SchemaWarnings.SCHEMA_NON_PLACEHOLDER_HAS_CLASS,
     default_severity=ErrorSeverity.ERROR,
-    actual_code=SchemaAttributeErrors.SCHEMA_ATTRIBUTE_VALUE_INVALID,
+    actual_code=SchemaAttributeErrors.SCHEMA_ATTRIBUTE_INVALID,
 )
 def schema_warning_non_placeholder_class(tag_name, invalid_attribute_name):
     return (
