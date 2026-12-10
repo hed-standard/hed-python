@@ -132,6 +132,30 @@ def item_exists_check(hed_schema, tag_entry, attribute_name, section_key) -> lis
     return issues
 
 
+def bool_has_no_value_check(hed_schema, tag_entry, attribute_name) -> list:
+    """Check that an attribute that has the boolRange property is written without a value.
+
+    Specification 3.1.4.7 rule 11 and Appendix B SCHEMA_ATTRIBUTE_VALUE_INVALID b: in a .mediawiki, .xml or TSV
+    schema such an attribute is its name alone (``takesValue``), and the JSON format writes the JSON value
+    ``true``. Each of these is loaded as ``True``. ``takesValue=true`` or ``takesValue=false`` is loaded as the
+    text after the ``=``; the attribute is read as true whatever that text is, and the value is reported.
+
+    Parameters:
+        hed_schema (HedSchema): The schema to use for validation
+        tag_entry (HedSchemaEntry): The schema entry for this tag.
+        attribute_name (str): The name of this attribute.
+
+    Returns:
+        list[dict]: A list of issues from validating this attribute.
+    """
+    value = tag_entry.attributes.get(attribute_name)
+    if value is None or value is True:
+        return []
+    return ErrorHandler.format_error(
+        SchemaAttributeErrors.SCHEMA_BOOL_ATTRIBUTE_HAS_VALUE, tag_entry.name, value, attribute_name
+    )
+
+
 def single_unit_class_check(hed_schema, tag_entry, attribute_name) -> list:
     """Check that a placeholder lists at most one unit class.
 

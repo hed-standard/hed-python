@@ -149,7 +149,7 @@ class SchemaValidator:
     # Each range property maps to zero or more validator functions with the
     # signature:  validator(hed_schema, tag_entry, attribute_name) -> list[dict]
     _range_validators = {
-        HedKey.BoolRange: [],  # bool attributes are present/absent — no value check
+        HedKey.BoolRange: [attribute_validators.bool_has_no_value_check],  # present or absent: no value
         HedKey.TagRange: [
             partial(attribute_validators.item_exists_check, section_key=HedSectionKey.Tags),
         ],

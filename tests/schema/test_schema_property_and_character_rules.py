@@ -128,6 +128,19 @@ class TestSchemaErrorSeverity(unittest.TestCase):
             compliance(library_schema(tag="'''Tag$one'''")), [("SCHEMA_CHARACTER_INVALID", ErrorSeverity.ERROR)]
         )
 
+    def test_a_boolean_attribute_written_with_a_value_is_an_error(self):
+        # SCHEMA_ATTRIBUTE_VALUE_INVALID b, specification Appendix B and 3.1.4.7 rule 11: an attribute that has
+        # the boolRange property is its name alone. It is read as true whatever is written after it.
+        invalid = [("SCHEMA_ATTRIBUTE_VALUE_INVALID", ErrorSeverity.ERROR)]
+        self.assertEqual(compliance(library_schema(tag="'''Tag-one'''\n* # {takesValue}")), [])
+        for value in ("true", "True", "false", "banana"):
+            with self.subTest(value=value):
+                text = library_schema(tag=f"'''Tag-one'''\n* # {{takesValue={value}}}")
+                self.assertEqual(compliance(text), invalid)
+                schema = from_string(text, schema_format=".mediawiki")
+                self.assertTrue(schema.tags["Tag-one/#"].has_attribute("takesValue"))
+        self.assertEqual(compliance(library_schema(tag="'''Tag-one''' {extensionAllowed=true}")), invalid)
+
     def test_a_unit_class_on_a_non_placeholder_is_an_error(self):
         self.assertEqual(
             compliance(library_schema(tag="'''Tag-one''' {unitClass=timeUnits}")),

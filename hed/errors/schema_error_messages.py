@@ -245,6 +245,17 @@ def schema_error_GENERIC_ATTRIBUTE_VALUE_INVALID(tag, invalid_value, attribute_n
 
 
 @hed_error(
+    SchemaAttributeErrors.SCHEMA_BOOL_ATTRIBUTE_HAS_VALUE,
+    actual_code=SchemaAttributeErrors.SCHEMA_ATTRIBUTE_VALUE_INVALID,
+)
+def schema_error_bool_attribute_has_value(tag, invalid_value, attribute_name):
+    return (
+        f"Element '{tag}' has {attribute_name}={invalid_value}: an attribute that has the boolRange property is "
+        f"written as its name alone, '{attribute_name}'. It is read as true whatever value is written."
+    )
+
+
+@hed_error(
     SchemaAttributeErrors.SCHEMA_UNIT_CLASS_MULTIPLE, actual_code=SchemaAttributeErrors.SCHEMA_ATTRIBUTE_VALUE_INVALID
 )
 def schema_error_SCHEMA_UNIT_CLASS_MULTIPLE(tag, unit_classes):
