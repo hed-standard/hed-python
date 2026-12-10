@@ -383,6 +383,50 @@ class TestOnsetNotAvailable(ReservedTestBase):
         self.assertEqual(self.na_onset_codes("(Event-context, ((Red)))"), [])
 
 
+class TestValueLimits(ReservedTestBase):
+    """minValue and maxValue of a row limit the number as written (specification Appendix A.3)."""
+
+    def test_only_delay_and_duration_have_a_limit(self):
+        self.assertEqual(ReservedChecker.get_instance().value_limits, {"Delay": (0, None), "Duration": (0, None)})
+
+    def test_a_negative_duration_or_delay_is_a_temporal_error(self):
+        # TEMPORAL_TAG_ERROR p. The number is compared before any unit conversion, with or without a unit.
+        for text in (
+            "(Duration/-3 s, (Red))",
+            "(Duration/-3, (Red))",
+            "(Duration/-0.5 ms, (Red))",
+            "(Duration/-1e-3 s, (Red))",
+            "(Delay/-2 s, (Red))",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.string_codes(text), [ValidationErrors.TEMPORAL_TAG_ERROR])
+                self.assertEqual(self.timeline_codes(text), [ValidationErrors.TEMPORAL_TAG_ERROR])
+                self.assertEqual(
+                    self.sidecar_codes({"event_code": {"HED": {"code1": text}}}),
+                    [ValidationErrors.TEMPORAL_TAG_ERROR],
+                )
+
+    def test_a_negative_value_is_reported_once_for_each_tag(self):
+        validator = HedValidator(self.schema, def_dicts=self.def_dict)
+        issues = validator.run_basic_checks(HedString("(Delay/-2 s, Duration/-3 s, (Red))", self.schema), False)
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TEMPORAL_TAG_ERROR] * 2)
+        self.assertIn("The value -2 of 'Delay/-2 s' is less than the least value", issues[0]["message"])
+
+    def test_zero_and_positive_values_pass(self):
+        for text in ("(Duration/0 s, (Red))", "(Duration/0, (Red))", "(Duration/-0 s, (Red))", "(Delay/0 s, (Red))"):
+            with self.subTest(text=text):
+                self.assertEqual(self.string_codes(text), [])
+                self.assertEqual(self.timeline_codes(text), [])
+
+    def test_a_value_that_is_not_a_number_is_left_to_the_value_class(self):
+        for text in ("(Duration/-abc s, (Red))", "(Duration/-inf s, (Red))", "(Duration/-, (Red))"):
+            with self.subTest(text=text):
+                self.assertEqual(self.string_codes(text), [ValidationErrors.VALUE_INVALID])
+
+    def test_a_placeholder_is_not_checked(self):
+        self.assertEqual(self.sidecar_codes({"response_time": {"HED": "(Duration/# s, (Red))"}}), [])
+
+
 class TestEventContextDefExpand(ReservedTestBase):
     """An Event-context group refers to a definition by Def, never by a Def-expand group (specification 3.2.8.5)."""
 

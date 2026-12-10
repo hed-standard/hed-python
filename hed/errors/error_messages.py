@@ -173,6 +173,12 @@ def val_error_reserved_tag_no_timeline(tag):
     return f"'{tag}' may appear only in a table with an 'onset' column."
 
 
+@hed_tag_error(ValidationErrors.RESERVED_TAG_VALUE_LIMIT, actual_code=ValidationErrors.TEMPORAL_TAG_ERROR)
+def val_error_reserved_tag_value_limit(tag, value, limit, is_minimum):
+    relation = "less than the least" if is_minimum else "greater than the greatest"
+    return f"The value {value} of '{tag}' is {relation} value this tag may have, {limit:g}."
+
+
 @hed_error(ValidationErrors.EVENT_CONTEXT_DEF_EXPAND, actual_code=ValidationErrors.TAG_GROUP_ERROR)
 def val_error_event_context_def_expand(group, def_expand_group):
     return (
