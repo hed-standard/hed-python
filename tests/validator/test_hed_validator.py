@@ -510,10 +510,6 @@ class TestOneReportPerProblem(unittest.TestCase):
         self.assertEqual(issues[0]["message"].count("Problem spans string indexes"), 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestStringAndPlaceholderChecks(unittest.TestCase):
     """Misnested parentheses and a placeholder that is not the whole value (HED 8.4.0)."""
 
@@ -546,3 +542,7 @@ class TestStringAndPlaceholderChecks(unittest.TestCase):
         for hed_string in ["Label/#", "Frequency/# Hz", "Age/#"]:
             with self.subTest(hed_string=hed_string):
                 self.assertEqual(self.codes(hed_string, allow_placeholders=True), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -387,10 +387,6 @@ class TestDefValueCharacterIndex(unittest.TestCase):
         self.assertIn('at index 7 of "Label/a?"', issues[0]["message"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestDefValueUnits(unittest.TestCase):
     """A Def value is checked as substituted into its definition's placeholder tag (HED 8.4.0)."""
 
@@ -414,3 +410,7 @@ class TestDefValueUnits(unittest.TestCase):
     def test_units_in_def_value(self):
         self.assertEqual(self.codes("Def/Acc/3 m"), ["DEF_INVALID"])
         self.assertEqual(self.codes("Def/Acc/3 m-per-s^2"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

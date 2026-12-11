@@ -38,10 +38,6 @@ class Test(unittest.TestCase):
         self.assertTrue(schema_util.schema_version_greater_equal(schema_group, "8.3.0"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestGitHubTokenScoping(unittest.TestCase):
     """make_url_request sends the GitHub token only to GitHub hosts over https, and not across redirects."""
 
@@ -87,3 +83,7 @@ class TestGitHubTokenScoping(unittest.TestCase):
         request = self._sent_request("https://other.example.org/x.json", extra_headers={"If-None-Match": '"abc"'})
         self.assertEqual(request.get_header("If-none-match"), '"abc"')
         self.assertFalse(request.has_header("Authorization"))
+
+
+if __name__ == "__main__":
+    unittest.main()
