@@ -143,7 +143,9 @@ class TestCompareSchemas(unittest.TestCase):
         _, not_in_1, not_in_2, unequal = comp.compare_schemas(attribute_filter=HedKey.InLibrary)
         self.assertEqual(len(not_in_1[HedSectionKey.Tags]), 21)
         self.assertEqual(len(not_in_2[HedSectionKey.Tags]), 10)
-        self.assertEqual(len(unequal[HedSectionKey.Tags]), 80)
+        # 173, not 80: a tag with a # child inherits suggestedTag from its ancestors like any other tag, so the
+        # tags under an ancestor whose suggestedTag changed between the versions differ too.
+        self.assertEqual(len(unequal[HedSectionKey.Tags]), 173)
 
 
 class TestSameEntryIgnoresInLibrary(unittest.TestCase):

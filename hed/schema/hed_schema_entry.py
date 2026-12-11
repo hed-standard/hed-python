@@ -489,13 +489,29 @@ class HedTagEntry(HedSchemaEntry):
             val = val is not None
         return val
 
+    # Inherited tag attributes that pass through a node with a # child, so that a value tag (Grp-valued/abc) and
+    # the node it is written with have them as any other descendant does (specification 3.2.7.2). Not
+    # extensionAllowed: a # and its direct parent cannot be extended (specification 3.2.5).
+    _INHERITED_PAST_VALUE_NODES = frozenset(
+        {
+            HedKey.TagGroup,
+            HedKey.TopLevelTagGroup,
+            HedKey.Unique,
+            HedKey.Reserved,
+            HedKey.IsPartOf,
+            HedKey.RelatedTag,
+            HedKey.SuggestedTag,
+        }
+    )
+
     def _check_inherited_attribute_internal(self, attribute):
         """Gather up all instances of an attribute from this entry and any parent entries"""
         attribute_values = []
+        past_value_nodes = attribute in self._INHERITED_PAST_VALUE_NODES
 
         iter_entry = self
         while iter_entry is not None:
-            if iter_entry.takes_value_child_entry:
+            if iter_entry.takes_value_child_entry and not past_value_nodes:
                 break
             if attribute in iter_entry.attributes:
                 attribute_values.append(iter_entry.attributes[attribute])
