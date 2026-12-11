@@ -1040,6 +1040,9 @@ class TestHedSchemaMerging(unittest.TestCase):
             return [(issue["code"], issue["message"]) for issue in issues if "Found rooted tag" in issue["message"]]
 
         self.assertEqual(rooted_issues("'''Event'''", f"* {rooted_node}"), [])
+        # The anchor may be written in long form, which the anchor lookup also accepts.
+        long_form_node = "Rooted-tag <nowiki>{rooted=Event/Sensory-event, inLibrary=testconflict}</nowiki>"
+        self.assertEqual(rooted_issues("'''Event'''", "* Sensory-event", f"** {long_form_node}"), [])
         for label, nodes in [
             ("grandchild of the anchor", ["'''Event'''", "* Sensory-event", f"** {rooted_node}"]),
             ("child of another tag", ["'''Event'''", "'''Action'''", f"* {rooted_node}"]),
@@ -1051,6 +1054,22 @@ class TestHedSchemaMerging(unittest.TestCase):
         # Misplaced and naming an anchor that is not in the schema: still the one report from the loader.
         issues = rooted_issues("'''Rooted-tag''' " + rooted_node.split(" ", 1)[1])
         self.assertEqual([code for code, _ in issues], [HedExceptions.SCHEMA_LIBRARY_INVALID], issues)
+
+    def test_rooted_checks_apply_to_a_merged_json_schema(self):
+        # The JSON loader makes the same rooted checks as the other formats (SCHEMA_LIBRARY_INVALID e and f), so
+        # a merged JSON schema whose rooted value names no tag is reported, not passed.
+        json_file = os.path.join(self.full_base_folder, "../test_merge/HED_testlocal_4.0.0.json")
+        data = json.loads(load_schema(json_file).get_as_json_string())
+        rooted_names = []
+        for name, tag_data in data["tags"].items():
+            for key in ("attributes", "explicitAttributes"):
+                if "rooted" in tag_data.get(key, {}):
+                    tag_data[key]["rooted"] = "Missing"
+                    rooted_names.append(name)
+        self.assertTrue(rooted_names)
+        issues = from_string(json.dumps(data), schema_format=".json").check_compliance()
+        rooted_codes = [issue["code"] for issue in issues if "rooted" in issue["message"]]
+        self.assertEqual(rooted_codes, [HedExceptions.SCHEMA_LIBRARY_INVALID] * len(set(rooted_names)), issues)
 
     def test_rooted_tag_not_in_standard_schema(self):
         # HED_badroot_0.0.1.mediawiki has rooted=AlsoNotRealTag which does not exist in the standard schema.

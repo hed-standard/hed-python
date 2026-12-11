@@ -1,14 +1,16 @@
 """Utilities supporting validation of HED tags as strings."""
 
 import re
+from decimal import Decimal
 
 from hed.errors.error_reporter import ErrorHandler
 from hed.errors.error_types import ValidationErrors
 from hed.schema.hed_schema_constants import HedKey
 from hed.validator.reserved_checker import ReservedChecker
 
-# A number as a value is written: an optional sign, digits with an optional decimal point, an optional exponent.
-_PLAIN_NUMBER = re.compile(r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?")
+# A number as a value is written: an optional sign, ASCII digits with an optional decimal point, an optional
+# exponent (the numericClass grammar).
+_PLAIN_NUMBER = re.compile(r"[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?")
 
 
 class TagValidator:
@@ -158,10 +160,11 @@ class TagValidator:
         value = original_tag.extension.partition(" ")[0]
         if not _PLAIN_NUMBER.fullmatch(value):
             return []
-        number = float(value)
+        # Decimal compares the number as written: float would underflow -1e-400 to -0.0 and pass it.
+        number = Decimal(value)
         minimum, maximum = limits
         for limit, is_minimum in ((minimum, True), (maximum, False)):
-            if limit is not None and (number < limit if is_minimum else number > limit):
+            if limit is not None and (number < Decimal(limit) if is_minimum else number > Decimal(limit)):
                 return ErrorHandler.format_error(
                     ValidationErrors.RESERVED_TAG_VALUE_LIMIT,
                     tag=original_tag,

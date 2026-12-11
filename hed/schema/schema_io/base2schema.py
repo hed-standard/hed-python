@@ -215,9 +215,14 @@ class SchemaLoader(ABC):
                 )
                 return None
 
-            if loading_merged and tag_entry.parent_name.split("/")[-1].casefold() != rooted_tag.casefold():
+            if (
+                loading_merged
+                and tag_entry.parent_name.split("/")[-1].casefold() != rooted_tag.split("/")[-1].casefold()
+            ):
                 # In a merged schema a node with rooted=XXX is a direct child of XXX (specification Appendix B,
-                # SCHEMA_LIBRARY_INVALID e). Loaded past: the node stays where it is; check_compliance reports it.
+                # SCHEMA_LIBRARY_INVALID e). XXX may be written in short or long form, as the anchor lookup
+                # schema.tags.get accepts both; short names are unique, so the last segments are compared.
+                # Loaded past: the node stays where it is; check_compliance reports it.
                 record_load_issue(
                     schema,
                     HedExceptions.SCHEMA_LIBRARY_INVALID,

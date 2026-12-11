@@ -538,7 +538,7 @@ class SchemaLoaderWiki(SchemaLoader):
         # curly braces after the [ that starts the description is part of the description, not an attribute block.
         # Unmatched or repeated braces anywhere on the line are still WIKI_DELIMITERS_INVALID.
         description_start = row.find("[", starting_index)
-        if attr_string and description_start != -1 and row.find("{", starting_index) > description_start:
+        if attr_string is not None and description_start != -1 and row.find("{", starting_index) > description_start:
             attr_string = ""
         else:
             starting_index = attribute_end

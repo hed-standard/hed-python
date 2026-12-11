@@ -396,6 +396,7 @@ class TestValueLimits(ReservedTestBase):
             "(Duration/-3, (Red))",
             "(Duration/-0.5 ms, (Red))",
             "(Duration/-1e-3 s, (Red))",
+            "(Duration/-1e-400 s, (Red))",
             "(Delay/-2 s, (Red))",
         ):
             with self.subTest(text=text):
@@ -419,7 +420,13 @@ class TestValueLimits(ReservedTestBase):
                 self.assertEqual(self.timeline_codes(text), [])
 
     def test_a_value_that_is_not_a_number_is_left_to_the_value_class(self):
-        for text in ("(Duration/-abc s, (Red))", "(Duration/-inf s, (Red))", "(Duration/-, (Red))"):
+        # "\u0663" is ARABIC-INDIC DIGIT THREE: numericClass allows only the ASCII digits 0-9.
+        for text in (
+            "(Duration/-abc s, (Red))",
+            "(Duration/-inf s, (Red))",
+            "(Duration/-, (Red))",
+            "(Duration/-\u0663 s, (Red))",
+        ):
             with self.subTest(text=text):
                 self.assertEqual(self.string_codes(text), [ValidationErrors.VALUE_INVALID])
 

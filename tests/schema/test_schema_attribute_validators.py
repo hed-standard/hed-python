@@ -337,6 +337,11 @@ class Test(unittest.TestCase):
         self.assertEqual(schema.tags["Base-tag"].description, "A description with { braces }")
         self.assertEqual([issue["code"] for issue in issues], ["SCHEMA_CHARACTER_INVALID"], issues)
         self.assertIn("'{'", issues[0]["message"])
+        # Empty braces in a description are part of the description too.
+        schema, issues = issues_of("'''Base-tag''' [A description with {} braces]")
+        self.assertEqual(schema.tags["Base-tag"].description, "A description with {} braces")
+        self.assertEqual([issue["code"] for issue in issues], ["SCHEMA_CHARACTER_INVALID"], issues)
+        self.assertIn("'{'", issues[0]["message"])
         # An attribute block before the description is still read.
         schema, issues = issues_of("'''Base-tag''' {relatedTag=Event}[A description]")
         self.assertEqual(schema.tags["Base-tag"].attributes.get("relatedTag"), "Event")
