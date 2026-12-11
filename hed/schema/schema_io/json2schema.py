@@ -416,6 +416,9 @@ class SchemaLoaderJSON(SchemaLoader):
 
             # Create the base tag entry
             entry = self._create_tag_entry(long_form, tag_data, is_takes_value_placeholder=False)
+            # JSON carries the full path of every tag, so a rooted node is never relocated here; the call makes the
+            # same rooted checks as the other loaders (specification Appendix B, SCHEMA_LIBRARY_INVALID d-f).
+            self.find_rooted_entry(entry, self._schema, self._loading_merged)
             self._add_to_dict_base(entry, HedSectionKey.Tags)
 
             # If this tag has a placeholder, create the placeholder tag

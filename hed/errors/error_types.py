@@ -71,6 +71,7 @@ class ValidationErrors:
     # A timeline-only tag whose row's code is TAG_GROUP_ERROR (Event-context) in a table without an onset column
     # (spec 3.2.8.5; Appendix B TAG_GROUP_ERROR g).
     RESERVED_TAG_NO_TIMELINE = "RESERVED_TAG_NO_TIMELINE"
+    RESERVED_TAG_VALUE_LIMIT = "RESERVED_TAG_VALUE_LIMIT"
     # A Def-expand group at any level of an Event-context group (spec 3.2.8.5; Appendix B TAG_GROUP_ERROR f).
     EVENT_CONTEXT_DEF_EXPAND = "EVENT_CONTEXT_DEF_EXPAND"
     # A {column} reference in a group whose reserved tag does not allow one (spec 3.2.8 rule 5); the row's code.
@@ -91,6 +92,7 @@ class ValidationErrors:
     HED_TAGS_NOT_ALLOWED = "HED_TAGS_NOT_ALLOWED"
 
     HED_GROUP_EMPTY = "HED_GROUP_EMPTY"
+    HED_PREFIX_WITHOUT_TAG = "HED_PREFIX_WITHOUT_TAG"
 
     # Reported as TABULAR_INVALID (specification Appendix B reasons b and c).
     TABULAR_COLUMN_NAME_PADDED = "TABULAR_COLUMN_NAME_PADDED"
@@ -206,6 +208,7 @@ class SchemaAttributeErrors:
     SCHEMA_HED_ID_INVALID = "SCHEMA_HED_ID_INVALID"
 
     SCHEMA_GENERIC_ATTRIBUTE_VALUE_INVALID = "SCHEMA_GENERIC_ATTRIBUTE_VALUE_INVALID"
+    SCHEMA_BOOL_ATTRIBUTE_HAS_VALUE = "SCHEMA_BOOL_ATTRIBUTE_HAS_VALUE"
     SCHEMA_UNIT_CLASS_MULTIPLE = "SCHEMA_UNIT_CLASS_MULTIPLE"
     SCHEMA_UNIT_CLASS_NOT_NUMERIC = "SCHEMA_UNIT_CLASS_NOT_NUMERIC"
     SCHEMA_ANY_UNITS_HAS_UNITS = "SCHEMA_ANY_UNITS_HAS_UNITS"

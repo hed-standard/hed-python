@@ -207,7 +207,7 @@ def schema_warning_SCHEMA_INVALID_CAPITALIZATION(tag_name, problem_char, char_in
 @hed_error(
     SchemaWarnings.SCHEMA_NON_PLACEHOLDER_HAS_CLASS,
     default_severity=ErrorSeverity.ERROR,
-    actual_code=SchemaAttributeErrors.SCHEMA_ATTRIBUTE_VALUE_INVALID,
+    actual_code=SchemaAttributeErrors.SCHEMA_ATTRIBUTE_INVALID,
 )
 def schema_warning_non_placeholder_class(tag_name, invalid_attribute_name):
     return (
@@ -242,6 +242,17 @@ def schema_error_SCHEMA_ATTRIBUTE_VALUE_DEPRECATED(tag, deprecated_suggestion, a
 )
 def schema_error_GENERIC_ATTRIBUTE_VALUE_INVALID(tag, invalid_value, attribute_name):
     return f"Element '{tag}' has an invalid {attribute_name}: '{invalid_value}'."
+
+
+@hed_error(
+    SchemaAttributeErrors.SCHEMA_BOOL_ATTRIBUTE_HAS_VALUE,
+    actual_code=SchemaAttributeErrors.SCHEMA_ATTRIBUTE_VALUE_INVALID,
+)
+def schema_error_bool_attribute_has_value(tag, invalid_value, attribute_name):
+    return (
+        f"Element '{tag}' has {attribute_name}={invalid_value}: an attribute that has the boolRange property is "
+        f"written as its name alone, '{attribute_name}'. It is read as true whatever value is written."
+    )
 
 
 @hed_error(

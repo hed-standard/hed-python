@@ -66,31 +66,30 @@ class CharValidator:
             allow_placeholders (bool): Allow placeholder and curly brace characters.
 
         Returns:
-            list: Validation issues. Each issue is a dictionary.
+            list: At most one validation issue, for the first such character. Each issue is a dictionary.
 
         Notes:
+            - Only the first character is reported: a string with several is not parsed further, and the two
+              braces of ``Label/{x}`` are one defect.
             - The forbidden characters come from ``character_sets.json`` ``hed_string.forbidden``
               (specification Appendix B CHARACTER_INVALID a): ``[ ] ~ "`` and the control code ranges
               (0-31 and 127-159), whatever the schema version. Curly braces are forbidden where placeholders
               are not allowed (CHARACTER_INVALID b). Schemas before 8.3.0 also reject every non-ASCII character.
         """
-        validation_issues = []
         column_braces = self._sets.column_braces
         for index, character in enumerate(hed_string):
             if self._sets.is_forbidden(character):
-                validation_issues += self._report_invalid_character_error(
+                return self._report_invalid_character_error(
                     hed_string, index, "forbidden", self._sets.describe_forbidden()
                 )
             elif character in column_braces and not allow_placeholders:
-                validation_issues += self._report_invalid_character_error(
-                    hed_string, index, "structural", COLUMN_BRACES_RULE
-                )
+                return self._report_invalid_character_error(hed_string, index, "structural", COLUMN_BRACES_RULE)
             elif not self._validate_characters and ord(character) > 127:
-                validation_issues += self._report_invalid_character_error(
+                return self._report_invalid_character_error(
                     hed_string, index, "ascii", f"schemas before {ASCII_ONLY_BEFORE} allow only ASCII characters"
                 )
 
-        return validation_issues
+        return []
 
     def check_tag_invalid_chars(self, original_tag, allow_placeholders) -> list[dict]:
         """Report an invalid namespace prefix of the given tag.
@@ -183,6 +182,10 @@ class CharValidator:
         """
         issues = []
         schema_namespace = original_tag.schema_namespace
+        if original_tag._schema_entry is None and original_tag._schema is not None:
+            # The schema lookup found no schema for this prefix and has reported it, as
+            # TAG_NAMESPACE_PREFIX_INVALID. A prefix with invalid characters is one defect, reported once.
+            return issues
         if schema_namespace and not schema_namespace[:-1].isalpha():
             issues += ErrorHandler.format_error(
                 ValidationErrors.TAG_NAMESPACE_PREFIX_INVALID, tag=original_tag, tag_namespace=schema_namespace

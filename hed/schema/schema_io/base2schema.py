@@ -215,6 +215,22 @@ class SchemaLoader(ABC):
                 )
                 return None
 
+            if (
+                loading_merged
+                and tag_entry.parent_name.split("/")[-1].casefold() != rooted_tag.split("/")[-1].casefold()
+            ):
+                # In a merged schema a node with rooted=XXX is a direct child of XXX (specification Appendix B,
+                # SCHEMA_LIBRARY_INVALID e). XXX may be written in short or long form, as the anchor lookup
+                # schema.tags.get accepts both; short names are unique, so the last segments are compared.
+                # Loaded past: the node stays where it is; check_compliance reports it.
+                record_load_issue(
+                    schema,
+                    HedExceptions.SCHEMA_LIBRARY_INVALID,
+                    f"Found rooted tag '{tag_entry.short_tag_name}' with rooted={rooted_tag} under "
+                    f"'{tag_entry.parent_name}' in a merged schema; it must be a direct child of '{rooted_tag}'.",
+                )
+                return None
+
             if not loading_merged and schema.with_standard and not schema.merged:
                 # Library-only load of an unmerged file: the partner is not present, so the anchor is
                 # resolved when the library is merged with its partner (schema_merge._target_tag_name).

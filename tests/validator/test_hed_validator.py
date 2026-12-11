@@ -340,6 +340,16 @@ class TestOneReportPerProblem(unittest.TestCase):
     def codes(self, hed_string, allow_placeholders=False):
         return [issue["code"] for issue in self.issues(hed_string, allow_placeholders)]
 
+    def test_misplaced_slashes_of_a_tag_reported_once(self):
+        # TAG_INVALID c, specification Appendix B: leading, trailing or consecutive slashes are one defect of the tag.
+        for hed_string in ["/Event/", "/ /Def/Acc/4.5/", "Event//Sensory-event//Visual-presentation", "//Event"]:
+            with self.subTest(hed_string=hed_string):
+                self.assertEqual(self.codes(hed_string), ["TAG_INVALID"])
+        issues = self.issues("/ /Def/Acc/4.5/")
+        self.assertIn("'/ /'", issues[0]["message"])
+        # Each tag with a misplaced slash is still reported.
+        self.assertEqual(self.codes("/Event/, Red//Blue"), ["TAG_INVALID", "TAG_INVALID"])
+
     def test_placeholder_not_allowed_reported_once(self):
         # PLACEHOLDER_INVALID, specification Appendix B: a # where placeholders are not allowed.
         for hed_string in [
@@ -361,6 +371,37 @@ class TestOneReportPerProblem(unittest.TestCase):
             self.codes("Acceleration/# fish"), [ValidationErrors.PLACEHOLDER_INVALID, ValidationErrors.UNITS_INVALID]
         )
         self.assertEqual(self.codes("Acceleration/# fish", allow_placeholders=True), [ValidationErrors.UNITS_INVALID])
+
+    def test_namespace_prefix_with_invalid_characters_reported_once(self):
+        # A prefix with a digit has no schema either; that is one defect (TAG_NAMESPACE_PREFIX_INVALID a).
+        for hed_string in ["sc1:Red, Blue", "s1:Red"]:
+            with self.subTest(hed_string=hed_string):
+                issues = self.issues(hed_string)
+                self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TAG_NAMESPACE_PREFIX_INVALID])
+                self.assertIn("only contain alpha characters", issues[0]["message"])
+        # A prefix of letters with no schema is reported as an unknown namespace.
+        issues = self.issues("sca:Red")
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TAG_NAMESPACE_PREFIX_INVALID])
+        self.assertIn("unknown namespace", issues[0]["message"])
+
+    def test_namespace_prefix_without_a_tag_is_an_empty_tag(self):
+        # TAG_EMPTY d, specification Appendix B: a prefix with no tag after it is an empty tag, reported once.
+        ts_schema = schema.load_schema_version("ts:8.4.0")
+        validator = HedValidator(ts_schema)
+        for hed_string in ["ts:", "ts:Red, ts:", "(ts:Red, (ts:))", "ts: , ts:Red"]:
+            with self.subTest(hed_string=hed_string):
+                issues = validator.validate(HedString(hed_string, ts_schema), False)
+                self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TAG_EMPTY])
+                self.assertIn("'ts:' is not followed by a tag", issues[0]["message"])
+        self.assertEqual(validator.validate(HedString("ts:Red, (ts:Blue)", ts_schema), False), [])
+
+    def test_invalid_characters_of_a_value_reported_once(self):
+        # A value or a string with several invalid characters is reported at the first one only.
+        for hed_string in ["Label/a$b$c", "Label/a$b?c", "Label/{x}{y}", "Label/{x}, Black", "[Red], ~Blue"]:
+            with self.subTest(hed_string=hed_string):
+                self.assertEqual(self.codes(hed_string), [ValidationErrors.CHARACTER_INVALID])
+        # Each value of a string is still reported.
+        self.assertEqual(self.codes("Label/a$b, Label/c?d"), [ValidationErrors.CHARACTER_INVALID] * 2)
 
     def test_other_characters_after_misplaced_placeholder_still_checked(self):
         # The # and the ? are two problems: CHARACTER_INVALID in a value, TAG_EXTENSION_INVALID in an extension.

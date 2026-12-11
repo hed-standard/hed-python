@@ -109,6 +109,12 @@ class ReservedChecker:
             if self.reserved_map[name]["ERROR_CODE"] == ValidationErrors.TEMPORAL_TAG_ERROR
         }
         self.allow_splice_in_group = self._get_special_tags_by_property("allowSpliceInGroup")
+        # name -> (minValue, maxValue) for the rows that limit their value; None is no limit (Appendix A.3).
+        self.value_limits = {
+            row["name"]: (row.get("minValue"), row.get("maxValue"))
+            for row in self.reserved_map.values()
+            if row.get("minValue") is not None or row.get("maxValue") is not None
+        }
         # The nine structural reserved tags: the rows plus the two-part tags Def and Def-expand.
         self.structural_names = frozenset(self.special_names | set(self.value_forms))
         self.reserved_names = self.structural_names | self.ORGANIZATIONAL_TAGS

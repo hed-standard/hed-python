@@ -10,7 +10,7 @@ import unittest
 
 from hed import HedString, HedTag, load_schema, load_schema_version
 from hed.errors.error_types import SchemaWarnings, ValidationErrors
-from hed.schema.hed_schema_constants import character_types
+from hed.schema.schema_validation.validation_util import get_allowed_characters_by_name
 from hed.validator import HedValidator
 
 VALUE_TEXT_ALLOWS = "value-text (text excluding left and right parentheses, number sign, and tilde)"
@@ -32,11 +32,13 @@ class TestValueText(unittest.TestCase):
         return HedValidator(schema).validate(HedString(text, schema), allow_placeholders=False)
 
     def test_value_text_is_text_without_the_structural_characters(self):
-        text, value_text = character_types["text"], character_types["value-text"]
+        # The sets are those of the specification's character_sets.json.
+        text = get_allowed_characters_by_name(["text"])
+        value_text = get_allowed_characters_by_name(["value-text"])
         self.assertEqual(text - value_text, set("()#~"))
-        for char in ["'", '"', ";", "%", " ", "/", "nonascii"]:
+        for char in ["'", ";", "%", " ", "/", "nonascii"]:
             self.assertIn(char, value_text)
-        for char in ",[]{}":
+        for char in ',[]{}"':
             self.assertNotIn(char, value_text)
 
     def test_structural_characters_are_rejected_by_the_value_class(self):
@@ -171,8 +173,9 @@ class TestValueWithoutValueClass(unittest.TestCase):
 
     def test_structural_characters_are_rejected(self):
         issues = self.value_issues("DOI/10.1000/(abc)")
-        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.CHARACTER_INVALID] * 2)
-        self.assertEqual([issue["code_point"] for issue in issues], ["U+0028", "U+0029"])
+        # Only the first invalid character of a value is reported.
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.CHARACTER_INVALID])
+        self.assertEqual([issue["code_point"] for issue in issues], ["U+0028"])
         self.assertEqual({issue["char_set"] for issue in issues}, {"value-text"})
         self.assertEqual(
             issues[0]["message"],
@@ -200,8 +203,8 @@ class TestDoubleQuote(unittest.TestCase):
     def test_double_quote_in_a_text_value(self):
         schema = load_schema_version("8.4.0")
         issues = HedValidator(schema).validate(HedString('Description/He said "hi"', schema), allow_placeholders=False)
-        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.CHARACTER_INVALID] * 2)
-        self.assertEqual([issue["code_point"] for issue in issues], ["U+0022", "U+0022"])
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.CHARACTER_INVALID])
+        self.assertEqual([issue["code_point"] for issue in issues], ["U+0022"])
         self.assertEqual({issue["char_set"] for issue in issues}, {"forbidden"})
 
 

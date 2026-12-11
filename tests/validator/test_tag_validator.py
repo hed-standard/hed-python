@@ -1068,18 +1068,17 @@ class FullHedString(TestHed):
             "leadingDoubleSlashWithSpace": False,
             "trailingDoubleSlashWithSpace": False,
         }
+        # A tag with several misplaced slashes is reported once, at the first.
         expected_errors = {
             "twoLevelDoubleSlash": self.format_error(
                 ValidationErrors.NODE_NAME_EMPTY, index_in_tag=5, index_in_tag_end=7, tag=0
             ),
             "threeLevelDoubleSlash": self.format_error(
                 ValidationErrors.NODE_NAME_EMPTY, index_in_tag=7, index_in_tag_end=9, tag=0
-            )
-            + self.format_error(ValidationErrors.NODE_NAME_EMPTY, index_in_tag=13, index_in_tag_end=15, tag=0),
+            ),
             "tripleSlashes": self.format_error(
                 ValidationErrors.NODE_NAME_EMPTY, index_in_tag=7, index_in_tag_end=10, tag=0
-            )
-            + self.format_error(ValidationErrors.NODE_NAME_EMPTY, index_in_tag=14, index_in_tag_end=17, tag=0),
+            ),
             "mixedSingleAndDoubleSlashes": self.format_error(
                 ValidationErrors.NODE_NAME_EMPTY, index_in_tag=7, index_in_tag_end=9, tag=0
             ),
@@ -1097,8 +1096,7 @@ class FullHedString(TestHed):
             ),
             "alternatingSlashSpace": self.format_error(
                 ValidationErrors.NODE_NAME_EMPTY, index_in_tag=7, index_in_tag_end=11, tag=0
-            )
-            + self.format_error(ValidationErrors.NODE_NAME_EMPTY, index_in_tag=15, index_in_tag_end=19, tag=0),
+            ),
             "leadingDoubleSlash": self.format_error(
                 ValidationErrors.NODE_NAME_EMPTY, index_in_tag=0, index_in_tag_end=2, tag=0
             ),
@@ -1151,35 +1149,11 @@ class FullHedString(TestHed):
                 char_set="forbidden",
                 code_point="U+007E",
                 allows=self.TILDE_ALLOWS,
-            )
-            + self.format_error(
-                ValidationErrors.CHARACTER_INVALID,
-                source_string=test_strings["twoTildeGroup"],
-                char_index=77,
-                char_set="forbidden",
-                code_point="U+007E",
-                allows=self.TILDE_ALLOWS,
             ),
             "invalidTildeGroup": self.format_error(
                 ValidationErrors.CHARACTER_INVALID,
                 source_string=test_strings["invalidTildeGroup"],
                 char_index=49,
-                char_set="forbidden",
-                code_point="U+007E",
-                allows=self.TILDE_ALLOWS,
-            )
-            + self.format_error(
-                ValidationErrors.CHARACTER_INVALID,
-                source_string=test_strings["invalidTildeGroup"],
-                char_index=77,
-                char_set="forbidden",
-                code_point="U+007E",
-                allows=self.TILDE_ALLOWS,
-            )
-            + self.format_error(
-                ValidationErrors.CHARACTER_INVALID,
-                source_string=test_strings["invalidTildeGroup"],
-                char_index=147,
                 char_set="forbidden",
                 code_point="U+007E",
                 allows=self.TILDE_ALLOWS,

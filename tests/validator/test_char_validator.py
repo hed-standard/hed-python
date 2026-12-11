@@ -133,10 +133,13 @@ class TestStringLevelCharacters(unittest.TestCase):
         return CharValidator(modern_allowed_char_rules=modern).check_invalid_character_issues(text, allow_placeholders)
 
     def test_double_quote_and_brackets_are_forbidden(self):
+        # Only the first forbidden character of a string is reported.
         issues = self.issues('Label/a"b, Item/[c]')
-        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.CHARACTER_INVALID] * 3)
-        self.assertEqual([issue["code_point"] for issue in issues], ["U+0022", "U+005B", "U+005D"])
+        self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.CHARACTER_INVALID])
+        self.assertEqual([issue["code_point"] for issue in issues], ["U+0022"])
         self.assertEqual({issue["char_set"] for issue in issues}, {"forbidden"})
+        for text, expected in [("Item/[c]", "U+005B"), ("Item/c]", "U+005D")]:
+            self.assertEqual([issue["code_point"] for issue in self.issues(text)], [expected])
         self.assertIn('Invalid character """ (U+0022) at index 7 of', issues[0]["message"])
         self.assertIn('no HED string may contain [ ] ~ " or a control character', issues[0]["message"])
 
@@ -148,15 +151,18 @@ class TestStringLevelCharacters(unittest.TestCase):
 
     def test_control_characters_are_forbidden(self):
         issues = self.issues("Item/Bl\x08, Item/a\x85")
-        self.assertEqual([issue["code_point"] for issue in issues], ["U+0008", "U+0085"])
+        self.assertEqual([issue["code_point"] for issue in issues], ["U+0008"])
         self.assertEqual({issue["char_set"] for issue in issues}, {"forbidden"})
+        self.assertEqual([issue["code_point"] for issue in self.issues("Item/a\x85")], ["U+0085"])
 
     def test_control_characters_are_forbidden_before_8_3_0_too(self):
         # CHARACTER_INVALID a applies to every HED string; before 8.3.0 the C1 range is also non-ASCII, but
         # the forbidden verdict comes first.
         issues = self.issues("Item/Bl\x08, Item/a\x85", modern=False)
-        self.assertEqual([issue["code_point"] for issue in issues], ["U+0008", "U+0085"])
+        self.assertEqual([issue["code_point"] for issue in issues], ["U+0008"])
         self.assertEqual({issue["char_set"] for issue in issues}, {"forbidden"})
+        issues = self.issues("Item/a\x85", modern=False)
+        self.assertEqual([(issue["code_point"], issue["char_set"]) for issue in issues], [("U+0085", "forbidden")])
 
     def test_non_printable_characters_outside_the_control_ranges_are_allowed(self):
         # The file's nonascii set accepts U+00A0 (no-break space), which str.isprintable() rejects; the
@@ -166,7 +172,8 @@ class TestStringLevelCharacters(unittest.TestCase):
     def test_curly_braces_only_where_placeholders_are_allowed(self):
         self.assertEqual(self.issues("{col}, Red", allow_placeholders=True), [])
         issues = self.issues("{col}, Red", allow_placeholders=False)
-        self.assertEqual([issue["code_point"] for issue in issues], ["U+007B", "U+007D"])
+        # The two braces of a column reference are one defect, reported at the opening brace.
+        self.assertEqual([issue["code_point"] for issue in issues], ["U+007B"])
         self.assertEqual({issue["char_set"] for issue in issues}, {"structural"})
         self.assertIn("curly braces may appear only in a sidecar column reference", issues[0]["message"])
 

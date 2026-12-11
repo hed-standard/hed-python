@@ -1,9 +1,17 @@
 """Utilities supporting validation of HED tags as strings."""
 
+import re
+from decimal import Decimal
+
 from hed.errors.error_reporter import ErrorHandler
 from hed.errors.error_types import ValidationErrors
 from hed.schema.hed_schema_constants import HedKey
 from hed.validator.reserved_checker import ReservedChecker
+
+# A number as a value is written: an optional sign, ASCII digits with an optional decimal point, an optional
+# exponent (the numericClass grammar). The decimal point and the digits after it are optional together, so a long
+# run of digits is matched in one way.
+_PLAIN_NUMBER = re.compile(r"[-+]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][-+]?[0-9]+)?")
 
 
 class TagValidator:
@@ -28,6 +36,7 @@ class TagValidator:
         if not allow_placeholders:
             validation_issues += self.check_for_placeholder(original_tag, is_definition)
         validation_issues += self.check_tag_requires_child(original_tag)
+        validation_issues += self.check_reserved_value_limits(original_tag)
         validation_issues += self.check_tag_is_deprecated(original_tag)
         return validation_issues
 
@@ -127,6 +136,45 @@ class TagValidator:
         ):
             validation_issues += ErrorHandler.format_error(ValidationErrors.TAG_REQUIRES_CHILD, tag=original_tag)
         return validation_issues
+
+    @staticmethod
+    def check_reserved_value_limits(original_tag) -> list[dict]:
+        """Report a reserved tag whose value is outside the limits of its row in reserved_tags.json.
+
+        Parameters:
+            original_tag (HedTag): The original tag that is used to report the error.
+
+        Returns:
+            list: Validation issues. Each issue is a dictionary.
+
+        Notes:
+            - ``minValue`` and ``maxValue`` apply to the number as written, before any unit conversion, and the
+              error is the row's ERROR_CODE (specification Appendix A.3): ``Delay/-2 s`` and ``Duration/-3`` are
+              TEMPORAL_TAG_ERROR p. Zero is allowed.
+            - A placeholder and a value that is not a finite number are not checked here: the value class
+              check reports what is wrong with them.
+        """
+        reserved_checker = ReservedChecker.get_instance()
+        limits = reserved_checker.value_limits.get(original_tag.short_base_tag)
+        if not limits or not original_tag.extension:
+            return []
+        value = original_tag.extension.partition(" ")[0]
+        if not _PLAIN_NUMBER.fullmatch(value):
+            return []
+        # Decimal compares the number as written: float would underflow -1e-400 to -0.0 and pass it.
+        number = Decimal(value)
+        minimum, maximum = limits
+        for limit, is_minimum in ((minimum, True), (maximum, False)):
+            if limit is not None and (number < Decimal(limit) if is_minimum else number > Decimal(limit)):
+                return ErrorHandler.format_error(
+                    ValidationErrors.RESERVED_TAG_VALUE_LIMIT,
+                    tag=original_tag,
+                    value=value,
+                    limit=limit,
+                    is_minimum=is_minimum,
+                    actual_error=reserved_checker.get_error_code(original_tag.short_base_tag),
+                )
+        return []
 
     def check_tag_is_deprecated(self, original_tag) -> list[dict]:
         """Return a validation issue if the tag carries the DeprecatedFrom attribute.

@@ -6,7 +6,7 @@
   "sets": {
     "alphanumeric": {
       "regex": "[A-Za-z0-9]",
-      "description": "`letters` and/or `digits`"
+      "description": "Any `letters` or `digits` character"
     },
     "ampersand": {
       "regex": "&",
@@ -14,7 +14,7 @@
     },
     "ascii": {
       "regex": "[\\x00-\\x7F]",
-      "description": "utf-8 codes 0 to 127 (single byte)"
+      "description": "Unicode codes 0 to 127 (one byte in UTF-8)"
     },
     "asterisk": {
       "regex": "\\*",
@@ -86,7 +86,7 @@
     },
     "letters": {
       "regex": "[A-Za-z]",
-      "description": "`lowercase` and/or `uppercase`"
+      "description": "Any `lowercase` or `uppercase` character"
     },
     "lowercase": {
       "regex": "[a-z]",
@@ -106,7 +106,7 @@
     },
     "nonascii": {
       "regex": "[^\\x00-\\x9F]",
-      "description": "utf-8 codes 160 and above (multi-byte)",
+      "description": "Any non-ASCII character: Unicode codes 160 and above (several bytes in UTF-8)",
       "tests": {
         "valid": [" ", "é", "￿"],
         "invalid": ["a", "\u007f", "\u0085", "\u009f"]
@@ -157,12 +157,12 @@
       "description": "ASCII code 09"
     },
     "text": {
-      "regex": "[^\\x00-\\x1F\\x7F-\\x9F,\\[\\]{}]",
-      "description": "`printable` and/or `nonascii` excluding comma, square brackets, and curly braces.",
-      "excludes": [",", "[", "]", "{", "}"],
+      "regex": "[^\\x00-\\x1F\\x7F-\\x9F,\\[\\]{}\"]",
+      "description": "`printable` or `nonascii` except comma, double quote, square and curly brackets.",
+      "excludes": [",", "[", "]", "{", "}", "\""],
       "tests": {
-        "valid": ["a", " ", "(", ")", "#", "~", "\"", "é"],
-        "invalid": [",", "[", "]", "{", "}", "\u0000", "\u007f", "\u0085"]
+        "valid": ["a", " ", "(", ")", "#", "~", "'", "é"],
+        "invalid": [",", "[", "]", "{", "}", "\"", "\u0000", "\u007f", "\u0085"]
       }
     },
     "tilde": {
@@ -178,12 +178,12 @@
       "description": "ASCII characters A-Z"
     },
     "value-text": {
-      "regex": "[^\\x00-\\x1F\\x7F-\\x9F,\\[\\]{}()#~]",
+      "regex": "[^\\x00-\\x1F\\x7F-\\x9F,\\[\\]{}()#~\"]",
       "description": "`text` excluding left and right parentheses, number sign, and tilde.",
-      "excludes": [",", "[", "]", "{", "}", "(", ")", "#", "~"],
+      "excludes": [",", "[", "]", "{", "}", "(", ")", "#", "~", "\""],
       "tests": {
-        "valid": ["a", " ", "?", "=", ":", ".", "\"", "é"],
-        "invalid": [",", "[", "]", "{", "}", "(", ")", "#", "~", "\u0000", "\u0085"]
+        "valid": ["a", " ", "?", "=", ":", ".", "'", "é"],
+        "invalid": [",", "[", "]", "{", "}", "(", ")", "#", "~", "\"", "\u0000", "\u0085"]
       }
     },
     "vertical-bar": {

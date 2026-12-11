@@ -286,7 +286,7 @@ class UnitValueValidator:
 
     @staticmethod
     def report_value_char_errors(class_name, errors, report_as, char_set=None, allows=None):
-        """Build validation issues for specific invalid characters within a value class string.
+        """Build the validation issue for the first invalid character within a value class string.
 
         Parameters:
             class_name (str): The value class name that detected the errors ("" for a value with no class).
@@ -296,11 +296,20 @@ class UnitValueValidator:
             allows (str or None): What the class allows, for the message.
 
         Returns:
-            list[dict]: Validation issue dictionaries.
+            list[dict]: One validation issue for the first invalid character, and one for the first "#" if
+                there is one.
+
+        Notes:
+            - A value with invalid characters is one defect of its tag, however many of them it has, so only
+              the first is reported. The message quotes the tag and says what the value class allows.
+            - A "#" is a misplaced placeholder, which is a different defect from the other characters (in
+              ``Label/a#?`` the # and the ? are two problems), so the first of each is reported.
 
         """
         validation_issues = []
-        for character, index in errors:
+        first_placeholder = next((error for error in errors if error[0] == "#"), None)
+        first_other = next((error for error in errors if error[0] != "#"), None)
+        for character, index in sorted(filter(None, (first_placeholder, first_other)), key=lambda error: error[1]):
             if character in "{}":
                 validation_issues += ErrorHandler.format_error(
                     ValidationErrors.CURLY_BRACE_UNSUPPORTED_HERE, tag=report_as, problem_tag=character

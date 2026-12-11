@@ -149,7 +149,7 @@ class SchemaValidator:
     # Each range property maps to zero or more validator functions with the
     # signature:  validator(hed_schema, tag_entry, attribute_name) -> list[dict]
     _range_validators = {
-        HedKey.BoolRange: [],  # bool attributes are present/absent — no value check
+        HedKey.BoolRange: [attribute_validators.bool_has_no_value_check],  # present or absent: no value
         HedKey.TagRange: [
             partial(attribute_validators.item_exists_check, section_key=HedSectionKey.Tags),
         ],
@@ -307,7 +307,9 @@ class SchemaValidator:
         self.summary.add_sub_check("prologue character validation")
         self.summary.add_sub_check("epilogue character validation")
         issues = []
-        char_set = get_allowed_characters_by_name(["text", "comma", "newline"])
+        # The prologue and epilogue are prose that is never substituted into a HED string, so they also allow the
+        # double quote, which "text" excludes (SCHEMA_CHARACTER_INVALID d).
+        char_set = get_allowed_characters_by_name(["text", "comma", "newline", "double-quote"])
         for label, text in [("Prologue", self.hed_schema.prologue), ("Epilogue", self.hed_schema.epilogue)]:
             for _, index in get_problem_indexes(text, char_set):
                 issues += ErrorHandler.format_error(
