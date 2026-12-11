@@ -154,3 +154,70 @@ class TestRetiredHedId(unittest.TestCase):
         entry = self.schema_85.tags["Event"]
         issues = HedIDValidator(self.schema_85).verify_tag_id(self.schema_85, entry, HedKey.HedID)
         self.assertEqual(issues, [])
+
+
+class TestPreviousVersionSource(unittest.TestCase):
+    """_get_previous_version uses the local cache only when the manifest could not be read and REST found nothing."""
+
+    def _previous(self, remote, local, version="2.0.0", library="mylib"):
+        from unittest import mock  # noqa: PLC0415
+
+        module = "hed.schema.schema_validation.hed_id_validator"
+        with (
+            mock.patch(f"{module}._available_hed_versions", return_value=remote),
+            mock.patch(f"{module}.get_hed_versions", return_value=local) as get_local,
+        ):
+            return HedIDValidator._get_previous_version(version, library), get_local.called
+
+    def test_manifest_answer_stands_even_when_empty(self):
+        self.assertEqual(self._previous(([], True), ["1.0.0"]), (None, False))
+
+    def test_manifest_versions_are_used(self):
+        self.assertEqual(self._previous((["1.5.0", "1.0.0"], True), ["1.0.0"]), ("mylib_1.5.0", False))
+
+    def test_rest_versions_are_used(self):
+        self.assertEqual(self._previous((["1.5.0", "1.0.0"], False), ["1.0.0"]), ("mylib_1.5.0", False))
+
+    def test_local_cache_used_when_nothing_remote_answered(self):
+        self.assertEqual(self._previous(([], False), ["1.0.0"]), ("mylib_1.0.0", True))
+
+
+class TestAvailableVersionsSource(unittest.TestCase):
+    """_available_hed_versions says whether the manifest answered; get_available_hed_versions is unchanged."""
+
+    MANIFEST = {
+        "manifest_format_version": 1,
+        "libraries": {
+            "": {"released": [{"version": "8.4.0", "file": "f", "sha": "s"}], "prerelease": [], "deprecated": []},
+            "mylib": {"released": [], "prerelease": [{"version": "1.0.0", "file": "f", "sha": "s"}], "deprecated": []},
+        },
+    }
+
+    def _call(self, fetch, library_name):
+        import tempfile  # noqa: PLC0415
+        from unittest import mock  # noqa: PLC0415
+
+        from hed.schema import hed_cache  # noqa: PLC0415
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(hed_cache, "_get_json_with_etag", fetch):
+            both = hed_cache._available_hed_versions(library_name=library_name, cache_folder=folder)
+            public = hed_cache.get_available_hed_versions(library_name=library_name, cache_folder=folder)
+        return both, public
+
+    def test_manifest_read_with_no_released_versions(self):
+        both, public = self._call(lambda *args, **kwargs: self.MANIFEST, "mylib")
+        self.assertEqual(both, ([], True))
+        self.assertEqual(public, [])
+
+    def test_manifest_read_with_versions(self):
+        both, public = self._call(lambda *args, **kwargs: self.MANIFEST, None)
+        self.assertEqual(both, (["8.4.0"], True))
+        self.assertEqual(public, ["8.4.0"])
+
+    def test_nothing_reachable(self):
+        def unreachable(*args, **kwargs):
+            raise OSError("unreachable")
+
+        both, public = self._call(unreachable, "mylib")
+        self.assertEqual(both, ([], False))
+        self.assertEqual(public, [])
