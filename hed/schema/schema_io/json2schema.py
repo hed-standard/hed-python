@@ -407,6 +407,7 @@ class SchemaLoaderJSON(SchemaLoader):
             return
 
         tags_data = self._json_data[json_constants.TAGS_KEY]
+        rooted_entries = []
 
         # Tags are keyed by short_form in JSON
         # If a tag has a placeholder key, we need to create both the base tag and the /#placeholder
@@ -416,16 +417,22 @@ class SchemaLoaderJSON(SchemaLoader):
 
             # Create the base tag entry
             entry = self._create_tag_entry(long_form, tag_data, is_takes_value_placeholder=False)
-            # JSON carries the full path of every tag, so a rooted node is never relocated here; the call makes the
-            # same rooted checks as the other loaders (specification Appendix B, SCHEMA_LIBRARY_INVALID d-f).
-            self.find_rooted_entry(entry, self._schema, self._loading_merged)
             self._add_to_dict_base(entry, HedSectionKey.Tags)
+            if entry.has_attribute(HedKey.Rooted):
+                rooted_entries.append(entry)
 
             # If this tag has a placeholder, create the placeholder tag
             if has_placeholder:
                 placeholder_name = long_form + "/#"
                 placeholder_entry = self._create_tag_entry(placeholder_name, tag_data, is_takes_value_placeholder=True)
                 self._add_to_dict_base(placeholder_entry, HedSectionKey.Tags)
+
+        # JSON carries the full path of every tag, so a rooted node is never relocated here; these calls make the
+        # same rooted checks as the other loaders (specification Appendix B, SCHEMA_LIBRARY_INVALID d-f). They run
+        # after every tag is in, because the order of the members of a JSON object carries no meaning: an anchor
+        # may be listed after the nodes rooted under it.
+        for entry in rooted_entries:
+            self.find_rooted_entry(entry, self._schema, self._loading_merged)
 
     def _create_tag_entry(self, long_form, tag_data, is_takes_value_placeholder=False):
         """Create a tag entry from JSON data.

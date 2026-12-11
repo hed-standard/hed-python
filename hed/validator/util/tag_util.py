@@ -1,7 +1,6 @@
 """Utilities supporting validation of HED tags as strings."""
 
 import re
-from decimal import Decimal
 
 from hed.errors.error_reporter import ErrorHandler
 from hed.errors.error_types import ValidationErrors
@@ -117,7 +116,7 @@ class TagValidator:
 
     @staticmethod
     def check_tag_requires_child(original_tag) -> list[dict]:
-        """Report if tag is a leaf with 'requiredTag' attribute.
+        """Report a tag with the requireChild attribute that is used by itself.
 
         Parameters:
             original_tag (HedTag): The original tag that is used to report the error.
@@ -126,13 +125,15 @@ class TagValidator:
             list: Validation issues. Each issue is a dictionary.
 
         Notes:
+            - A value, a descendant or a tag extension satisfies requireChild (specification 3.2.4), so only a tag
+              with no value and no extension is reported: ``Language-item-property/My-thing`` is not.
             - A reserved tag whose row in reserved_tags.json has requireValue also needs a value: Delay and
               Duration carry requireChild only from schema 8.3.0 (TAG_REQUIRES_CHILD b).
         """
         validation_issues = []
-        if original_tag.has_attribute(HedKey.RequireChild) or (
-            original_tag.is_basic_tag()
-            and original_tag.short_base_tag in ReservedChecker.get_instance().require_value_tags
+        if original_tag.is_basic_tag() and (
+            original_tag.has_attribute(HedKey.RequireChild)
+            or original_tag.short_base_tag in ReservedChecker.get_instance().require_value_tags
         ):
             validation_issues += ErrorHandler.format_error(ValidationErrors.TAG_REQUIRES_CHILD, tag=original_tag)
         return validation_issues
@@ -161,11 +162,21 @@ class TagValidator:
         value = original_tag.extension.partition(" ")[0]
         if not _PLAIN_NUMBER.fullmatch(value):
             return []
-        # Decimal compares the number as written: float would underflow -1e-400 to -0.0 and pass it.
-        number = Decimal(value)
+        number = float(value)
+        # A nonzero value outside the range of a float becomes 0.0 or -0.0 (-1e-400) or an infinity (1e400). An
+        # infinity still compares correctly with a finite limit, and so does a zero with a nonzero limit; with a
+        # limit of 0 the sign as written decides. Decimal is not used: it rejects very large exponents.
+        underflowed = number == 0 and any(digit in "123456789" for digit in re.split("[eE]", value)[0])
+        negative = value.startswith("-")
         minimum, maximum = limits
         for limit, is_minimum in ((minimum, True), (maximum, False)):
-            if limit is not None and (number < Decimal(limit) if is_minimum else number > Decimal(limit)):
+            if limit is None:
+                continue
+            if underflowed and limit == 0:
+                outside = negative if is_minimum else not negative
+            else:
+                outside = number < limit if is_minimum else number > limit
+            if outside:
                 return ErrorHandler.format_error(
                     ValidationErrors.RESERVED_TAG_VALUE_LIMIT,
                     tag=original_tag,
