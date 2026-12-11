@@ -1,7 +1,6 @@
 """Utilities supporting validation of HED tags as strings."""
 
 import re
-from decimal import Decimal
 
 from hed.errors.error_reporter import ErrorHandler
 from hed.errors.error_types import ValidationErrors
@@ -161,11 +160,21 @@ class TagValidator:
         value = original_tag.extension.partition(" ")[0]
         if not _PLAIN_NUMBER.fullmatch(value):
             return []
-        # Decimal compares the number as written: float would underflow -1e-400 to -0.0 and pass it.
-        number = Decimal(value)
+        number = float(value)
+        # A nonzero value outside the range of a float becomes 0.0 or -0.0 (-1e-400) or an infinity (1e400). An
+        # infinity still compares correctly with a finite limit, and so does a zero with a nonzero limit; with a
+        # limit of 0 the sign as written decides. Decimal is not used: it rejects very large exponents.
+        underflowed = number == 0 and any(digit in "123456789" for digit in re.split("[eE]", value)[0])
+        negative = value.startswith("-")
         minimum, maximum = limits
         for limit, is_minimum in ((minimum, True), (maximum, False)):
-            if limit is not None and (number < Decimal(limit) if is_minimum else number > Decimal(limit)):
+            if limit is None:
+                continue
+            if underflowed and limit == 0:
+                outside = negative if is_minimum else not negative
+            else:
+                outside = number < limit if is_minimum else number > limit
+            if outside:
                 return ErrorHandler.format_error(
                     ValidationErrors.RESERVED_TAG_VALUE_LIMIT,
                     tag=original_tag,

@@ -1071,6 +1071,25 @@ class TestHedSchemaMerging(unittest.TestCase):
         rooted_codes = [issue["code"] for issue in issues if "rooted" in issue["message"]]
         self.assertEqual(rooted_codes, [HedExceptions.SCHEMA_LIBRARY_INVALID] * len(set(rooted_names)), issues)
 
+    def test_rooted_checks_of_a_json_schema_do_not_depend_on_member_order(self):
+        # The members of a JSON object have no order: a rooted node listed before its anchor still loads.
+        json_file = os.path.join(self.full_base_folder, "../test_merge/HED_testlocal_4.0.0.json")
+        data = json.loads(load_schema(json_file).get_as_json_string())
+        tags = data["tags"]
+        rooted_names = [
+            name
+            for name, tag_data in tags.items()
+            if any("rooted" in tag_data.get(key, {}) for key in ("attributes", "explicitAttributes"))
+        ]
+        self.assertTrue(rooted_names)
+        data["tags"] = {name: tags[name] for name in rooted_names} | {
+            name: tag_data for name, tag_data in tags.items() if name not in rooted_names
+        }
+        reordered = from_string(json.dumps(data), schema_format=".json")
+        self.assertEqual([issue for issue in reordered.check_compliance() if "rooted" in issue["message"]], [])
+        for name in rooted_names:
+            self.assertEqual(reordered.tags[name].long_tag_name, tags[name]["long_form"])
+
     def test_rooted_tag_not_in_standard_schema(self):
         # HED_badroot_0.0.1.mediawiki has rooted=AlsoNotRealTag which does not exist in the standard schema.
         # This should raise SCHEMA_LIBRARY_INVALID (not LIBRARY_SCHEMA_INVALID).

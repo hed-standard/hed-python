@@ -397,6 +397,7 @@ class TestValueLimits(ReservedTestBase):
             "(Duration/-0.5 ms, (Red))",
             "(Duration/-1e-3 s, (Red))",
             "(Duration/-1e-400 s, (Red))",
+            "(Duration/-1e-99999999999999999999 s, (Red))",
             "(Delay/-2 s, (Red))",
         ):
             with self.subTest(text=text):
@@ -414,7 +415,15 @@ class TestValueLimits(ReservedTestBase):
         self.assertIn("The value -2 of 'Delay/-2 s' is less than the least value", issues[0]["message"])
 
     def test_zero_and_positive_values_pass(self):
-        for text in ("(Duration/0 s, (Red))", "(Duration/0, (Red))", "(Duration/-0 s, (Red))", "(Delay/0 s, (Red))"):
+        # An exponent too large for a float or a Decimal is still a number that can be compared.
+        for text in (
+            "(Duration/0 s, (Red))",
+            "(Duration/0, (Red))",
+            "(Duration/-0 s, (Red))",
+            "(Delay/0 s, (Red))",
+            "(Duration/1e-400 s, (Red))",
+            "(Duration/1e99999999999999999999 s, (Red))",
+        ):
             with self.subTest(text=text):
                 self.assertEqual(self.string_codes(text), [])
                 self.assertEqual(self.timeline_codes(text), [])
