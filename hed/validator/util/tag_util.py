@@ -116,7 +116,7 @@ class TagValidator:
 
     @staticmethod
     def check_tag_requires_child(original_tag) -> list[dict]:
-        """Report if tag is a leaf with 'requiredTag' attribute.
+        """Report a tag with the requireChild attribute that is used by itself.
 
         Parameters:
             original_tag (HedTag): The original tag that is used to report the error.
@@ -125,13 +125,15 @@ class TagValidator:
             list: Validation issues. Each issue is a dictionary.
 
         Notes:
+            - A value, a descendant or a tag extension satisfies requireChild (specification 3.2.4), so only a tag
+              with no value and no extension is reported: ``Language-item-property/My-thing`` is not.
             - A reserved tag whose row in reserved_tags.json has requireValue also needs a value: Delay and
               Duration carry requireChild only from schema 8.3.0 (TAG_REQUIRES_CHILD b).
         """
         validation_issues = []
-        if original_tag.has_attribute(HedKey.RequireChild) or (
-            original_tag.is_basic_tag()
-            and original_tag.short_base_tag in ReservedChecker.get_instance().require_value_tags
+        if original_tag.is_basic_tag() and (
+            original_tag.has_attribute(HedKey.RequireChild)
+            or original_tag.short_base_tag in ReservedChecker.get_instance().require_value_tags
         ):
             validation_issues += ErrorHandler.format_error(ValidationErrors.TAG_REQUIRES_CHILD, tag=original_tag)
         return validation_issues

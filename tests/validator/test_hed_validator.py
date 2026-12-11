@@ -443,6 +443,21 @@ class TestOneReportPerProblem(unittest.TestCase):
                 self.assertEqual(self.codes(hed_string, allow_placeholders=True), [ValidationErrors.TAG_INVALID])
         self.assertEqual(self.codes("Sensory-event, Green"), [])
 
+    def test_extension_satisfies_require_child(self):
+        # TAG_REQUIRES_CHILD, specification 3.2.4: a value, a descendant or an extension satisfies requireChild,
+        # so only the tag by itself is reported (hed-python issue #1562). These tags have no # child.
+        cases = [
+            ("lang_1.2.0", "Language-item-property", [ValidationErrors.TAG_REQUIRES_CHILD]),
+            ("lang_1.2.0", "Language-item-property/My-thing", [ValidationErrors.TAG_EXTENDED]),
+            ("score_2.2.0", "Sleep-stage-reached/My-stage", [ValidationErrors.TAG_EXTENSION_INVALID]),
+            ("score_2.2.0", "Other-episode/abc", []),
+        ]
+        for version, hed_string, expected in cases:
+            with self.subTest(hed_string=hed_string):
+                library_schema = schema.load_schema_version(version)
+                issues = HedValidator(library_schema).validate(HedString(hed_string, library_schema), False)
+                self.assertEqual([issue["code"] for issue in issues], expected)
+
     def test_def_without_name_reported_once_as_tag_requires_child(self):
         # TAG_REQUIRES_CHILD (a), specification Appendix B: Def and Def-expand have requireChild.
         for hed_string in ["Def, Red", "(Blue, Def)", "Def-expand, Red", "(Def-expand, (Red))"]:
