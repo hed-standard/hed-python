@@ -467,6 +467,8 @@ export HED_GITHUB_TOKEN=ghp_your_token_here
 
 HEDTools picks this up automatically; no code changes are needed.
 
+The token is sent only with https requests to `api.github.com` and `raw.githubusercontent.com`, and is not passed on if GitHub redirects a request elsewhere. Loading a schema from any other URL never sends it.
+
 ### Working offline / pre-populating the cache
 
 ```{index} cache_xml_versions, offline, pre-populating cache

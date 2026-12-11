@@ -2,6 +2,7 @@
 
 import os
 import tempfile
+import urllib.parse
 import urllib.request
 from xml.dom import minidom
 from xml.etree import ElementTree
@@ -12,6 +13,9 @@ from hed.errors import ErrorContext, HedExceptions
 
 # you can fill this in locally if you don't want to add it to environ.
 github_api_access_token = ""
+
+# The hosts that receive the GitHub access token. A request to any other host never carries it.
+GITHUB_TOKEN_HOSTS = frozenset({"api.github.com", "raw.githubusercontent.com"})
 
 
 def get_api_key():
@@ -30,12 +34,27 @@ def get_api_key():
             return github_api_access_token
 
 
-def make_url_request(resource_url, try_authenticate=True, extra_headers=None):
-    """Make a request and adds the above GitHub access credentials.
+def _is_github_token_host(resource_url) -> bool:
+    """Return True if the GitHub access token may be sent with a request for this URL.
 
     Parameters:
         resource_url (str): The url to retrieve.
-        try_authenticate (bool): If True add the above credentials.
+
+    Returns:
+        bool: True only for an https URL whose host is in GITHUB_TOKEN_HOSTS.
+    """
+    parts = urllib.parse.urlsplit(resource_url)
+    return parts.scheme == "https" and (parts.hostname or "") in GITHUB_TOKEN_HOSTS
+
+
+def make_url_request(resource_url, try_authenticate=True, extra_headers=None):
+    """Make a request, adding the above GitHub access credentials for a GitHub host.
+
+    Parameters:
+        resource_url (str): The url to retrieve.
+        try_authenticate (bool): If True add the above credentials when the URL is https and its host is in
+                                 GITHUB_TOKEN_HOSTS. They are never sent to another host, and are not passed on
+                                 when the request is redirected.
         extra_headers (dict or None): Additional request headers, e.g. {"If-None-Match": etag}
                                       to make a conditional request.
 
@@ -52,8 +71,8 @@ def make_url_request(resource_url, try_authenticate=True, extra_headers=None):
 
     """
     request = urllib.request.Request(resource_url)
-    if try_authenticate and get_api_key():
-        request.add_header("Authorization", f"token {get_api_key()}")
+    if try_authenticate and get_api_key() and _is_github_token_host(resource_url):
+        request.add_unredirected_header("Authorization", f"token {get_api_key()}")
     if extra_headers:
         for header_name, header_value in extra_headers.items():
             request.add_header(header_name, header_value)
