@@ -9,6 +9,7 @@ class MockEntry:
         self.takes_value_child_entry = False
         self._parent_tag = parent
 
+    _INHERITED_PAST_VALUE_NODES = HedTagEntry._INHERITED_PAST_VALUE_NODES
     _check_inherited_attribute = HedTagEntry._check_inherited_attribute
     _check_inherited_attribute_internal = HedTagEntry._check_inherited_attribute_internal
 

@@ -41,6 +41,7 @@ class HedKey:
     Unique = "unique"
     UnitClass = "unitClass"
     ValueClass = "valueClass"
+    IsPartOf = "isPartOf"
     RelatedTag = "relatedTag"
     SuggestedTag = "suggestedTag"
     Rooted = "rooted"

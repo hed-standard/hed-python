@@ -443,6 +443,44 @@ class TestOneReportPerProblem(unittest.TestCase):
                 self.assertEqual(self.codes(hed_string, allow_placeholders=True), [ValidationErrors.TAG_INVALID])
         self.assertEqual(self.codes("Sensory-event, Green"), [])
 
+    def test_group_attributes_are_inherited_by_value_tags(self):
+        # tagGroup and topLevelTagGroup are inherited (specification 3.2.7.2), also by a descendant that takes a
+        # value: Grp-valued/abc has tagGroup from Grp-parent.
+        lines = [
+            'HED version="1.0.0" library="inhtest" withStandard="8.5.0" unmerged="True"',
+            "'''Prologue'''",
+            "!# start schema",
+            "'''Grp-parent''' <nowiki>{tagGroup} [A tag group parent.]</nowiki>",
+            "* Grp-valued <nowiki>[A child that takes a value.]</nowiki>",
+            "** # <nowiki>{takesValue} [The value.]</nowiki>",
+            "'''Top-parent''' <nowiki>{topLevelTagGroup} [A top-level tag group parent.]</nowiki>",
+            "* Top-child <nowiki>[A child.]</nowiki>",
+            "* Top-valued <nowiki>[A child that takes a value.]</nowiki>",
+            "** # <nowiki>{takesValue} [The value.]</nowiki>",
+            "!# end schema",
+            "'''Unit classes'''",
+            "'''Unit modifiers'''",
+            "'''Value classes'''",
+            "'''Schema attributes'''",
+            "'''Properties'''",
+            "'''Epilogue'''",
+            "!# end hed",
+        ]
+        library_schema = schema.from_string("\n".join(lines), schema_format=".mediawiki")
+        validator = HedValidator(library_schema)
+        cases = [
+            ("Grp-valued/abc", [ValidationErrors.TAG_GROUP_ERROR]),
+            ("(Grp-valued/abc)", []),
+            ("Top-valued/abc", [ValidationErrors.TAG_GROUP_ERROR]),
+            ("((Top-valued/abc))", [ValidationErrors.TAG_GROUP_ERROR]),
+            ("(Top-child, Top-valued/abc)", [ValidationErrors.TAG_GROUP_ERROR]),
+            ("(Top-valued/abc)", []),
+        ]
+        for hed_string, expected in cases:
+            with self.subTest(hed_string=hed_string):
+                issues = validator.validate(HedString(hed_string, library_schema), False)
+                self.assertEqual([issue["code"] for issue in issues], expected)
+
     def test_extension_satisfies_require_child(self):
         # TAG_REQUIRES_CHILD, specification 3.2.4: a value, a descendant or an extension satisfies requireChild,
         # so only the tag by itself is reported (hed-python issue #1562). These tags have no # child.
