@@ -422,6 +422,39 @@ def get_available_hed_versions(
         - force_refresh=True skips layer 1 above but still uses layer 2 (the conditional GET),
           so it stays cheap when nothing has actually changed.
     """
+    versions, _from_manifest = _available_hed_versions(
+        hed_base_urls=hed_base_urls,
+        hed_library_urls=hed_library_urls,
+        skip_folders=skip_folders,
+        library_name=library_name,
+        check_prerelease=check_prerelease,
+        cache_folder=cache_folder,
+        force_refresh=force_refresh,
+        cache_time_threshold=cache_time_threshold,
+    )
+    return versions
+
+
+def _available_hed_versions(
+    hed_base_urls=DEFAULT_URL_LIST,
+    hed_library_urls=DEFAULT_LIBRARY_URL_LIST,
+    skip_folders=DEFAULT_SKIP_FOLDERS,
+    library_name=None,
+    check_prerelease=False,
+    cache_folder=None,
+    force_refresh=False,
+    cache_time_threshold=AVAILABLE_VERSIONS_TIME_THRESHOLD,
+) -> tuple[list | dict, bool]:
+    """List the available HED schema versions and say whether the manifest answered.
+
+    Parameters and the first returned value are those of get_available_hed_versions().
+
+    Returns:
+        tuple: (versions, from_manifest). from_manifest is True when the versions come from the
+               hed-schemas manifest, which was read and is in a supported format; then an empty
+               result means the manifest lists no such versions. It is False when the REST crawl or
+               nothing at all answered; then an empty result may mean that nothing could be read.
+    """
     if isinstance(hed_base_urls, str):
         hed_base_urls = [hed_base_urls]
     if isinstance(hed_library_urls, str):
@@ -448,7 +481,7 @@ def get_available_hed_versions(
             if _manifest.is_supported(manifest_json):
                 if json.dumps(url_cache, sort_keys=True) != cache_before:
                     _write_available_versions_cache(cache_folder, url_cache)
-                return _manifest.available_versions(manifest_json, library_name, check_prerelease)
+                return _manifest.available_versions(manifest_json, library_name, check_prerelease), True
         except Exception:
             pass  # fall through to the REST API crawl below
 
@@ -519,10 +552,10 @@ def get_available_hed_versions(
             result[lib_name] = _sort_version_list(filtered)
 
     if library_name == "all":
-        return result
+        return result, False
     if library_name in result:
-        return result[library_name]
-    return []
+        return result[library_name], False
+    return [], False
 
 
 def _read_available_versions_cache(cache_folder):

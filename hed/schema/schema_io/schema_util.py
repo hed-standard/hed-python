@@ -70,13 +70,28 @@ def make_url_request(resource_url, try_authenticate=True, extra_headers=None):
                                 whether an unmodified body would have been usable to the caller.
 
     """
+    return urllib.request.urlopen(_build_url_request(resource_url, try_authenticate, extra_headers))
+
+
+def _build_url_request(resource_url, try_authenticate=True, extra_headers=None) -> urllib.request.Request:
+    """Build the request that make_url_request opens.
+
+    Parameters:
+        resource_url (str): The url to retrieve.
+        try_authenticate (bool): If True add the GitHub access credentials when the URL is https and its host
+                                 is in GITHUB_TOKEN_HOSTS, as an unredirected header.
+        extra_headers (dict or None): Additional request headers.
+
+    Returns:
+        urllib.request.Request: The request, not yet opened.
+    """
     request = urllib.request.Request(resource_url)
     if try_authenticate and get_api_key() and _is_github_token_host(resource_url):
         request.add_unredirected_header("Authorization", f"token {get_api_key()}")
     if extra_headers:
         for header_name, header_value in extra_headers.items():
             request.add_header(header_name, header_value)
-    return urllib.request.urlopen(request)
+    return request
 
 
 def url_to_file(resource_url):

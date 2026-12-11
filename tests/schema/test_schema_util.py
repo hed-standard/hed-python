@@ -39,17 +39,22 @@ class Test(unittest.TestCase):
 
 
 class TestGitHubTokenScoping(unittest.TestCase):
-    """make_url_request sends the GitHub token only to GitHub hosts over https, and not across redirects."""
+    """The request make_url_request opens carries the GitHub token only for GitHub hosts over https, unredirected."""
+
+    def setUp(self):
+        self._saved_tokens = {name: os.environ.get(name) for name in ("HED_GITHUB_TOKEN", "GITHUB_TOKEN")}
+        os.environ["HED_GITHUB_TOKEN"] = "secret-token"
+
+    def tearDown(self):
+        for name, value in self._saved_tokens.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
     def _sent_request(self, url, **kwargs):
-        from unittest import mock  # noqa: PLC0415
-
-        with (
-            mock.patch.dict(os.environ, {"HED_GITHUB_TOKEN": "secret-token"}),
-            mock.patch("urllib.request.urlopen") as urlopen,
-        ):
-            schema_util.make_url_request(url, **kwargs)
-        return urlopen.call_args.args[0]
+        # The request make_url_request opens, built without opening it.
+        return schema_util._build_url_request(url, **kwargs)
 
     def test_token_sent_to_github_hosts(self):
         for url in (

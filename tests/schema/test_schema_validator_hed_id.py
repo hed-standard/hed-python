@@ -154,3 +154,122 @@ class TestRetiredHedId(unittest.TestCase):
         entry = self.schema_85.tags["Event"]
         issues = HedIDValidator(self.schema_85).verify_tag_id(self.schema_85, entry, HedKey.HedID)
         self.assertEqual(issues, [])
+
+
+class _ListingCacheFixture(unittest.TestCase):
+    """A temporary HED cache folder with a listing cache file whose entries are fresh, so no network is used.
+
+    Each listing entry is a GitHub URL with the body it returns, or None for a recent failure, which
+    _get_json_with_etag re-raises without retrying. Local schema files are written to the same folder.
+    """
+
+    def setUp(self):
+        import tempfile  # noqa: PLC0415
+
+        from hed.schema import hed_cache  # noqa: PLC0415
+
+        self.hed_cache = hed_cache
+        self._saved_cache_directory = hed_cache.HED_CACHE_DIRECTORY
+        self._folder = tempfile.TemporaryDirectory()
+        self.folder = self._folder.name
+        hed_cache.set_cache_directory(self.folder)
+
+    def tearDown(self):
+        self.hed_cache.HED_CACHE_DIRECTORY = self._saved_cache_directory
+        self._folder.cleanup()
+
+    def write_listings(self, listings):
+        import json  # noqa: PLC0415
+        import os  # noqa: PLC0415
+        import time  # noqa: PLC0415
+
+        entries = {url: {"etag": None, "body": body, "timestamp": time.time()} for url, body in listings.items()}
+        with open(os.path.join(self.folder, self.hed_cache.AVAILABLE_VERSIONS_CACHE_FILENAME), "w") as f:
+            json.dump(entries, f)
+
+    def write_local_schema(self, filename):
+        import os  # noqa: PLC0415
+
+        with open(os.path.join(self.folder, filename), "w") as f:
+            f.write("<HED/>")
+
+    @staticmethod
+    def manifest(mylib_released):
+        from hed.schema.schema_version_manifest import MANIFEST_URL  # noqa: PLC0415
+
+        released = [{"version": version, "file": f"HED_mylib_{version}.xml", "sha": "s"} for version in mylib_released]
+        body = {
+            "manifest_format_version": 1,
+            "libraries": {
+                "": {"released": [{"version": "8.4.0", "file": "f", "sha": "s"}], "prerelease": [], "deprecated": []},
+                "mylib": {"released": released, "prerelease": [], "deprecated": []},
+            },
+        }
+        return {MANIFEST_URL: body}
+
+    def unreachable_manifest(self):
+        from hed.schema.schema_version_manifest import MANIFEST_URL  # noqa: PLC0415
+
+        return {MANIFEST_URL: None}
+
+    def rest_listing(self, mylib_files):
+        library_url = self.hed_cache.LIBRARY_HED_URL
+        if mylib_files is None:
+            return {library_url: None}
+        files = [
+            {"type": "file", "name": name, "sha": "s", "download_url": f"https://x/{name}"} for name in mylib_files
+        ]
+        return {
+            library_url: [{"type": "dir", "name": "mylib"}],
+            library_url + "/mylib/hedxml": files,
+            library_url + "/mylib/prerelease": [],
+        }
+
+
+class TestPreviousVersionSource(_ListingCacheFixture):
+    """_get_previous_version uses the local cache only when the manifest could not be read and REST found nothing."""
+
+    def setUp(self):
+        super().setUp()
+        self.write_local_schema("HED_mylib_1.0.0.xml")
+
+    def test_manifest_answer_stands_even_when_empty(self):
+        self.write_listings(self.manifest([]))
+        self.assertIsNone(HedIDValidator._get_previous_version("2.0.0", "mylib"))
+
+    def test_manifest_versions_are_used(self):
+        self.write_listings(self.manifest(["1.5.0", "1.0.0"]))
+        self.assertEqual(HedIDValidator._get_previous_version("2.0.0", "mylib"), "mylib_1.5.0")
+
+    def test_rest_versions_are_used(self):
+        self.write_listings(self.unreachable_manifest() | self.rest_listing(["HED_mylib_1.5.0.xml"]))
+        self.assertEqual(HedIDValidator._get_previous_version("2.0.0", "mylib"), "mylib_1.5.0")
+
+    def test_local_cache_used_when_nothing_remote_answered(self):
+        self.write_listings(self.unreachable_manifest() | self.rest_listing(None))
+        self.assertEqual(HedIDValidator._get_previous_version("2.0.0", "mylib"), "mylib_1.0.0")
+
+
+class TestAvailableVersionsSource(_ListingCacheFixture):
+    """_available_hed_versions says whether the manifest answered; get_available_hed_versions is unchanged."""
+
+    def _call(self, library_name):
+        both = self.hed_cache._available_hed_versions(library_name=library_name, cache_folder=self.folder)
+        public = self.hed_cache.get_available_hed_versions(library_name=library_name, cache_folder=self.folder)
+        return both, public
+
+    def test_manifest_read_with_no_released_versions(self):
+        self.write_listings(self.manifest([]))
+        self.assertEqual(self._call("mylib"), (([], True), []))
+
+    def test_manifest_read_with_versions(self):
+        self.write_listings(self.manifest(["1.0.0"]))
+        self.assertEqual(self._call("mylib"), ((["1.0.0"], True), ["1.0.0"]))
+
+    def test_rest_answer_is_not_from_the_manifest(self):
+        self.write_listings(self.unreachable_manifest() | self.rest_listing(["HED_mylib_1.5.0.xml"]))
+        self.assertEqual(self._call("mylib"), ((["1.5.0"], False), ["1.5.0"]))
+
+    def test_nothing_reachable(self):
+        self.write_listings(self.unreachable_manifest() | self.rest_listing(None))
+        self.assertEqual(self._call("mylib"), (([], False), []))

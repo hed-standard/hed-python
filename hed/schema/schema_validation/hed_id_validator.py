@@ -4,7 +4,7 @@ from semantic_version import Version
 
 from hed.errors.error_reporter import ErrorHandler
 from hed.errors.error_types import SchemaAttributeErrors
-from hed.schema.hed_cache import get_available_hed_versions, get_hed_versions, get_library_data
+from hed.schema.hed_cache import _available_hed_versions, get_hed_versions, get_library_data
 from hed.schema.hed_schema_constants import HedKey
 from hed.schema.hed_schema_io import load_schema_version
 
@@ -57,13 +57,14 @@ class HedIDValidator:
     @staticmethod
     def _get_previous_version(version, library):
         current_version = Version(version)
-        # Use the manifest-based listing as the authoritative version source so that a version
-        # released after the local cache was last populated is not silently skipped.  Fall back
-        # to the local cache when the network is unavailable.
+        # The published versions are the authority, so that a version released after the local
+        # cache was last populated is not skipped. When the manifest was read its answer stands,
+        # even if it lists no versions of this library. Only when it could not be read and the
+        # REST crawl found nothing either is the local cache used.
         library_name = library if library else None
-        all_schema_versions = get_available_hed_versions(library_name=library_name) or get_hed_versions(
-            library_name=library, check_prerelease=False
-        )
+        all_schema_versions, from_manifest = _available_hed_versions(library_name=library_name)
+        if not all_schema_versions and not from_manifest:
+            all_schema_versions = get_hed_versions(library_name=library, check_prerelease=False)
         for old_version in all_schema_versions:
             if Version(old_version) < current_version:
                 prev_version = old_version
