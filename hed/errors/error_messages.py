@@ -44,6 +44,11 @@ def val_error_empty_group(tag):
     return f"HED tags cannot be empty. Extra delimiters found: '{tag}'"
 
 
+@hed_tag_error(ValidationErrors.HED_PREFIX_WITHOUT_TAG, actual_code=ValidationErrors.TAG_EMPTY)
+def val_error_prefix_without_tag(tag):
+    return f"The namespace prefix '{tag}' is not followed by a tag."
+
+
 @hed_tag_error(TemporalErrors.TEMPORAL_TAG_NO_TIME, actual_code=ValidationErrors.TEMPORAL_TAG_ERROR)
 def val_error_temporal_tag_no_time(tag):
     return f"Cannot have Temporal tags without an 'Onset' column and a time. Found tag: '{tag}'"

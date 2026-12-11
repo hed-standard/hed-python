@@ -9,8 +9,9 @@ from hed.schema.hed_schema_constants import HedKey
 from hed.validator.reserved_checker import ReservedChecker
 
 # A number as a value is written: an optional sign, ASCII digits with an optional decimal point, an optional
-# exponent (the numericClass grammar).
-_PLAIN_NUMBER = re.compile(r"[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?")
+# exponent (the numericClass grammar). The decimal point and the digits after it are optional together, so a long
+# run of digits is matched in one way.
+_PLAIN_NUMBER = re.compile(r"[-+]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][-+]?[0-9]+)?")
 
 
 class TagValidator:

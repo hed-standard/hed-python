@@ -384,6 +384,17 @@ class TestOneReportPerProblem(unittest.TestCase):
         self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TAG_NAMESPACE_PREFIX_INVALID])
         self.assertIn("unknown namespace", issues[0]["message"])
 
+    def test_namespace_prefix_without_a_tag_is_an_empty_tag(self):
+        # TAG_EMPTY d, specification Appendix B: a prefix with no tag after it is an empty tag, reported once.
+        ts_schema = schema.load_schema_version("ts:8.4.0")
+        validator = HedValidator(ts_schema)
+        for hed_string in ["ts:", "ts:Red, ts:", "(ts:Red, (ts:))", "ts: , ts:Red"]:
+            with self.subTest(hed_string=hed_string):
+                issues = validator.validate(HedString(hed_string, ts_schema), False)
+                self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TAG_EMPTY])
+                self.assertIn("'ts:' is not followed by a tag", issues[0]["message"])
+        self.assertEqual(validator.validate(HedString("ts:Red, (ts:Blue)", ts_schema), False), [])
+
     def test_invalid_characters_of_a_value_reported_once(self):
         # A value or a string with several invalid characters is reported at the first one only.
         for hed_string in ["Label/a$b$c", "Label/a$b?c", "Label/{x}{y}", "Label/{x}, Black", "[Red], ~Blue"]:

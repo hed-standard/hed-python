@@ -178,8 +178,25 @@ class HedValidator:
         )
         validation_issues += self._string_validator.run_string_validator(hed_string_obj)
         for original_tag in hed_string_obj.get_all_tags():
-            validation_issues += self.check_tag_formatting(original_tag)
+            validation_issues += self.check_prefix_without_tag(original_tag) or self.check_tag_formatting(original_tag)
         return validation_issues
+
+    pattern_prefix_only = re.compile(r"[A-Za-z]+:")
+
+    def check_prefix_without_tag(self, original_tag) -> list[dict]:
+        """Report a namespace prefix with no tag after it (Ex: ``ts:`` in ``Red, ts:`` or ``(ts:)``).
+
+        Such a prefix is an empty tag: TAG_EMPTY (HED specification 3.2.7.3, TAG_EMPTY d).
+
+        Parameters:
+            original_tag (HedTag): The original tag that is used to report the error.
+
+        Returns:
+            list[dict]: Validation issues. Each issue is a dictionary.
+        """
+        if not self.pattern_prefix_only.fullmatch(original_tag.org_tag.strip()):
+            return []
+        return error_reporter.ErrorHandler.format_error(ValidationErrors.HED_PREFIX_WITHOUT_TAG, tag=original_tag)
 
     pattern_doubleslash = re.compile(r"([ 	/]{2,}|^/|/$)")
     _two_part_value_tags = {DefTagNames.DEF_KEY, DefTagNames.DEF_EXPAND_KEY, DefTagNames.DEFINITION_KEY}
