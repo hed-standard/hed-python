@@ -103,9 +103,9 @@ def url_to_file(resource_url):
     Returns:
         str: The local temporary filename for the downloaded file,
     """
-    url_request = make_url_request(resource_url)
+    with make_url_request(resource_url) as url_request:
+        url_data = str(url_request.read(), "utf-8")
     suffix = os.path.splitext(resource_url)[1]
-    url_data = str(url_request.read(), "utf-8")
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False, mode="w", encoding="utf-8") as opened_file:
         opened_file.write(url_data)
         return opened_file.name
@@ -120,9 +120,8 @@ def url_to_string(resource_url):
     Returns:
         str: The data at the target url.
     """
-    url_request = make_url_request(resource_url)
-    url_data = str(url_request.read(), "utf-8")
-    return url_data
+    with make_url_request(resource_url) as url_request:
+        return str(url_request.read(), "utf-8")
 
 
 def xml_element_2_str(elem):
