@@ -14,6 +14,7 @@ from hashlib import sha1
 from pathlib import Path
 from shutil import copyfile
 from urllib.error import URLError
+from urllib.parse import urljoin
 
 from semantic_version import Version
 
@@ -38,6 +39,7 @@ prerelease_suffix = "/prerelease"  # The prerelease schemas at the given URLs
 
 DEFAULT_HED_LIST_VERSIONS_URL = "https://api.github.com/repos/hed-standard/hed-schemas/contents/standard_schema"
 LIBRARY_HED_URL = "https://api.github.com/repos/hed-standard/hed-schemas/contents/library_schemas"
+LIBRARY_DATA_FILE = "library_data.json"
 LIBRARY_DATA_URL = "https://raw.githubusercontent.com/hed-standard/hed-schemas/main/library_data.json"
 DEFAULT_URL_LIST = (DEFAULT_HED_LIST_VERSIONS_URL,)
 DEFAULT_LIBRARY_URL_LIST = (LIBRARY_HED_URL,)
@@ -92,6 +94,8 @@ def set_manifest_url(new_manifest_url=None):
           version it does not list, or a manifest that cannot be read, is not downloaded.
         - A version bundled with hedtools is always loaded from the bundled file, and a version
           already in the cache is loaded from the cache, whatever manifest is set.
+        - The hedId registry (``library_data.json``, see get_library_data()) is read from the folder
+          of the manifest, with no fallback to the hed-standard registry.
     """
     global HED_MANIFEST_URL
     HED_MANIFEST_URL = new_manifest_url or MANIFEST_URL
@@ -885,25 +889,26 @@ def _get_json_with_etag(url, etag_cache, force_refresh=False, cache_time_thresho
     return loaded_json
 
 
-@functools.lru_cache(maxsize=50)
 def get_library_data(library_name, cache_folder=None) -> dict:
     """Retrieve the library data for the given library.
 
-    The registry is library_data.json on hed-schemas main. For each library (keyed by name, "" for
-    the standard schema) it records the valid hedId range as "id_range" and, where elements have
-    been removed, the ids that must never be assigned again as "retired_ids" - an object keyed by
-    hedId (e.g. "HED_0011644") whose values carry label, section, last_version, removed_in, reason,
-    an optional replacement, and a reference.
+    The registry is library_data.json in the folder of the manifest set with set_manifest_url():
+    on hed-schemas main unless changed. For each library (keyed by name, "" for the standard schema)
+    it records the valid hedId range as "id_range" and, where elements have been removed, the ids
+    that must never be assigned again as "retired_ids" - an object keyed by hedId (e.g.
+    "HED_0011644") whose values carry label, section, last_version, removed_in, reason, an optional
+    replacement, and a reference.
 
     Sources, in order:
-      1. The GitHub copy (LIBRARY_DATA_URL), which is authoritative. It is fetched once per
-         process (this function is cached) with the same conditional-request machinery as
+      1. The online copy, which is authoritative. It is fetched once per process and registry URL
+         (the result is cached) with the same conditional-request machinery as
          get_available_hed_versions(): no network call if this URL was checked within
          AVAILABLE_VERSIONS_TIME_THRESHOLD seconds, otherwise a conditional GET that GitHub
-         answers with 304 when nothing changed. A successful fetch is written to
-         <cache_folder>/library_data/library_data.json for use offline.
+         answers with 304 when nothing changed. A successful fetch is written to the
+         library_data folder of the cache for use offline.
       2. That cached copy, when the URL is unreachable.
-      3. The copy packaged with hedtools, when there is no cached copy either.
+      3. The copy packaged with hedtools, when there is no cached copy either. This is
+         hed-standard's registry, so it is not used when set_manifest_url() names another manifest.
 
     Parameters:
         library_name (str): The schema name. "" for standard schema.
@@ -915,16 +920,49 @@ def get_library_data(library_name, cache_folder=None) -> dict:
     """
     if cache_folder is None:
         cache_folder = HED_CACHE_DIRECTORY
+    return _get_library_data(library_name, cache_folder, _library_data_url(), HED_MANIFEST_URL == MANIFEST_URL)
 
+
+def _library_data_url():
+    """Return the URL of library_data.json for the manifest set with set_manifest_url().
+
+    Returns:
+        str: LIBRARY_DATA_URL for the hed-standard manifest, otherwise library_data.json in the
+             folder of the manifest (on raw.githubusercontent.com, the same repository and ref).
+    """
+    if HED_MANIFEST_URL == MANIFEST_URL:
+        return LIBRARY_DATA_URL
+    return urljoin(HED_MANIFEST_URL, LIBRARY_DATA_FILE)
+
+
+@functools.lru_cache(maxsize=50)
+def _get_library_data(library_name, cache_folder, library_data_url, is_hed_standard):
+    """Read one library's registry entry; see get_library_data().
+
+    Parameters:
+        library_name (str): The schema name. "" for standard schema.
+        cache_folder (str): The cache folder.
+        library_data_url (str): The URL of the registry.
+        is_hed_standard (bool): True for hed-standard's registry. Only that registry keeps the
+                                library_data.json name in the cache and falls back to the packaged copy;
+                                another registry is cached under a name derived from its URL.
+
+    Returns:
+        dict: The data for the library, or empty.
+    """
     cache_lib_data_folder = os.path.join(cache_folder, "library_data")
-    local_library_data_filename = os.path.join(cache_lib_data_folder, "library_data.json")
+    if is_hed_standard:
+        local_name = LIBRARY_DATA_FILE
+    else:
+        local_name = f"library_data_{sha1(library_data_url.encode('utf-8')).hexdigest()[:16]}.json"
+    local_library_data_filename = os.path.join(cache_lib_data_folder, local_name)
 
-    library_data = _fetch_library_data(cache_folder, local_library_data_filename)
+    library_data = _fetch_library_data(cache_folder, local_library_data_filename, library_data_url)
 
     if library_data is None:
         library_data = _read_library_data_file(local_library_data_filename)
 
-    if library_data is None:
+    if library_data is None and is_hed_standard:
         try:
             with CacheLock(cache_lib_data_folder, write_time=False):
                 _copy_installed_folder_to_cache(cache_lib_data_folder, "library_data")
@@ -932,9 +970,9 @@ def get_library_data(library_name, cache_folder=None) -> dict:
             pass
         library_data = _read_library_data_file(local_library_data_filename)
 
-    if library_data is None:
+    if library_data is None and is_hed_standard:
         # The cache folder could not be written to; read the packaged copy where it is.
-        installed_filename = os.path.join(INSTALLED_CACHE_LOCATION, "library_data", "library_data.json")
+        installed_filename = os.path.join(INSTALLED_CACHE_LOCATION, "library_data", LIBRARY_DATA_FILE)
         library_data = _read_library_data_file(installed_filename)
 
     if library_data is None:
@@ -945,13 +983,18 @@ def get_library_data(library_name, cache_folder=None) -> dict:
     return specific_library
 
 
-def _fetch_library_data(cache_folder, local_library_data_filename):
-    """Fetch library_data.json from hed-schemas main and store it in the cache.
+# Kept so that callers can still reset the per-process cache with get_library_data.cache_clear().
+get_library_data.cache_clear = _get_library_data.cache_clear
+
+
+def _fetch_library_data(cache_folder, local_library_data_filename, library_data_url):
+    """Fetch library_data.json and store it in the cache.
 
     Parameters:
         cache_folder (str): The cache folder holding the per-URL ETag cache
                             (AVAILABLE_VERSIONS_CACHE_FILENAME).
         local_library_data_filename (str): Where to write the fetched registry.
+        library_data_url (str): The URL of the registry.
 
     Returns:
         dict or None: The parsed registry, or None if the URL could not be reached or did not
@@ -962,7 +1005,7 @@ def _fetch_library_data(cache_folder, local_library_data_filename):
     cache_before = json.dumps(url_cache, sort_keys=True)
     try:
         library_data = _get_json_with_etag(
-            LIBRARY_DATA_URL, url_cache, cache_time_threshold=AVAILABLE_VERSIONS_TIME_THRESHOLD
+            library_data_url, url_cache, cache_time_threshold=AVAILABLE_VERSIONS_TIME_THRESHOLD
         )
     except (OSError, ValueError, URLError):
         library_data = None

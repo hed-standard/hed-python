@@ -410,6 +410,8 @@ set_manifest_url(None)  # back to the hed-standard manifest
 
 The manifest set this way is also the default for `get_available_hed_versions()` and `cache_xml_versions()`; a `manifest_url` argument overrides it for one call. A version bundled with hedtools or already in the cache is used as it is, whatever manifest is set. A custom manifest has no fallback to hed-standard: a version it does not list, or a manifest that can't be read, is not downloaded, and `load_schema_version()` raises as for any version it cannot find.
 
+The hedId registry (`library_data.json`, which records each library's hedId range and retired ids) is read from the same folder as the manifest, so the hedId checks and id assignment use the fork's registry. It is cached for offline use like hed-standard's; if the fork has none and none is cached, no registry is used rather than hed-standard's.
+
 ### Listing available versions without downloading
 
 ```{index} get_available_hed_versions, get_hed_versions, version picker
