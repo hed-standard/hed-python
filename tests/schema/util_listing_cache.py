@@ -21,12 +21,14 @@ class ListingCacheFixture(unittest.TestCase):
     def setUp(self):
         self.hed_cache = hed_cache
         self._saved_cache_directory = hed_cache.HED_CACHE_DIRECTORY
+        self._saved_manifest_url = hed_cache.HED_MANIFEST_URL
         self._folder = tempfile.TemporaryDirectory()
         self.folder = self._folder.name
         hed_cache.set_cache_directory(self.folder)
 
     def tearDown(self):
         self.hed_cache.HED_CACHE_DIRECTORY = self._saved_cache_directory
+        self.hed_cache.HED_MANIFEST_URL = self._saved_manifest_url
         self._folder.cleanup()
 
     def write_listings(self, listings):

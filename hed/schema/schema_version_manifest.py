@@ -183,7 +183,7 @@ def all_version_infos(manifest, check_prerelease=True, manifest_url=MANIFEST_URL
     return result
 
 
-def find_version_info(manifest, xml_version, library_name, ref=None):
+def find_version_info(manifest, xml_version, library_name, ref=None, manifest_url=MANIFEST_URL):
     """Locate one version in ``manifest`` and return its download info, or None if absent.
 
     Parameters:
@@ -192,6 +192,9 @@ def find_version_info(manifest, xml_version, library_name, ref=None):
         library_name (str or None): The library name, None for the standard schema.
         ref (str or None): Git ref for the raw URL. Defaults to the manifest's ``repo_commit`` (so
                            the fetched bytes are immutable and match the recorded SHA), then "main".
+        manifest_url (str): Location of the manifest. The schema URL uses the same GitHub repository
+                            or resolves relative to this URL for other hosts
+                            (see :func:`content_url_for_manifest`).
 
     Returns:
         tuple or None: ``(sha, download_url, prerelease)`` matching the ``version_info`` shape that
@@ -213,5 +216,5 @@ def find_version_info(manifest, xml_version, library_name, ref=None):
     for category, is_prerelease in (("released", False), ("prerelease", True)):
         for entry in categories.get(category, []):
             if entry["version"] == xml_version:
-                return (entry["sha"], raw_url_for(entry["file"], ref), is_prerelease)
+                return (entry["sha"], content_url_for_manifest(entry["file"], ref, manifest_url), is_prerelease)
     return None
