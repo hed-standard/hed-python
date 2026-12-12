@@ -9,6 +9,7 @@ import re
 import shutil
 import time
 import urllib
+import warnings
 from hashlib import sha1
 from pathlib import Path
 from shutil import copyfile
@@ -18,6 +19,7 @@ from semantic_version import Version
 
 from hed.schema.hed_cache_lock import CacheError, CacheLock
 from hed.schema.schema_io.schema_util import make_url_request, url_to_file
+from hed.schema.schema_version_manifest import MANIFEST_URL
 
 # From https://semver.org/#is-there-a-suggested-regular-expression-regex-to-check-a-semver-string
 HED_VERSION_P1 = r"(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)"
@@ -238,26 +240,55 @@ def cache_xml_versions(
     hed_library_urls=DEFAULT_LIBRARY_URL_LIST,
     skip_folders=DEFAULT_SKIP_FOLDERS,
     cache_folder=None,
-) -> float:
-    """Cache all schemas at the given URLs.
+    manifest_url=MANIFEST_URL,
+) -> int:
+    """Cache all released and prerelease schemas.
 
     Parameters:
-        hed_base_urls (str or list): Path or list of paths. These should point to a single folder.
-        hed_library_urls (str or list): Path or list of paths. These should point to folder containing library folders.
-        skip_folders (list): A list of subfolders to skip over when downloading.
+        hed_base_urls (str or list): Deprecated REST URL(s) for the standard schema folder.
+                                     Non-default values continue to use the REST crawl.
+        hed_library_urls (str or list): Deprecated REST URL(s) containing library schema folders.
+                                        Non-default values continue to use the REST crawl.
+        skip_folders (list): Deprecated list of top-level library folders (such as ``deprecated``)
+                             to skip during a REST crawl.
         cache_folder (str): The folder holding the cache.
+        manifest_url (str): URL of a ``schema_versions.json`` manifest. Used when the deprecated
+                            REST arguments have their default values.
 
     Returns:
-        float: Returns -1 if cache failed for any reason, including having been cached too recently.
-               Returns 0 if it successfully cached this time.
+        int: Returns -1 if cache failed for any reason, including having been cached too recently.
+             Returns 0 if it successfully cached this time.
 
     Notes:
-        - The Default skip_folders is 'deprecated'.
+        - By default, version discovery uses the manifest rather than GitHub's REST API.
+        - Schema files are read from the manifest's own repository, pinned to its ``repo_commit``,
+          for a manifest on raw.githubusercontent.com, and relative to ``manifest_url`` on any
+          other host.
+        - If the default manifest cannot be read or has an unsupported format, the REST crawl of
+          the hed-standard repository is used instead. A custom ``manifest_url`` has no such
+          fallback: if it cannot be read or is unsupported, the call returns -1.
+        - Custom REST arguments are still honored and use the existing directory crawl. They raise
+          ``DeprecationWarning`` and will be removed in hedtools 2.0.0.
+        - The manifest and the REST listings share the listing cache of get_available_hed_versions():
+          one checked within the last 60 seconds is reused, and an older one is revalidated with
+          its ETag. Schema files are always checked against their SHA.
+        - ``skip_folders`` only filters top-level library folders. Directory entries inside a
+          schema's ``hedxml`` or ``prerelease`` folder are always ignored.
         - The HED cache folder defaults to HED_CACHE_DIRECTORY.
-        - The directories on GitHub are of the form:
-            https://api.github.com/repos/hed-standard/hed-schemas/contents/standard_schema
 
     """
+    if isinstance(hed_base_urls, str):
+        hed_base_urls = [hed_base_urls]
+    else:
+        hed_base_urls = list(hed_base_urls)
+    if isinstance(hed_library_urls, str):
+        hed_library_urls = [hed_library_urls]
+    else:
+        hed_library_urls = list(hed_library_urls)
+    skip_folders = tuple(skip_folders)
+    use_manifest = _rest_arguments_are_default(hed_base_urls, hed_library_urls, skip_folders)
+    _warn_deprecated_rest_arguments(hed_base_urls, hed_library_urls, skip_folders)
+
     if not cache_folder:
         cache_folder = HED_CACHE_DIRECTORY
 
@@ -267,19 +298,55 @@ def cache_xml_versions(
 
     try:
         with CacheLock(cache_folder):
-            if isinstance(hed_base_urls, str):
-                hed_base_urls = [hed_base_urls]
-            if isinstance(hed_library_urls, str):
-                hed_library_urls = [hed_library_urls]
-            all_hed_versions = {}
-            for hed_base_url in hed_base_urls:
-                new_hed_versions = _get_hed_xml_versions_one_library(hed_base_url)
-                _merge_in_versions(all_hed_versions, new_hed_versions)
-            for hed_library_url in hed_library_urls:
-                new_hed_versions = _get_hed_xml_versions_from_url_all_libraries(
-                    hed_library_url, skip_folders=skip_folders
-                )
-                _merge_in_versions(all_hed_versions, new_hed_versions)
+            # The manifest and the REST listings go through the same listing cache as
+            # get_available_hed_versions(), so a listing fetched within the last
+            # AVAILABLE_VERSIONS_TIME_THRESHOLD seconds is reused and an older one is revalidated
+            # with its ETag.
+            url_cache = _read_available_versions_cache(cache_folder)
+            cache_before = json.dumps(url_cache, sort_keys=True)
+            try:
+                all_hed_versions = None
+                if use_manifest:
+                    from hed.schema import schema_version_manifest as _manifest
+
+                    try:
+                        manifest_json = _get_json_with_etag(
+                            manifest_url,
+                            url_cache,
+                            force_refresh=False,
+                            cache_time_threshold=AVAILABLE_VERSIONS_TIME_THRESHOLD,
+                        )
+                        if _manifest.is_supported(manifest_json):
+                            all_hed_versions = _manifest.all_version_infos(
+                                manifest_json,
+                                check_prerelease=True,
+                                manifest_url=manifest_url,
+                            )
+                    except Exception:
+                        pass
+                    if all_hed_versions is None and manifest_url != MANIFEST_URL:
+                        # The REST crawl lists the hed-standard repository, not the one the custom
+                        # manifest describes, so it is no substitute for it.
+                        raise ValueError(f"The manifest at {manifest_url} could not be read or is not supported")
+
+                if all_hed_versions is None:
+                    all_hed_versions = {}
+                    for hed_base_url in hed_base_urls:
+                        new_hed_versions = _get_hed_xml_versions_one_library(
+                            hed_base_url, url_cache, False, AVAILABLE_VERSIONS_TIME_THRESHOLD
+                        )
+                        _merge_in_versions(all_hed_versions, new_hed_versions)
+                    for hed_library_url in hed_library_urls:
+                        new_hed_versions = _get_hed_xml_versions_from_url_all_libraries(
+                            hed_library_url,
+                            skip_folders=skip_folders,
+                            etag_cache=url_cache,
+                            cache_time_threshold=AVAILABLE_VERSIONS_TIME_THRESHOLD,
+                        )
+                        _merge_in_versions(all_hed_versions, new_hed_versions)
+            finally:
+                if json.dumps(url_cache, sort_keys=True) != cache_before:
+                    _write_available_versions_cache(cache_folder, url_cache)
 
             for library_name, hed_versions in all_hed_versions.items():
                 for version, version_info in hed_versions.items():
@@ -300,14 +367,17 @@ def get_available_hed_versions(
     cache_folder=None,
     force_refresh=False,
     cache_time_threshold=AVAILABLE_VERSIONS_TIME_THRESHOLD,
+    manifest_url=MANIFEST_URL,
 ) -> list | dict:
     """List HED schema versions available on GitHub, without downloading or caching their content.
 
-    For the canonical hed-schemas URLs this reads a single repository-level manifest
+    With the default arguments this reads a single repository-level manifest
     (schema_versions.json) from the raw/CDN host in one request - see schema_version_manifest -
-    which is not subject to GitHub's REST API rate limit. If that manifest can't be read (a
-    custom/forked URL set, or any fetch/parse failure) the function falls back to crawling
-    GitHub's REST API directory listings. That fallback never fetches a schema file's actual XML
+    which is not subject to GitHub's REST API rate limit. A compatible manifest from a fork or
+    mirror can be selected with manifest_url. If the default manifest can't be read (any
+    fetch/parse failure, or an unsupported format), or the deprecated REST arguments are given,
+    the function crawls GitHub's REST API directory listings instead. A custom manifest_url has
+    no REST fallback (see Notes). The REST crawl never fetches a schema file's actual XML
     content, but listing everything can still add up to a couple dozen small JSON directory-listing
     requests in one call: 1-2 for the standard schema (plus its prerelease folder), 1 to enumerate
     the library folders, and 1-2 more per library folder found. That worst case only applies to
@@ -329,10 +399,12 @@ def get_available_hed_versions(
     and caches just that version, lazily, the first time it's needed).
 
     Parameters:
-        hed_base_urls (str or list): Path or list of paths for the standard schema folder(s).
-        hed_library_urls (str or list): Path or list of paths for folder(s) containing library
-                                        schema subfolders.
-        skip_folders (list): A list of library subfolders to skip. Default is 'deprecated'.
+        hed_base_urls (str or list): Deprecated REST URL(s) for the standard schema folder.
+                                     Non-default values continue to use the REST crawl.
+        hed_library_urls (str or list): Deprecated REST URL(s) containing library schema folders.
+                                        Non-default values continue to use the REST crawl.
+        skip_folders (list): Deprecated list of top-level library folders (such as ``deprecated``)
+                             to skip during a REST crawl.
         library_name (str or None): None retrieves the standard schema only. Pass "all" to
                                     retrieve all standard and library schemas as a dict.
                                     Pass a specific library name to retrieve just that library.
@@ -350,6 +422,8 @@ def get_available_hed_versions(
                                    Default is 60 seconds - short enough that new releases
                                    show up quickly, long enough that a caller polling this in
                                    a tight loop doesn't generate a request per call.
+        manifest_url (str): URL of a ``schema_versions.json`` manifest. Used when the deprecated
+                            REST arguments have their default values.
 
     Returns:
         Union[list, dict]: List of version numbers, or {library_name: [versions]} if
@@ -393,14 +467,22 @@ def get_available_hed_versions(
             ['8.5.0', '8.4.0', '8.3.0', ...]
 
     Notes:
-        - The manifest fast path is used only for the canonical hed-schemas URLs (the defaults
-          for hed_base_urls, hed_library_urls, and skip_folders). Any other URL set, or any
-          failure reading or parsing the manifest, transparently falls through to the REST crawl
-          described below, so behavior is never worse than before.
+        - The manifest path is used when ``hed_base_urls``, ``hed_library_urls``, and
+          ``skip_folders`` have their default values. Pass ``manifest_url`` to use a compatible
+          manifest from a fork or mirror.
+        - Non-default REST arguments are still honored and bypass the manifest path. They raise
+          ``DeprecationWarning`` and will be removed in hedtools 2.0.0.
+        - Any failure reading or parsing the default manifest falls through to the REST crawl of
+          the hed-standard repository described below. A custom ``manifest_url`` has no such
+          fallback, because that crawl lists hed-standard's versions rather than the fork's or
+          mirror's: if the custom manifest cannot be read or is unsupported, the result is empty.
+        - ``skip_folders`` only filters top-level library folders. Directory entries inside a
+          schema's ``hedxml`` or ``prerelease`` folder are always ignored.
         - The REST fallback caches per GitHub URL (there are several under the hood: the standard
           schema folder and its prerelease folder, the library-folder listing, and each
           library's own folder and prerelease folder), in a small metadata file
           (available_versions_cache.json) inside the cache folder, in two layers:
+
           1. If a given URL was checked within cache_time_threshold seconds (default 60),
              it's reused with no network call at all.
           2. Otherwise, a conditional GET is made using the ETag from the last time that URL
@@ -422,6 +504,16 @@ def get_available_hed_versions(
         - force_refresh=True skips layer 1 above but still uses layer 2 (the conditional GET),
           so it stays cheap when nothing has actually changed.
     """
+    if isinstance(hed_base_urls, str):
+        hed_base_urls = [hed_base_urls]
+    else:
+        hed_base_urls = list(hed_base_urls)
+    if isinstance(hed_library_urls, str):
+        hed_library_urls = [hed_library_urls]
+    else:
+        hed_library_urls = list(hed_library_urls)
+    skip_folders = tuple(skip_folders)
+    _warn_deprecated_rest_arguments(hed_base_urls, hed_library_urls, skip_folders)
     versions, _from_manifest = _available_hed_versions(
         hed_base_urls=hed_base_urls,
         hed_library_urls=hed_library_urls,
@@ -431,6 +523,7 @@ def get_available_hed_versions(
         cache_folder=cache_folder,
         force_refresh=force_refresh,
         cache_time_threshold=cache_time_threshold,
+        manifest_url=manifest_url,
     )
     return versions
 
@@ -444,6 +537,7 @@ def _available_hed_versions(
     cache_folder=None,
     force_refresh=False,
     cache_time_threshold=AVAILABLE_VERSIONS_TIME_THRESHOLD,
+    manifest_url=MANIFEST_URL,
 ) -> tuple[list | dict, bool]:
     """List the available HED schema versions and say whether the manifest answered.
 
@@ -451,7 +545,7 @@ def _available_hed_versions(
 
     Returns:
         tuple: (versions, from_manifest). from_manifest is True when the versions come from the
-               hed-schemas manifest, which was read and is in a supported format; then an empty
+               manifest at manifest_url, which was read and is in a supported format; then an empty
                result means the manifest lists no such versions. It is False when the REST crawl or
                nothing at all answered; then an empty result may mean that nothing could be read.
     """
@@ -465,25 +559,27 @@ def _available_hed_versions(
     url_cache = _read_available_versions_cache(cache_folder)
     cache_before = json.dumps(url_cache, sort_keys=True)
 
-    # Fast path: read the repo-level manifest in a single fetch from the raw/CDN host (not subject
-    # to the GitHub REST API rate limit) instead of crawling the API directory listings. Only used
-    # for the canonical hed-schemas URLs; any custom/forked URL set falls through to the crawl. Any
-    # failure (unreachable, malformed, or an unrecognized manifest format) also falls through.
-    if (
-        list(hed_base_urls) == list(DEFAULT_URL_LIST)
-        and list(hed_library_urls) == list(DEFAULT_LIBRARY_URL_LIST)
-        and tuple(skip_folders) == tuple(DEFAULT_SKIP_FOLDERS)
-    ):
+    # Fast path: read one repo-level manifest from the raw/CDN host (not subject to the GitHub REST
+    # API rate limit) instead of crawling the API directory listings. A custom manifest URL works as
+    # long as the deprecated REST arguments keep their defaults. Any failure with the default
+    # manifest (unreachable, malformed, or an unrecognized format) falls through to the REST crawl.
+    if _rest_arguments_are_default(hed_base_urls, hed_library_urls, skip_folders):
         from hed.schema import schema_version_manifest as _manifest
 
         try:
-            manifest_json = _get_json_with_etag(_manifest.MANIFEST_URL, url_cache, force_refresh, cache_time_threshold)
+            manifest_json = _get_json_with_etag(manifest_url, url_cache, force_refresh, cache_time_threshold)
             if _manifest.is_supported(manifest_json):
                 if json.dumps(url_cache, sort_keys=True) != cache_before:
                     _write_available_versions_cache(cache_folder, url_cache)
                 return _manifest.available_versions(manifest_json, library_name, check_prerelease), True
         except Exception:
-            pass  # fall through to the REST API crawl below
+            pass  # fall through to the REST API crawl below, or give up for a custom manifest
+        if manifest_url != MANIFEST_URL:
+            # The REST crawl lists the hed-standard repository, not the one the custom manifest
+            # describes, so it is no substitute for it.
+            if json.dumps(url_cache, sort_keys=True) != cache_before:
+                _write_available_versions_cache(cache_folder, url_cache)
+            return ({} if library_name == "all" else []), False
 
     # Only fetch the standard-schema URLs when the result could actually include them
     # (library_name is None or "all") - a request for one specific library has no use for
@@ -558,6 +654,37 @@ def _available_hed_versions(
     return [], False
 
 
+def _rest_arguments_are_default(hed_base_urls, hed_library_urls, skip_folders):
+    """Return True when the deprecated REST discovery arguments have their default values."""
+    return (
+        list(hed_base_urls) == list(DEFAULT_URL_LIST)
+        and list(hed_library_urls) == list(DEFAULT_LIBRARY_URL_LIST)
+        and tuple(skip_folders) == tuple(DEFAULT_SKIP_FOLDERS)
+    )
+
+
+def _warn_deprecated_rest_arguments(hed_base_urls, hed_library_urls, skip_folders):
+    """Warn when a caller still relies on custom REST discovery arguments (removal scheduled for 2.0.0)."""
+    changed = []
+    if list(hed_base_urls) != list(DEFAULT_URL_LIST):
+        changed.append("hed_base_urls")
+    if list(hed_library_urls) != list(DEFAULT_LIBRARY_URL_LIST):
+        changed.append("hed_library_urls")
+    if tuple(skip_folders) != tuple(DEFAULT_SKIP_FOLDERS):
+        changed.append("skip_folders")
+    if not changed:
+        return
+
+    warnings.warn(
+        f"The {', '.join(changed)} parameter{'s' if len(changed) > 1 else ''} of cache_xml_versions and "
+        "get_available_hed_versions "
+        f"{'are' if len(changed) > 1 else 'is'} deprecated and will be removed in hedtools 2.0.0; "
+        "publish a schema_versions.json manifest and pass manifest_url instead.",
+        DeprecationWarning,
+        stacklevel=3,
+    )
+
+
 def _read_available_versions_cache(cache_folder):
     """Load the on-disk per-URL listing cache used by get_available_hed_versions().
 
@@ -627,7 +754,7 @@ def _get_json_with_etag(url, etag_cache, force_refresh=False, cache_time_thresho
                                    for a recent failure instead of hitting the network again.
                                    Pass None to always do a plain, unconditional fetch with none
                                    of this caching behavior (used by callers, like
-                                   cache_xml_versions(), that don't want it). A per-URL entry
+                                   _download_schema_version(), that don't want it). A per-URL entry
                                    that isn't a dict (corrupted cache file, older/newer format)
                                    is treated as a cache miss rather than raising.
         force_refresh (bool): Skip tier 1 (the time-based shortcut) even if the cached entry is
@@ -964,7 +1091,9 @@ def _get_hed_xml_versions_from_url_all_libraries(
         hed_base_library_url(str): A single GitHub API url to cache, which contains library schema folders
                                    The subfolders should be a schema folder containing hedxml and/or prerelease folders.
         library_name(str or None): If str, cache only the named library schemas.
-        skip_folders (list): A list of sub folders to skip over when downloading.
+        skip_folders (list): Top-level library folders (such as ``deprecated``) to skip. This
+                             does not filter directories inside ``hedxml`` or ``prerelease``,
+                             which are always skipped.
         etag_cache (dict or None): Passed through to _get_json_with_etag() for every request
                                    this makes, including one per discovered library subfolder.
                                    None (the default) disables conditional/cached requests.
@@ -975,7 +1104,7 @@ def _get_hed_xml_versions_from_url_all_libraries(
         Union[list, dict]: List of version numbers or dictionary {library_name: [versions]}.
 
     Notes:
-        - The Default skip_folders is 'deprecated'.
+        - The default ``skip_folders`` value is ``("deprecated",)``.
         - The HED cache folder defaults to HED_CACHE_DIRECTORY.
         - The directories on GitHub are of the form:
             https://api.github.com/repos/hed-standard/hed-schemas/contents/standard_schema/hedxml

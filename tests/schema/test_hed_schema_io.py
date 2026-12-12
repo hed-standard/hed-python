@@ -3,6 +3,7 @@ import math
 import os
 import shutil
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from urllib.error import URLError
@@ -12,7 +13,16 @@ from semantic_version import Version
 from hed import schema
 from hed.errors import HedExceptions, HedFileError
 from hed.errors.error_types import SchemaErrors
-from hed.schema import HedKey, HedSchema, HedSchemaGroup, HedSectionKey, hed_cache, load_schema, load_schema_version
+from hed.schema import (
+    HedKey,
+    HedSchema,
+    HedSchemaGroup,
+    HedSectionKey,
+    hed_cache,
+    load_schema,
+    load_schema_version,
+    schema_version_manifest,
+)
 from hed.schema.hed_schema_io import _load_schema_version, from_string, parse_version_list
 from tests.schema.schema_test_helpers import get_temp_filename, make_xml_folder, with_temp_file
 from tests.schema.util_test_schemas import TEST_SCHEMAS_DIR, load_test_schema, test_schemas_available
@@ -158,9 +168,16 @@ class TestHedSchema(unittest.TestCase):
         download fails (network error, rate limit, etc.).
 
         cache_local_versions() is called unconditionally before the CacheLock context, so the
-        cache always contains at least the bundled released schemas.
+        cache always contains at least the bundled released schemas. A fresh failure entry for the
+        manifest in the listing cache makes the manifest unreadable without the network, so the REST
+        crawl, which fails here, is used.
         """
         with tempfile.TemporaryDirectory() as tmp_dir:
+            manifest_failure = {
+                schema_version_manifest.MANIFEST_URL: {"etag": None, "body": None, "timestamp": time.time()}
+            }
+            with open(os.path.join(tmp_dir, hed_cache.AVAILABLE_VERSIONS_CACHE_FILENAME), "w") as f:
+                json.dump(manifest_failure, f)
             with patch.object(
                 hed_cache, "_get_hed_xml_versions_one_library", side_effect=URLError("simulated failure")
             ):
@@ -422,11 +439,12 @@ class TestHedSchema(unittest.TestCase):
         """
         real_file_url = hed_cache.DEFAULT_HED_LIST_VERSIONS_URL + "/hedxml/HED8.2.0.xml"
         try:
-            result = hed_cache.get_available_hed_versions(
-                hed_base_urls=(),
-                hed_library_urls=(real_file_url,),
-                library_name="all",
-            )
+            with self.assertWarns(DeprecationWarning):
+                result = hed_cache.get_available_hed_versions(
+                    hed_base_urls=(),
+                    hed_library_urls=(real_file_url,),
+                    library_name="all",
+                )
         except Exception as ex:
             self.fail(f"get_available_hed_versions() should degrade gracefully, not raise: {ex!r}")
         self.assertEqual(result, {})

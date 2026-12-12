@@ -119,6 +119,65 @@ class TestAvailableVersions(unittest.TestCase):
         self.assertEqual(manifest.available_versions(SAMPLE_MANIFEST, "nosuch"), [])
 
 
+class TestAllVersionInfos(unittest.TestCase):
+    def test_cache_shape_includes_released_and_prerelease(self):
+        result = manifest.all_version_infos(SAMPLE_MANIFEST)
+
+        self.assertEqual(
+            result[None]["8.4.0"],
+            (
+                "sha840",
+                "https://raw.githubusercontent.com/hed-standard/hed-schemas/"
+                "abc123def456/standard_schema/hedxml/HED8.4.0.xml",
+                False,
+            ),
+        )
+        self.assertTrue(result[None]["8.5.0"][2])
+        self.assertEqual(result["score"]["2.1.0"][0], "shasc")
+        self.assertTrue(result["mouse"]["1.0.0"][2])
+
+    def test_deprecated_versions_are_never_included(self):
+        for check_prerelease in (True, False):
+            result = manifest.all_version_infos(SAMPLE_MANIFEST, check_prerelease=check_prerelease)
+            self.assertNotIn("8.3.5", result[None])
+            self.assertNotIn("7.2.0", result[None])
+            self.assertNotIn("2.0.0", result["score"])
+
+    def test_prerelease_can_be_excluded(self):
+        result = manifest.all_version_infos(SAMPLE_MANIFEST, check_prerelease=False)
+
+        self.assertEqual(set(result[None]), {"8.4.0", "8.3.0"})
+        self.assertNotIn("mouse", result)
+
+    def test_custom_github_manifest_uses_same_repository(self):
+        result = manifest.all_version_infos(
+            SAMPLE_MANIFEST,
+            manifest_url="https://raw.githubusercontent.com/example/hed-schemas/dev/schema_versions.json",
+        )
+
+        self.assertEqual(
+            result[None]["8.4.0"][1],
+            "https://raw.githubusercontent.com/example/hed-schemas/abc123def456/standard_schema/hedxml/HED8.4.0.xml",
+        )
+
+    def test_mirror_manifest_resolves_schema_files_relative_to_manifest(self):
+        result = manifest.all_version_infos(
+            SAMPLE_MANIFEST,
+            manifest_url="https://schemas.example.org/hed/schema_versions.json",
+        )
+
+        self.assertEqual(
+            result[None]["8.4.0"][1],
+            "https://schemas.example.org/hed/standard_schema/hedxml/HED8.4.0.xml",
+        )
+
+    def test_malformed_raw_github_manifest_url_raises(self):
+        with self.assertRaises(ValueError):
+            manifest.all_version_infos(
+                SAMPLE_MANIFEST, manifest_url="https://raw.githubusercontent.com/example/schema_versions.json"
+            )
+
+
 class TestFindVersionInfo(unittest.TestCase):
     def test_released_pins_to_repo_commit(self):
         info = manifest.find_version_info(SAMPLE_MANIFEST, "8.4.0", None)
@@ -166,6 +225,36 @@ class TestRawUrl(unittest.TestCase):
             manifest.raw_url_for("standard_schema/hedxml/HED8.4.0.xml", "deadbeef"),
             "https://raw.githubusercontent.com/hed-standard/hed-schemas/deadbeef/standard_schema/hedxml/HED8.4.0.xml",
         )
+
+
+class TestContentUrlForManifest(unittest.TestCase):
+    FILE = "standard_schema/hedxml/HED8.4.0.xml"
+
+    def test_default_manifest_matches_raw_url_for(self):
+        self.assertEqual(
+            manifest.content_url_for_manifest(self.FILE, "deadbeef"), manifest.raw_url_for(self.FILE, "deadbeef")
+        )
+
+    def test_fork_on_raw_github_uses_its_own_repository_at_ref(self):
+        url = manifest.content_url_for_manifest(
+            self.FILE, "deadbeef", "https://raw.githubusercontent.com/example/hed-schemas/dev/schema_versions.json"
+        )
+        self.assertEqual(url, f"https://raw.githubusercontent.com/example/hed-schemas/deadbeef/{self.FILE}")
+
+    def test_mirror_on_another_host_resolves_relative_to_manifest(self):
+        url = manifest.content_url_for_manifest(
+            self.FILE, "deadbeef", "https://schemas.example.org/hed/schema_versions.json"
+        )
+        self.assertEqual(url, f"https://schemas.example.org/hed/{self.FILE}")
+
+    def test_content_url_rejects_malformed_raw_github_manifest_url(self):
+        for bad_url in (
+            "https://raw.githubusercontent.com/schema_versions.json",
+            "https://raw.githubusercontent.com/example/hed-schemas/schema_versions.json",
+            "https://raw.githubusercontent.com/example/hed-schemas/main/other.json",
+        ):
+            with self.subTest(bad_url=bad_url), self.assertRaisesRegex(ValueError, "Invalid raw GitHub manifest URL"):
+                manifest.content_url_for_manifest(self.FILE, "deadbeef", bad_url)
 
 
 if __name__ == "__main__":

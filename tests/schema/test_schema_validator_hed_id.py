@@ -4,6 +4,7 @@ import unittest
 from hed import load_schema_version
 from hed.schema import HedKey, hed_schema_constants
 from hed.schema.schema_validation.hed_id_validator import HedIDValidator
+from tests.schema.util_listing_cache import ListingCacheFixture
 from tests.schema.util_test_schemas import load_test_schema
 
 # tests needed:
@@ -156,42 +157,8 @@ class TestRetiredHedId(unittest.TestCase):
         self.assertEqual(issues, [])
 
 
-class _ListingCacheFixture(unittest.TestCase):
-    """A temporary HED cache folder with a listing cache file whose entries are fresh, so no network is used.
-
-    Each listing entry is a GitHub URL with the body it returns, or None for a recent failure, which
-    _get_json_with_etag re-raises without retrying. Local schema files are written to the same folder.
-    """
-
-    def setUp(self):
-        import tempfile  # noqa: PLC0415
-
-        from hed.schema import hed_cache  # noqa: PLC0415
-
-        self.hed_cache = hed_cache
-        self._saved_cache_directory = hed_cache.HED_CACHE_DIRECTORY
-        self._folder = tempfile.TemporaryDirectory()
-        self.folder = self._folder.name
-        hed_cache.set_cache_directory(self.folder)
-
-    def tearDown(self):
-        self.hed_cache.HED_CACHE_DIRECTORY = self._saved_cache_directory
-        self._folder.cleanup()
-
-    def write_listings(self, listings):
-        import json  # noqa: PLC0415
-        import os  # noqa: PLC0415
-        import time  # noqa: PLC0415
-
-        entries = {url: {"etag": None, "body": body, "timestamp": time.time()} for url, body in listings.items()}
-        with open(os.path.join(self.folder, self.hed_cache.AVAILABLE_VERSIONS_CACHE_FILENAME), "w") as f:
-            json.dump(entries, f)
-
-    def write_local_schema(self, filename):
-        import os  # noqa: PLC0415
-
-        with open(os.path.join(self.folder, filename), "w") as f:
-            f.write("<HED/>")
+class _ListingCacheFixture(ListingCacheFixture):
+    """The shared listing-cache fixture, with a manifest and REST listings for a library named mylib."""
 
     @staticmethod
     def manifest(mylib_released):
