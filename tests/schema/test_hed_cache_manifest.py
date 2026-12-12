@@ -274,6 +274,25 @@ class TestCustomManifest(_ManifestFixture):
         self.assertEqual(self.hed_cache.cache_xml_versions(manifest_url=FORK_MANIFEST_URL), 0)
         self.assert_default_manifest_untouched()
 
+    def test_names_that_are_not_cache_filenames_are_skipped(self):
+        # The cache is a subfolder, so a name that climbs out of it would land in self.folder.
+        cache_folder = os.path.join(self.folder, "cache")
+        self.write_source_file("unsafe/schema.xml", "<HED from-unsafe-manifest='1'/>")
+        manifest = _manifest(
+            {
+                "": {"released": [_entry("8.4.0/../../escaped", "schema.xml", NO_MATCH_SHA)], "prerelease": []},
+                "x/../../escaped": {"released": [_entry("1.0.0", "schema.xml", NO_MATCH_SHA)], "prerelease": []},
+                "Upper": {"released": [_entry("1.0.0", "schema.xml", NO_MATCH_SHA)], "prerelease": []},
+                "testlib": {"released": [_entry("1.0.0", "schema.xml", NO_MATCH_SHA)], "prerelease": []},
+            }
+        )
+        manifest_url = self.write_source_file("unsafe/" + MANIFEST_FILE, json.dumps(manifest))
+        self.assertEqual(self.hed_cache.cache_xml_versions(cache_folder=cache_folder, manifest_url=manifest_url), 0)
+        self.assertEqual([name for name in os.listdir(self.folder) if "escaped" in name], [])
+        self.assertFalse(os.path.exists(os.path.join(cache_folder, "HED_Upper_1.0.0.xml")))
+        with open(os.path.join(cache_folder, "HED_testlib_1.0.0.xml"), encoding="utf-8") as f:
+            self.assertIn("from-unsafe-manifest", f.read())
+
     def test_listing_entry_is_reused_by_cache_xml_versions(self):
         self.assertEqual(self.hed_cache.get_available_hed_versions(manifest_url=self.mirror_url), ["8.4.0"])
         os.remove(os.path.join(self.source, MANIFEST_FILE))  # only the listing-cache entry is left

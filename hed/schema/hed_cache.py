@@ -350,6 +350,11 @@ def cache_xml_versions(
 
             for library_name, hed_versions in all_hed_versions.items():
                 for version, version_info in hed_versions.items():
+                    # A manifest names versions and libraries directly, so a name that would not be
+                    # a cache filename (for example one containing "/" or "..") is skipped, as the
+                    # REST crawl skips such files.
+                    if not version_pattern.match(_create_xml_filename(version, library_name)):
+                        continue
                     _cache_hed_version(version, library_name, version_info, cache_folder=cache_folder)
 
     except (CacheError, ValueError, URLError):
