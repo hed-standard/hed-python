@@ -684,6 +684,7 @@ def _get_json_with_etag(url, etag_cache, force_refresh=False, cache_time_thresho
     try:
         url_request = make_url_request(url, extra_headers=extra_headers or None)
     except urllib.error.HTTPError as e:
+        e.close()  # an HTTPError is also the response; close it so its connection is released
         if e.code == 304 and cached_entry is not None and cached_entry.get("body") is not None:
             # GitHub confirmed nothing changed since our last fetch of this URL.
             cached_entry["timestamp"] = time.time()
@@ -696,11 +697,13 @@ def _get_json_with_etag(url, etag_cache, force_refresh=False, cache_time_thresho
             etag_cache[url] = {"etag": None, "body": None, "timestamp": time.time()}
         raise
 
-    url_data = str(url_request.read(), "utf-8")
+    with url_request:
+        etag = url_request.headers.get("ETag")
+        url_data = str(url_request.read(), "utf-8")
     loaded_json = json.loads(url_data)
     if etag_cache is not None:
         etag_cache[url] = {
-            "etag": url_request.headers.get("ETag"),
+            "etag": etag,
             "body": loaded_json,
             "timestamp": time.time(),
         }
