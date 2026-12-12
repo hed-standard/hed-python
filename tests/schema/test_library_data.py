@@ -116,10 +116,6 @@ class TestGetLibraryData(unittest.TestCase):
         self.assertIn("HED_0010308", retired)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 FORK_REGISTRY = {"": {"id_range": [10000, 39999]}, "forklib": {"id_range": [70000, 79999]}}
 
 
@@ -196,3 +192,7 @@ class TestGetLibraryDataFromSetManifest(unittest.TestCase):
         hed_cache.set_manifest_url(None)
         self.assertEqual(get_library_data("score", self.cache_folder), URL_REGISTRY["score"])
         self.assertEqual(get_library_data("forklib", self.cache_folder), {})
+
+
+if __name__ == "__main__":
+    unittest.main()
