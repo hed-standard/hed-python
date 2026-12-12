@@ -75,4 +75,6 @@ from .hed_cache import (
     get_available_hed_versions,
     set_cache_directory,
     get_cache_directory,
+    set_manifest_url,
+    get_manifest_url,
 )

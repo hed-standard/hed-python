@@ -398,6 +398,18 @@ schema = load_schema_version("8.4.0")  # reused from disk on every call after th
 
 Nothing here is fetched again once a version is cached, since released schemas are immutable — the same version number never changes content.
 
+The version is looked up in hed-schemas' `schema_versions.json` manifest. To load schemas from a fork or mirror that publishes its own manifest (the URL rules are in "How repeated calls stay cheap" below), set it once for the process:
+
+```python
+from hed.schema import load_schema_version, set_manifest_url
+
+set_manifest_url("https://example.org/hed/schema_versions.json")
+schema = load_schema_version("mylib_1.0.0")  # downloaded from the mirror if not cached
+set_manifest_url(None)  # back to the hed-standard manifest
+```
+
+The manifest set this way is also the default for `get_available_hed_versions()` and `cache_xml_versions()`; a `manifest_url` argument overrides it for one call. A version bundled with hedtools or already in the cache is used as it is, whatever manifest is set. A custom manifest has no fallback to hed-standard: a version it does not list, or a manifest that can't be read, is not downloaded, and `load_schema_version()` raises as for any version it cannot find.
+
 ### Listing available versions without downloading
 
 ```{index} get_available_hed_versions, get_hed_versions, version picker
@@ -442,7 +454,7 @@ If GitHub can't be reached (offline, rate-limited, etc.), `get_available_hed_ver
 
 For the standard hed-schemas repository it reads a single repository-level manifest (`schema_versions.json`) from GitHub's raw/CDN host in one request. That host is *not* subject to GitHub's REST API rate limit, so this stays cheap even for an unauthenticated, frequently-polling caller.
 
-A fork or mirror can publish a manifest in the same format and select it with the `manifest_url` argument:
+A fork or mirror can publish a manifest in the same format and select it with the `manifest_url` argument, or for every call with `set_manifest_url()`:
 
 ```python
 get_available_hed_versions(

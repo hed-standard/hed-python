@@ -300,6 +300,124 @@ class TestCustomManifest(_ManifestFixture):
         self.assert_cached("HED_testlib_1.0.0.xml", "hedxml/HED_testlib_1.0.0.xml")
 
 
+class TestSetManifestUrl(_ManifestFixture):
+    """set_manifest_url() chooses the manifest for on-demand downloads and for the listing functions."""
+
+    TESTLOCAL_SOURCE = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "data", "schema_tests", "HED_testlocal_2.1.0.xml"
+    )
+
+    def setUp(self):
+        super().setUp()
+        with open(self.TESTLOCAL_SOURCE, encoding="utf-8") as f:
+            testlocal = f.read()
+        testlocal_file = "library_schemas/testlocal/hedxml/HED_testlocal_2.1.0.xml"
+        self.write_source_file(testlocal_file, testlocal)
+        self.write_source_file("library_schemas/testlib/prerelease/HED_testlib_1.1.0.xml", "<HED from-mirror='1.1.0'/>")
+        self.mirror_manifest = _manifest(
+            {
+                "testlocal": {"released": [_entry("2.1.0", testlocal_file, NO_MATCH_SHA)], "prerelease": []},
+                "testlib": {
+                    "released": [],
+                    "prerelease": [
+                        _entry("1.1.0", "library_schemas/testlib/prerelease/HED_testlib_1.1.0.xml", NO_MATCH_SHA)
+                    ],
+                },
+            }
+        )
+        self.mirror_url = self.write_source_file(MANIFEST_FILE, json.dumps(self.mirror_manifest))
+        self.load_schema_version_cache_clear()
+        self.addCleanup(self.load_schema_version_cache_clear)
+
+    @staticmethod
+    def load_schema_version_cache_clear():
+        from hed.schema.hed_schema_io import _load_schema_version
+
+        _load_schema_version.cache_clear()
+
+    def test_default_is_the_hed_standard_manifest(self):
+        self.assertEqual(self.hed_cache.get_manifest_url(), MANIFEST_URL)
+        self.hed_cache.set_manifest_url(self.mirror_url)
+        self.assertEqual(self.hed_cache.get_manifest_url(), self.mirror_url)
+        self.hed_cache.set_manifest_url(None)
+        self.assertEqual(self.hed_cache.get_manifest_url(), MANIFEST_URL)
+
+    def test_exported_from_hed_schema(self):
+        from hed import schema
+
+        self.assertIs(schema.set_manifest_url, self.hed_cache.set_manifest_url)
+        self.assertIs(schema.get_manifest_url, self.hed_cache.get_manifest_url)
+
+    def test_load_schema_version_downloads_from_the_set_manifest(self):
+        from hed.schema import load_schema_version
+
+        self.hed_cache.set_manifest_url(self.mirror_url)
+        schema = load_schema_version("testlocal_2.1.0")
+        self.assertEqual(schema.library, "testlocal")
+        self.assertEqual(schema.version_number, "2.1.0")
+        self.assert_cached("HED_testlocal_2.1.0.xml", 'library="testlocal"')
+
+    def test_get_hed_version_path_downloads_a_prerelease(self):
+        self.hed_cache.set_manifest_url(self.mirror_url)
+        path = self.hed_cache.get_hed_version_path("1.1.0", "testlib")
+        self.assertEqual(os.path.normcase(path), os.path.normcase(self.cache_path("prerelease/HED_testlib_1.1.0.xml")))
+        self.assert_cached("prerelease/HED_testlib_1.1.0.xml", "from-mirror='1.1.0'")
+
+    def test_listing_functions_use_the_set_manifest(self):
+        self.hed_cache.set_manifest_url(self.mirror_url)
+        self.assertEqual(self.hed_cache.get_available_hed_versions(library_name="testlocal"), ["2.1.0"])
+        self.assertEqual(self.hed_cache.cache_xml_versions(), 0)
+        self.assert_cached("HED_testlocal_2.1.0.xml", 'library="testlocal"')
+        self.assert_cached("prerelease/HED_testlib_1.1.0.xml", "from-mirror='1.1.0'")
+
+    def test_manifest_url_argument_overrides_the_set_manifest(self):
+        self.hed_cache.set_manifest_url(self.mirror_url)
+        self.write_listings({MANIFEST_URL: self.default_manifest()})
+        self.assertEqual(
+            self.hed_cache.get_available_hed_versions(library_name="score", manifest_url=MANIFEST_URL), ["2.1.0"]
+        )
+        self.assertEqual(self.hed_cache.get_available_hed_versions(library_name="score"), [])
+
+
+class TestSetManifestUrlHasNoRestFallback(_ManifestFixture):
+    """A version that the set manifest does not list is not looked up in the hed-standard REST listings.
+
+    The REST listing URLs are pointed at file:// listings here, so that a lookup would succeed
+    offline and cache HED8.7.0.xml.
+    """
+
+    def setUp(self):
+        super().setUp()
+        schema_url = self.write_source_file("rest/HED8.7.0.xml", "<HED from-rest='8.7.0'/>")
+        listing = [{"type": "file", "name": "HED8.7.0.xml", "sha": NO_MATCH_SHA, "download_url": schema_url}]
+        self.write_source_file("rest/standard_schema/hedxml", json.dumps(listing))
+        self.write_source_file("rest/standard_schema/prerelease", json.dumps([]))
+        saved_url = self.hed_cache.DEFAULT_HED_LIST_VERSIONS_URL
+        self.hed_cache.DEFAULT_HED_LIST_VERSIONS_URL = Path(self.source, "rest", "standard_schema").as_uri()
+        self.addCleanup(setattr, self.hed_cache, "DEFAULT_HED_LIST_VERSIONS_URL", saved_url)
+
+    def check_not_downloaded(self):
+        self.assertIsNone(self.hed_cache.get_hed_version_path("8.7.0"))
+        self.assert_not_cached("HED8.7.0.xml")
+
+    def test_version_not_in_the_set_manifest(self):
+        self.hed_cache.set_manifest_url(self.write_source_file(MANIFEST_FILE, json.dumps(_manifest({}))))
+        self.check_not_downloaded()
+
+    def test_unreadable_set_manifest(self):
+        self.hed_cache.set_manifest_url(Path(self.source, "missing", MANIFEST_FILE).as_uri())
+        self.check_not_downloaded()
+
+    def test_unsupported_set_manifest(self):
+        self.hed_cache.set_manifest_url(self.write_source_file(MANIFEST_FILE, json.dumps(UNSUPPORTED_MANIFEST)))
+        self.check_not_downloaded()
+
+    def test_rest_listing_is_reachable(self):
+        """The control: the REST listing used above does answer, so the tests above are not vacuous."""
+        versions = self.hed_cache._get_hed_xml_versions_one_library(self.hed_cache.DEFAULT_HED_LIST_VERSIONS_URL)
+        self.assertEqual(list(versions[None]), ["8.7.0"])
+
+
 class TestCustomManifestHasNoRestFallback(_RestDownloadFixture):
     """A custom manifest that cannot be used ends the call; hed-standard's REST listings are not used."""
 
