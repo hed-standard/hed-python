@@ -121,9 +121,10 @@
 
 ## Deprecations
 
-Scheduled for removal in hedtools 2.0.0. They raise `DeprecationWarning` when given a value other than the default.
+Scheduled for removal in hedtools 2.0.0.
 
-- The `hed_base_urls`, `hed_library_urls` and `skip_folders` parameters of `cache_xml_versions` and `get_available_hed_versions` (listing schema versions by crawling GitHub's REST API): publish a `schema_versions.json` manifest and pass `manifest_url`. ([#1363](https://github.com/hed-standard/hed-python/issues/1363))
+- The `hed_base_urls`, `hed_library_urls` and `skip_folders` parameters of `cache_xml_versions` and `get_available_hed_versions` (listing schema versions by crawling GitHub's REST API): publish a `schema_versions.json` manifest and pass `manifest_url`. They raise `DeprecationWarning` when given a value other than the default. ([#1363](https://github.com/hed-standard/hed-python/issues/1363))
+- The module constants of `hed.schema.hed_cache` that serve only that REST crawl: `DEFAULT_HED_LIST_VERSIONS_URL`, `LIBRARY_HED_URL`, `DEFAULT_URL_LIST`, `DEFAULT_LIBRARY_URL_LIST`, `DEFAULT_SKIP_FOLDERS`, `hedxml_suffix` and `prerelease_suffix`. They were never exported from `hed.schema` and raise no warning. ([#1572](https://github.com/hed-standard/hed-python/issues/1572))
 
 # Release 1.3.0 October 23, 2026
 

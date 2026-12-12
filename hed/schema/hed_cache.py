@@ -34,17 +34,19 @@ HED_VERSION_FINAL = r"^[hH][eE][dD](_([a-z0-9]+)_)?(" + HED_VERSION + r")\.[xX][
 
 HED_XML_PREFIX = "HED"
 HED_XML_EXTENSION = ".xml"
-hedxml_suffix = "/hedxml"  # The suffix for schema and library schema at the given urls
-prerelease_suffix = "/prerelease"  # The prerelease schemas at the given URLs
 
-DEFAULT_HED_LIST_VERSIONS_URL = "https://api.github.com/repos/hed-standard/hed-schemas/contents/standard_schema"
-LIBRARY_HED_URL = "https://api.github.com/repos/hed-standard/hed-schemas/contents/library_schemas"
 LIBRARY_DATA_FILE = "library_data.json"
 LIBRARY_DATA_URL = "https://raw.githubusercontent.com/hed-standard/hed-schemas/main/library_data.json"
+
+# Deprecated: these constants serve only the GitHub REST API crawl, which is used when the
+# hed-standard manifest cannot be read or the deprecated hed_base_urls, hed_library_urls and
+# skip_folders parameters are given. They will be removed with it in hedtools 2.0.0 (issue #1572).
+hedxml_suffix = "/hedxml"  # The suffix for schema and library schema at the given urls
+prerelease_suffix = "/prerelease"  # The prerelease schemas at the given URLs
+DEFAULT_HED_LIST_VERSIONS_URL = "https://api.github.com/repos/hed-standard/hed-schemas/contents/standard_schema"
+LIBRARY_HED_URL = "https://api.github.com/repos/hed-standard/hed-schemas/contents/library_schemas"
 DEFAULT_URL_LIST = (DEFAULT_HED_LIST_VERSIONS_URL,)
 DEFAULT_LIBRARY_URL_LIST = (LIBRARY_HED_URL,)
-
-
 DEFAULT_SKIP_FOLDERS = ("deprecated",)
 
 # Short-lived listing cache used by get_available_hed_versions() - deliberately much shorter
