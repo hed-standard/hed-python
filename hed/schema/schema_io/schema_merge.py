@@ -166,6 +166,7 @@ def merge_group(spec: GroupSpec, load_partner: Callable[[str], HedSchema]) -> He
     for member, library in zip(spec.members, loaded, strict=True):
         if member is not spec.base:
             issues += merge_into(result, library)
+    issues += _extra_row_conflicts(loaded)
     if issues:
         raise HedFileError(
             HedExceptions.SCHEMA_LOAD_FAILED,
@@ -195,6 +196,87 @@ def merge_group(spec: GroupSpec, load_partner: Callable[[str], HedSchema]) -> He
             result.extras = _merge_extras(library.extras, result.extras)
     result.finalize_dictionaries()
     return result
+
+
+# The names of the extra sections in the specification (3.1.4.10), by their key in ``HedSchema.extras``.
+_EXTRA_SECTION_NAMES = {
+    df_constants.SOURCES_KEY: "Sources",
+    df_constants.PREFIXES_KEY: "Prefixes",
+    df_constants.EXTERNAL_ANNOTATION_KEY: "External annotations",
+}
+
+
+def _own_extra_rows(schema: HedSchema) -> dict:
+    """Return the rows of the extra sections that a library schema contributes, by section and key.
+
+    An unmerged file holds only its library's rows; in a merged file they are the rows marked with ``inLibrary``
+    (specification 3.1.2.2), and the other rows are its partner's.
+
+    Parameters:
+        schema (HedSchema): One loaded member of a merge group.
+
+    Returns:
+        dict: Section key -> {row key tuple: {column: value}}, without the ``in_library`` column.
+    """
+    rows = {}
+    for section_key, key_columns in df_constants.UNIQUE_EXTRAS_KEYS.items():
+        df = schema.extras.get(section_key)
+        if df is None or df.empty or not set(key_columns) <= set(df.columns):
+            continue
+        if schema.merged:
+            if df_constants.in_library not in df.columns:
+                continue
+            df = df[df[df_constants.in_library].fillna("").astype(str) != ""]
+        content_columns = [column for column in df.columns if column != df_constants.in_library]
+        section_rows = {}
+        for record in df[content_columns].fillna("").astype(str).to_dict("records"):
+            section_rows.setdefault(tuple(record[column] for column in key_columns), record)
+        if section_rows:
+            rows[section_key] = section_rows
+    return rows
+
+
+def _extra_row_conflicts(loaded: list[HedSchema]) -> list[dict]:
+    """Report rows of the extra sections that two library schemas of a merge group give different contents.
+
+    A row is identified by its key (``source``; ``prefix``; ``prefix`` and ``id``). Rows that libraries share with
+    the same key and the same contents are kept once, and the ``inLibrary`` mark is not compared; the same key
+    with other contents fails the load (specification 3.1.2.4, Appendix B SCHEMA_LOAD_FAILED e). A partner's rows
+    are not compared: a library that repeats one is a compliance error (SCHEMA_LIBRARY_INVALID h).
+
+    Parameters:
+        loaded (list[HedSchema]): The loaded members of the group, in order.
+
+    Returns:
+        list[dict]: One SCHEMA_LOAD_FAILED issue for each conflicting key.
+    """
+    issues = []
+    seen = {}  # section key -> {row key: (library name, contents)}
+    for schema in loaded:
+        if not schema.library:
+            continue
+        for section_key, section_rows in _own_extra_rows(schema).items():
+            earlier = seen.setdefault(section_key, {})
+            for row_key, contents in section_rows.items():
+                if row_key not in earlier:
+                    earlier[row_key] = (schema.library, contents)
+                    continue
+                other_library, other_contents = earlier[row_key]
+                differences = sorted(
+                    column
+                    for column in set(contents) | set(other_contents)
+                    if contents.get(column, "") != other_contents.get(column, "")
+                )
+                if differences:
+                    issues.append(
+                        _rule_issue(
+                            f"The {_EXTRA_SECTION_NAMES[section_key]} row {list(row_key)} of library '{schema.library}' has the same key as "
+                            f"the row of library '{other_library}' but different {', '.join(differences)}; rows of an "
+                            f"extra section with the same key must be identical within a merge group (specification "
+                            f"3.1.2.4, Appendix B SCHEMA_LOAD_FAILED e)."
+                        )
+                    )
+    return issues
 
 
 def _merge_extras(library_extras: dict, partner_extras: dict) -> dict:

@@ -10,6 +10,7 @@ from hed.errors import HedExceptions, HedFileError
 from hed.errors.error_types import SchemaErrors
 from hed.schema import HedKey, from_string, hed_cache, load_schema, load_schema_version
 from hed.schema.hed_schema_io import _load_schema_version
+from hed.schema.schema_io import df_constants
 from hed.schema.schema_io.schema_merge import resolve_group
 from hed.schema.schema_io.xml2schema import SchemaLoaderXML
 from tests.schema.schema_test_helpers import bundled_standard_path, make_xml_folder
@@ -284,6 +285,39 @@ class TestMergeGroups(unittest.TestCase):
         # The identical copy in the same class merges.
         merged = self._load(["testaux_1.0.0", "testclash_13.0.0"])
         self.assertIn("bigauxunit", merged.unit_classes["auxUnits"].units)
+
+    def test_identical_extra_rows_are_kept_once(self):
+        # Rows of the extra sections with the same key and contents in two libraries are kept once; inLibrary is
+        # not compared (spec 3.1.2.4).
+        for versions in (["testaux_1.2.0", "testclash_22.0.0"], ["testclash_22.0.0", "testaux_1.2.0"]):
+            merged = self._load(versions)
+            sources = merged.extras[df_constants.SOURCES_KEY]
+            self.assertEqual(list(sources[df_constants.source]).count("Testaux-source"), 1)
+            prefixes = merged.extras[df_constants.PREFIXES_KEY]
+            self.assertEqual(list(prefixes[df_constants.prefix]).count("tx:"), 1)
+
+    def test_extra_rows_with_the_same_key_and_other_contents_fail(self):
+        # Spec 3.1.2.4 and Appendix B SCHEMA_LOAD_FAILED e: a Sources, Prefixes or External annotations row with
+        # the key of another library's row must have the same contents.
+        for version, section, column in (
+            ("testclash_23.0.0", "Sources", "link"),
+            ("testclash_24.0.0", "Prefixes", "namespace"),
+            ("testclash_25.0.0", "External annotations", "iri"),
+        ):
+            with self.subTest(version=version):
+                error = self._assert_fails(["testaux_1.2.0", version])
+                self.assertEqual(len(error.issues), 1)
+                self.assertIn(f"The {section} row", error.issues[0]["message"])
+                self.assertIn(f"different {column}", error.issues[0]["message"])
+                self._assert_fails([version, "testaux_1.2.0"])
+                self._load(["testaux_1.2.0", f"cl:{version}"])
+
+    def test_rows_that_repeat_a_partner_row_are_not_compared(self):
+        # Only rows a library contributes are compared; lang 1.1.0 and score 2.1.0 repeat rows of their partner
+        # (a compliance error, SCHEMA_LIBRARY_INVALID h) and still load together.
+        bundled = os.path.dirname(bundled_standard_path("8.3.0"))
+        merged = load_schema_version(["lang_1.1.0", "score_2.1.0"], xml_folder=bundled)
+        self.assertTrue(merged.extras[df_constants.SOURCES_KEY] is not None)
 
     def test_shared_hierarchy_with_different_children(self):
         merged = self._load(["testconflict_2.0.0", "testclash_8.0.0"])
