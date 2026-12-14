@@ -13,6 +13,7 @@ import unittest
 
 from hed import HedString
 from hed.schema import hed_cache, load_schema, load_schema_version, set_cache_directory
+from hed.schema.hed_schema_entry import AttributeDict
 from hed.schema.hed_schema_io import _load_schema_version
 from hed.schema.schema_io import df_constants
 from tests.schema.schema_test_helpers import bundled_standard_path, make_xml_folder
@@ -69,6 +70,37 @@ class TestNameCase(unittest.TestCase):
     # Spelling kept by a merge group
 
     # Attribute and property names written with other capitalization
+
+    def test_attribute_dict_looks_up_without_case_and_keeps_the_stored_spelling(self):
+        attributes = AttributeDict({"SiUnit": True})
+        self.assertIn("SIUnit", attributes)
+        self.assertTrue(attributes.get("siunit"))
+        attributes["SIUNIT"] = False
+        self.assertEqual(list(attributes.items()), [("SiUnit", False)])
+        self.assertFalse(attributes.pop("siUnit"))
+        self.assertNotIn("SiUnit", attributes)
+
+    def test_si_unit_defined_with_other_capitalization(self):
+        schema = self._standard_with("HED_si.xml", "<name>SIUnit</name>", "<name>SiUnit</name>")
+        self.assertEqual(codes(schema, "Distance/3 km"), [])
+        self.assertTrue(schema.unit_classes.get("physicalLengthUnits").units["metre"].has_attribute("SIUnit"))
+
+    def test_annotation_property_defined_with_other_capitalization(self):
+        original = load_schema(bundled_standard_path("8.5.0"))
+        respelled = self._standard_with(
+            "HED_annotation.xml", "<name>annotationProperty</name>", "<name>AnnotationProperty</name>"
+        )
+        self.assertEqual(sorted(respelled.tags.inheritable_attributes), sorted(original.tags.inheritable_attributes))
+
+    def test_in_library_defined_with_other_capitalization_is_not_inherited(self):
+        respelled = self._standard_with("HED_inlibrary.xml", "<name>inLibrary</name>", "<name>InLibrary</name>")
+        self.assertNotIn("inlibrary", [name.casefold() for name in respelled.tags.inheritable_attributes])
+
+    def test_any_units_defined_with_other_capitalization(self):
+        schema = self._standard_with("HED_anyunits.xml", "<name>anyUnits</name>", "<name>AnyUnits</name>")
+        self.assertGreater(len(schema.tags.get("Quantity/#").unit_classes), 1)
+        self.assertEqual(codes(schema, "Quantity/3 ms"), [])
+        self.assertIsNone(HedString("Quantity/3", schema).tags()[0].default_unit)
 
     def test_in_library_on_an_extra_row_in_any_capitalization(self):
         row = (

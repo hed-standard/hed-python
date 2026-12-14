@@ -1347,10 +1347,14 @@ class SchemaValidator:
                     validators.extend(range_funcs)
 
         # Semantic validators
-        validators.extend(self._semantic_validators.get(attribute_name, []))
+        # Schema attribute names are case-insensitive (specification 3.1.5).
+        folded = attribute_name.casefold()
+        validators.extend(
+            next((funcs for name, funcs in self._semantic_validators.items() if name.casefold() == folded), [])
+        )
 
         # HedID validator
-        if attribute_name == HedKey.HedID:
+        if folded == HedKey.HedID.casefold():
             validators.append(self._id_validator.verify_tag_id)
 
         return validators

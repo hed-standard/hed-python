@@ -88,7 +88,9 @@ class TestNamesUsedInAnotherCase(unittest.TestCase):
         )
         entry = schema[HedSectionKey.Tags].get("Tag-one/#")
         self.assertTrue(entry.has_attribute("takesValue"))
-        self.assertNotIn("TakesValue", entry.attributes)
+        # The stored key is the defined spelling; lookups in any capitalization find it.
+        self.assertIn("takesValue", list(entry.attributes))
+        self.assertNotIn("TakesValue", list(entry.attributes))
 
     def test_unit_and_value_classes_written_in_another_case_are_valid(self):
         placeholder = "* # {takesValue, unitClass=TimeUnits, valueClass=NumericClass}"

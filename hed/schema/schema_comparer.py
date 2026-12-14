@@ -307,7 +307,9 @@ class SchemaComparer:
             return True
 
         def without_stamp(attributes):
-            return {key: value for key, value in (attributes or {}).items() if key != HedKey.InLibrary}
+            return {
+                key: value for key, value in (attributes or {}).items() if key.casefold() != HedKey.InLibrary.casefold()
+            }
 
         if entry1.name != entry2.name or (entry1.description or "") != (entry2.description or ""):
             return False
@@ -875,7 +877,7 @@ class SchemaComparer:
                     end_text = f"modified from {value1} to {value2}"
 
                 use_section_key = section_key
-                if key == HedKey.HedID:
+                if key.casefold() == HedKey.HedID.casefold():
                     use_section_key = self.HED_ID_SECTION
                 change_dict[use_section_key].append(
                     {

@@ -10,6 +10,79 @@ from hed.schema.hed_schema_constants import ANY_UNITS_CLASS, HedKey, HedSectionK
 from hed.schema.unit_plurals import unit_name_forms
 
 
+class AttributeDict(dict):
+    """The schema attribute or schema property values of an entry, looked up without regard to case.
+
+    Schema attribute and schema property names are case-insensitive (specification 3.1.5): a schema may define
+    ``SIUnit`` as ``SiUnit``, while the code asks for ``HedKey.SIUnit``. A key keeps the spelling it was stored
+    under; a lookup in another capitalization finds the same item, and storing under another capitalization
+    replaces that item's value.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__()
+        self._folded = {}
+        self.update(*args, **kwargs)
+
+    def __reduce__(self):
+        return AttributeDict, (dict(self),)
+
+    def _stored_key(self, key):
+        if dict.__contains__(self, key) or not isinstance(key, str):
+            return key
+        return self._folded.get(key.casefold(), key)
+
+    def __contains__(self, key):
+        return dict.__contains__(self, self._stored_key(key))
+
+    def __getitem__(self, key):
+        return dict.__getitem__(self, self._stored_key(key))
+
+    def get(self, key, default=None):
+        return dict.get(self, self._stored_key(key), default)
+
+    def __setitem__(self, key, value):
+        stored = self._stored_key(key)
+        dict.__setitem__(self, stored, value)
+        if isinstance(stored, str):
+            self._folded.setdefault(stored.casefold(), stored)
+
+    def __delitem__(self, key):
+        stored = self._stored_key(key)
+        dict.__delitem__(self, stored)
+        if isinstance(stored, str):
+            self._folded.pop(stored.casefold(), None)
+
+    def pop(self, key, *default):
+        stored = self._stored_key(key)
+        if isinstance(stored, str) and dict.__contains__(self, stored):
+            self._folded.pop(stored.casefold(), None)
+        return dict.pop(self, stored, *default)
+
+    def popitem(self):
+        key, value = dict.popitem(self)
+        if isinstance(key, str):
+            self._folded.pop(key.casefold(), None)
+        return key, value
+
+    def setdefault(self, key, default=None):
+        if key in self:
+            return self[key]
+        self[key] = default
+        return default
+
+    def update(self, *args, **kwargs):
+        for key, value in dict(*args, **kwargs).items():
+            self[key] = value
+
+    def clear(self):
+        dict.clear(self)
+        self._folded.clear()
+
+    def copy(self):
+        return AttributeDict(self)
+
+
 def parse_conversion_factor(text):
     """Parse a conversionFactor attribute value.
 
@@ -70,8 +143,9 @@ class HedSchemaEntry:
 
         """
         self.name = name
-        # key: property/attribute name, value = property value. Will often be a bool
-        self.attributes = {}
+        # key: property/attribute name, value = property value. Will often be a bool. Looked up without regard to
+        # case (specification 3.1.5).
+        self.attributes = AttributeDict()
         self.description = None
         self._section = section
 
@@ -128,7 +202,7 @@ class HedSchemaEntry:
                         self._unknown_attributes[defined.name] = self._unknown_attributes.pop(name)
                     name = defined.name
             renamed[name] = value
-        self.attributes = renamed
+        self.attributes = AttributeDict(renamed)
 
     def has_attribute(self, attribute, return_value=False) -> bool | Any:
         """Checks for the existence of an attribute in this entry.
@@ -628,11 +702,13 @@ class HedTagEntry(HedSchemaEntry):
     def _finalize_takes_value_tag(self, schema):
         if self.name.endswith("/#"):
             self.unit_classes = self._finalize_classes(schema, HedKey.UnitClass, HedSectionKey.UnitClasses)
-            if ANY_UNITS_CLASS in self.unit_classes:
+            # Unit class names are case-insensitive (specification 3.1.5), so anyUnits may be defined as AnyUnits.
+            any_units = ANY_UNITS_CLASS.casefold()
+            if any(name.casefold() == any_units for name in self.unit_classes):
                 # unitClass=anyUnits (specification 4.0.0): the placeholder accepts a unit from every unit class
                 # of the schema, so it resolves units against all of them. The attribute itself is unchanged.
                 self.unit_classes = {
-                    name: entry for name, entry in schema.unit_classes.items() if name != ANY_UNITS_CLASS
+                    name: entry for name, entry in schema.unit_classes.items() if name.casefold() != any_units
                 }
             self.value_classes = self._finalize_classes(schema, HedKey.ValueClass, HedSectionKey.ValueClasses)
 

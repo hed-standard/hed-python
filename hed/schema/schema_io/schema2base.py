@@ -250,7 +250,8 @@ class Schema2Base:
         return False
 
     def _attribute_disallowed(self, attribute):
-        return self._strip_out_in_library and attribute == HedKey.InLibrary
+        # Schema attribute names are case-insensitive (specification 3.1.5).
+        return self._strip_out_in_library and attribute.casefold() == HedKey.InLibrary.casefold()
 
     def _get_merged_extras(self, extras_key):
         """Get extras, merging base schema extras when saving merged library schema.

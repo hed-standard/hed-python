@@ -333,7 +333,8 @@ class HedSchemaTagSection(HedSchemaSection):
             self.inheritable_attributes = [
                 name
                 for name, value in attribute_section.items()
-                if not value.has_attribute(HedKey.AnnotationProperty) and name != HedKey.InLibrary
+                # Schema attribute names are case-insensitive (specification 3.1.5).
+                if not value.has_attribute(HedKey.AnnotationProperty) and name.casefold() != HedKey.InLibrary.casefold()
             ]
         else:
             self.inheritable_attributes = [

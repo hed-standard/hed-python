@@ -114,7 +114,7 @@ def item_exists_check(hed_schema, tag_entry, attribute_name, section_key) -> lis
         if not item_entry:
             # A rooted value that names no tag is SCHEMA_LIBRARY_INVALID, which the schema loader reports
             # (specification Appendix B, SCHEMA_LIBRARY_INVALID f); it is not reported a second time here.
-            if attribute_name == HedKey.Rooted:
+            if attribute_name.casefold() == HedKey.Rooted.casefold():
                 continue
             issues += ErrorHandler.format_error(
                 SchemaAttributeErrors.SCHEMA_GENERIC_ATTRIBUTE_VALUE_INVALID, tag_entry.name, item, attribute_name

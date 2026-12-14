@@ -590,7 +590,9 @@ class HedTag:
             HED 8.4.0 still returns its own uV entry rather than V.
         """
         # todo: Make this cached
-        if self._schema_entry and self._schema_entry.attributes.get(HedKey.UnitClass) == ANY_UNITS_CLASS:
+        unit_class_value = self._schema_entry.attributes.get(HedKey.UnitClass) if self._schema_entry else None
+        # Unit class names are case-insensitive (specification 3.1.5).
+        if isinstance(unit_class_value, str) and unit_class_value.casefold() == ANY_UNITS_CLASS.casefold():
             # unitClass=anyUnits: a value without a unit is valid but has no default unit (specification 4.0.0).
             return None
         unit_classes = self.unit_classes.values()

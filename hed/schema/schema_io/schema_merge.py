@@ -49,8 +49,12 @@ _SIMPLE_SECTIONS = (
     HedSectionKey.UnitModifiers,
 )
 
-# Attributes a shared element may differ in (spec 3.1.2.4 element compatibility).
-_NOT_COMPARED = (HedKey.InLibrary, HedKey.HedID)
+# Attributes a shared element may differ in (spec 3.1.2.4 element compatibility), casefolded: schema attribute
+# names are case-insensitive (spec 3.1.5).
+_NOT_COMPARED = (HedKey.InLibrary.casefold(), HedKey.HedID.casefold())
+
+# Attributes whose values are names of case-insensitive elements (unit classes and value classes, spec 3.1.5).
+_CASE_INSENSITIVE_VALUES = (HedKey.UnitClass.casefold(), HedKey.ValueClass.casefold())
 
 
 @dataclass
@@ -361,11 +365,34 @@ def element_differences(existing: HedSchemaEntry, entry: HedSchemaEntry) -> list
     differences = []
     if (existing.description or "") != (entry.description or ""):
         differences.append("description differs")
-    left = {k: v for k, v in existing.attributes.items() if k not in _NOT_COMPARED}
-    right = {k: v for k, v in entry.attributes.items() if k not in _NOT_COMPARED}
+    left = _compared_attributes(existing)
+    right = _compared_attributes(entry)
     if not HedSchemaEntry._compare_attributes_no_order(left, right):
         differences.append(f"attributes differ ({left} vs {right})")
     return differences
+
+
+def _compared_attributes(entry: HedSchemaEntry) -> dict:
+    """Return the attributes of an entry as compared between two declarations, with casefolded names.
+
+    Schema attribute names are case-insensitive, and so are the unit class and value class names that are the
+    values of ``unitClass`` and ``valueClass`` (spec 3.1.5); ``inLibrary`` and ``hedId`` are left out.
+
+    Parameters:
+        entry (HedSchemaEntry): One declaration.
+
+    Returns:
+        dict: Casefolded attribute name -> value.
+    """
+    compared = {}
+    for name, value in entry.attributes.items():
+        key = name.casefold()
+        if key in _NOT_COMPARED:
+            continue
+        if key in _CASE_INSENSITIVE_VALUES and isinstance(value, str):
+            value = value.casefold()
+        compared[key] = value
+    return compared
 
 
 # ---------------------------------------------------------------------------
