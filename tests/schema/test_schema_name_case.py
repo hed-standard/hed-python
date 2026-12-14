@@ -14,6 +14,7 @@ import unittest
 from hed import HedString
 from hed.schema import hed_cache, load_schema, load_schema_version, set_cache_directory
 from hed.schema.hed_schema_io import _load_schema_version
+from hed.schema.schema_io import df_constants
 from tests.schema.schema_test_helpers import bundled_standard_path, make_xml_folder
 
 FIXTURE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../data/schema_tests/merge_group_tests"))
@@ -68,6 +69,22 @@ class TestNameCase(unittest.TestCase):
     # Spelling kept by a merge group
 
     # Attribute and property names written with other capitalization
+
+    def test_in_library_on_an_extra_row_in_any_capitalization(self):
+        row = (
+            "<schemaSource><name>Probe-source</name><link>https://example.org/probe</link>"
+            "<attribute><name>InLibrary</name><value>testaux</value></attribute></schemaSource>"
+        )
+        text = self.testaux_merged_text
+        text = (
+            text.replace("<schemaSources/>", f"<schemaSources>{row}</schemaSources>")
+            if "<schemaSources/>" in text
+            else text.replace("</schemaSources>", f"{row}</schemaSources>", 1)
+        )
+        schema = load_schema(write(self.work, "HED_testaux_1.0.0.xml", text))
+        sources = schema.get_extras(df_constants.SOURCES_KEY)
+        probe = sources[sources[df_constants.source] == "Probe-source"]
+        self.assertEqual(list(probe[df_constants.in_library]), ["testaux"])
 
     # The unmerged header attribute
 

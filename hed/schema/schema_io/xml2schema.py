@@ -125,7 +125,8 @@ class SchemaLoaderXML(SchemaLoader):
         """
         for attr_el in element.findall(xml_constants.ATTRIBUTE_ELEMENT):
             name_el = attr_el.find(xml_constants.NAME_ELEMENT)
-            if name_el is not None and name_el.text == xml_constants.IN_LIBRARY_ELEMENT:
+            # Schema attribute names are case-insensitive (specification 3.1.5).
+            if name_el is not None and (name_el.text or "").casefold() == xml_constants.IN_LIBRARY_ELEMENT.casefold():
                 val_el = attr_el.find(xml_constants.VALUE_ELEMENT)
                 return val_el.text if val_el is not None and val_el.text else ""
         return ""
