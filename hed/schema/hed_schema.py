@@ -183,10 +183,13 @@ class HedSchema(HedSchemaBase):
     def merged(self) -> bool:
         """Returns if this schema was loaded from a merged file.
 
+        The unmerged header attribute is a boolean whose value is case-insensitive (specification 3.1.2.2):
+        only ``true`` in any capitalization marks an unmerged file, so ``unmerged="false"`` is a merged one.
+
         Returns:
             bool: True if file was loaded from a merged file.
         """
-        return not self.header_attributes.get(UNMERGED_ATTRIBUTE, "")
+        return str(self.header_attributes.get(UNMERGED_ATTRIBUTE, "")).casefold() != "true"
 
     @property
     def tags(self) -> HedSchemaTagSection:
