@@ -1,5 +1,6 @@
 """Enumeration constants and string literals used throughout HED schema loading and validation."""
 
+import functools
 from enum import Enum
 
 
@@ -62,6 +63,7 @@ class HedKey:
     AllowedCharacter = "allowedCharacter"
 
     # Node attributes
+    Annotation = "annotation"
     InLibrary = "inLibrary"
     HedID = "hedId"
 
@@ -120,3 +122,67 @@ valid_header_attributes = {
 # The pseudo unit class that lets a placeholder accept a unit from any unit class of the schema
 # (specification 4.0.0, HED 8.5.0). It lists no units and has no defaultUnits.
 ANY_UNITS_CLASS = "anyUnits"
+
+
+@functools.cache
+def _code_spellings() -> dict:
+    """Return, for each section whose names the code knows, a map from casefolded name to the code's spelling.
+
+    Schema attribute, schema property, unit class and value class names are case-insensitive (specification
+    3.1.5). The code asks for these names in one spelling, so a loader stores them in that spelling: the
+    attribute and property names of ``HedKey`` and ``HedKeyOld``, the unit class ``anyUnits``, and the value
+    classes that ``character_sets.json`` gives rules for.
+    """
+    # Imported here: hed.validator imports hed.schema.
+    from hed.validator.util.character_sets import CharacterSets
+
+    attribute_names = {
+        value.casefold(): value
+        for names in (HedKey, HedKeyOld)
+        for key, value in vars(names).items()
+        if not key.startswith("_") and isinstance(value, str)
+    }
+    character_sets = CharacterSets.load()
+    value_class_names = [*character_sets.value_class_defaults, *character_sets.value_class_words]
+    return {
+        HedSectionKey.Attributes: attribute_names,
+        HedSectionKey.Properties: attribute_names,
+        HedSectionKey.UnitClasses: {ANY_UNITS_CLASS.casefold(): ANY_UNITS_CLASS},
+        HedSectionKey.ValueClasses: {name.casefold(): name for name in value_class_names},
+    }
+
+
+def code_spelling(name, section_key):
+    """Return a schema name in the spelling the code uses, or unchanged if the code does not know it.
+
+    Parameters:
+        name (str): A schema attribute, schema property, unit class or value class name, in any capitalization.
+        section_key (HedSectionKey): The section that defines the name: ``Attributes`` for a schema attribute
+            and ``Properties`` for a schema property (both spellings come from ``HedKey``).
+
+    Returns:
+        str: The code's spelling of ``name`` (``numericClass`` for ``NumericClass``), or ``name`` itself.
+    """
+    if not isinstance(name, str):
+        return name
+    return _code_spellings().get(section_key, {}).get(name.casefold(), name)
+
+
+@functools.cache
+def _attribute_code_spellings() -> frozenset:
+    return frozenset(_code_spellings()[HedSectionKey.Attributes].values())
+
+
+def is_code_spelling(name) -> bool:
+    """Return True if ``name`` is a schema attribute or schema property name exactly as the code spells it.
+
+    Such a name is always stored in that spelling (see :func:`code_spelling`), so an exact lookup of it is
+    complete.
+
+    Parameters:
+        name (str): The name to test.
+
+    Returns:
+        bool: True for ``takesValue``, False for ``TakesValue`` and for names the code does not know.
+    """
+    return name in _attribute_code_spellings()

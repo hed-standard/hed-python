@@ -319,6 +319,85 @@ class TestMergeGroups(unittest.TestCase):
         merged = load_schema_version(["lang_1.1.0", "score_2.1.0"], xml_folder=bundled)
         self.assertTrue(merged.extras[df_constants.SOURCES_KEY] is not None)
 
+    def test_identical_extra_rows_name_every_library(self):
+        # A row kept once names each library that contributes it (spec 3.1.2.4), in either file form.
+        folder = make_xml_folder(["8.5.0"], [(os.path.join(FIXTURE_DIR, "HED_testclash_22.0.0.xml"), "")])
+        try:
+            testaux = load_schema(os.path.join(FIXTURE_DIR, "HED_testaux_1.2.0.xml"), xml_folder=folder)
+            for testaux_text in (None, testaux.get_as_xml_string(save_merged=True)):
+                if testaux_text is None:
+                    shutil.copy(os.path.join(FIXTURE_DIR, "HED_testaux_1.2.0.xml"), folder)
+                else:
+                    with open(os.path.join(folder, "HED_testaux_1.2.0.xml"), "w", encoding="utf-8") as f:
+                        f.write(testaux_text)
+                for versions in (["testaux_1.2.0", "testclash_22.0.0"], ["testclash_22.0.0", "testaux_1.2.0"]):
+                    _load_schema_version.cache_clear()
+                    merged = load_schema_version(versions, xml_folder=folder)
+                    sources = merged.extras[df_constants.SOURCES_KEY]
+                    marks = list(sources[sources[df_constants.source] == "Testaux-source"][df_constants.in_library])
+                    self.assertEqual(len(marks), 1, versions)
+                    self.assertEqual(set(marks[0].split(",")), {"testaux", "testclash"}, versions)
+        finally:
+            _load_schema_version.cache_clear()
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def test_library_rows_with_a_partner_key_keep_the_partner_row(self):
+        # Libraries that repeat the key of a partner row with other contents still load together, in both file
+        # forms; the partner's row is kept and the repeat is a compliance error (spec 3.1.1.2, Appendix B
+        # SCHEMA_LIBRARY_INVALID h).
+        def unmerged_text(library):
+            return (
+                f'<?xml version="1.0" ?>\n<HED version="1.0.0" library="{library}" withStandard="8.5.0" '
+                f'unmerged="True"><prologue>Probe.</prologue><schema><node><name>Probe-{library}</name>'
+                "<description>Probe.</description></node></schema><unitClassDefinitions/><unitModifierDefinitions/>"
+                "<valueClassDefinitions/><schemaAttributeDefinitions/><propertyDefinitions/><epilogue>Probe.</epilogue>"
+                f"<schemaSources><schemaSource><name>Original</name><link>https://{library}.example</link>"
+                "<description>Probe source.</description></schemaSource></schemaSources></HED>\n"
+            )
+
+        def merged_text(library):
+            # The merged form of the library without the repeated row, with a marked repeat added after the
+            # partner's rows; a merged save would not write it, since the loader drops it.
+            plain = unmerged_text(library).replace("<schemaSources>", "<!--").replace("</schemaSources>", "-->")
+            path = os.path.join(folder, f"plain_{library}.xml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(plain)
+            text = load_schema(path, xml_folder=folder).get_as_xml_string(save_merged=True)
+            repeat = (
+                f"<schemaSource><name>Original</name><link>https://{library}.example</link>"
+                "<description>Probe source.</description><attribute><name>inLibrary</name>"
+                f"<value>{library}</value></attribute></schemaSource></schemaSources>"
+            )
+            self.assertEqual(text.count("</schemaSources>"), 1)
+            return text.replace("</schemaSources>", repeat)
+
+        folder = make_xml_folder(["8.5.0"])
+        partner = load_schema(bundled_standard_path("8.5.0")).extras[df_constants.SOURCES_KEY]
+        partner_link = list(partner[partner[df_constants.source] == "Original"][df_constants.link])
+        try:
+            for forms in (
+                ("unmerged", "unmerged"),
+                ("merged", "merged"),
+                ("unmerged", "merged"),
+                ("merged", "unmerged"),
+            ):
+                for library, form in zip(("probea", "probeb"), forms, strict=True):
+                    text = unmerged_text(library) if form == "unmerged" else merged_text(library)
+                    with open(os.path.join(folder, f"HED_{library}_1.0.0.xml"), "w", encoding="utf-8") as f:
+                        f.write(text)
+                _load_schema_version.cache_clear()
+                loaded = load_schema_version(["probea_1.0.0", "probeb_1.0.0"], xml_folder=folder)
+                sources = loaded.extras[df_constants.SOURCES_KEY]
+                original = sources[sources[df_constants.source] == "Original"]
+                self.assertEqual(list(original[df_constants.link]), partner_link, forms)
+                self.assertEqual(list(original[df_constants.in_library]), [""], forms)
+                if "unmerged" in forms:
+                    codes = [issue["code"] for issue in loaded.check_compliance()]
+                    self.assertIn(SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY, codes, forms)
+        finally:
+            _load_schema_version.cache_clear()
+            shutil.rmtree(folder, ignore_errors=True)
+
     def test_shared_hierarchy_with_different_children(self):
         merged = self._load(["testconflict_2.0.0", "testclash_8.0.0"])
         rooted = merged.get_tag_entry("Event/Rooted-tag")
@@ -357,10 +436,9 @@ class TestMergeGroups(unittest.TestCase):
 
     # Load order
     def test_merged_member_is_the_base(self):
-        # Save one library in merged form; a group that lists it before any unmerged library builds on that
-        # file rather than on a separate copy of the standard. When an unmerged library is listed first, the
-        # group builds on the partner, so the members are merged in listing order (spec 3.1.2.4: a name written
-        # with different capitalization keeps the spelling of the first schema listed).
+        # Save one library in merged form; a group that lists it builds on that file rather than on a separate
+        # copy of the standard, wherever it is listed. The members stay in listing order, which decides the
+        # spelling of a name written with different capitalization (spec 3.1.2.4).
         folder = tempfile.mkdtemp()
         try:
             merged_path = os.path.join(folder, "HED_testconflict_2.0.0.xml")
@@ -373,7 +451,7 @@ class TestMergeGroups(unittest.TestCase):
             self.assertIs(spec.base, merged_loader)
             self.assertEqual([m.schema.library for m in spec.members], ["testconflict", "testclash"])
             spec = resolve_group([unmerged_loader, merged_loader])
-            self.assertIsNone(spec.base)
+            self.assertIs(spec.base, merged_loader)
             self.assertEqual([m.schema.library for m in spec.members], ["testclash", "testconflict"])
             for versions in (["testclash_8.0.0", "testconflict_2.0.0"], ["testconflict_2.0.0", "testclash_8.0.0"]):
                 _load_schema_version.cache_clear()

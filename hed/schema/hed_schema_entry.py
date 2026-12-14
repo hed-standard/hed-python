@@ -6,81 +6,8 @@ import itertools
 import math
 from typing import Any
 
-from hed.schema.hed_schema_constants import ANY_UNITS_CLASS, HedKey, HedSectionKey
+from hed.schema.hed_schema_constants import ANY_UNITS_CLASS, HedKey, HedSectionKey, code_spelling, is_code_spelling
 from hed.schema.unit_plurals import unit_name_forms
-
-
-class AttributeDict(dict):
-    """The schema attribute or schema property values of an entry, looked up without regard to case.
-
-    Schema attribute and schema property names are case-insensitive (specification 3.1.5): a schema may define
-    ``SIUnit`` as ``SiUnit``, while the code asks for ``HedKey.SIUnit``. A key keeps the spelling it was stored
-    under; a lookup in another capitalization finds the same item, and storing under another capitalization
-    replaces that item's value.
-    """
-
-    def __init__(self, *args, **kwargs):
-        super().__init__()
-        self._folded = {}
-        self.update(*args, **kwargs)
-
-    def __reduce__(self):
-        return AttributeDict, (dict(self),)
-
-    def _stored_key(self, key):
-        if dict.__contains__(self, key) or not isinstance(key, str):
-            return key
-        return self._folded.get(key.casefold(), key)
-
-    def __contains__(self, key):
-        return dict.__contains__(self, self._stored_key(key))
-
-    def __getitem__(self, key):
-        return dict.__getitem__(self, self._stored_key(key))
-
-    def get(self, key, default=None):
-        return dict.get(self, self._stored_key(key), default)
-
-    def __setitem__(self, key, value):
-        stored = self._stored_key(key)
-        dict.__setitem__(self, stored, value)
-        if isinstance(stored, str):
-            self._folded.setdefault(stored.casefold(), stored)
-
-    def __delitem__(self, key):
-        stored = self._stored_key(key)
-        dict.__delitem__(self, stored)
-        if isinstance(stored, str):
-            self._folded.pop(stored.casefold(), None)
-
-    def pop(self, key, *default):
-        stored = self._stored_key(key)
-        if isinstance(stored, str) and dict.__contains__(self, stored):
-            self._folded.pop(stored.casefold(), None)
-        return dict.pop(self, stored, *default)
-
-    def popitem(self):
-        key, value = dict.popitem(self)
-        if isinstance(key, str):
-            self._folded.pop(key.casefold(), None)
-        return key, value
-
-    def setdefault(self, key, default=None):
-        if key in self:
-            return self[key]
-        self[key] = default
-        return default
-
-    def update(self, *args, **kwargs):
-        for key, value in dict(*args, **kwargs).items():
-            self[key] = value
-
-    def clear(self):
-        dict.clear(self)
-        self._folded.clear()
-
-    def copy(self):
-        return AttributeDict(self)
 
 
 def parse_conversion_factor(text):
@@ -143,9 +70,9 @@ class HedSchemaEntry:
 
         """
         self.name = name
-        # key: property/attribute name, value = property value. Will often be a bool. Looked up without regard to
-        # case (specification 3.1.5).
-        self.attributes = AttributeDict()
+        # key: property/attribute name, value = property value. Will often be a bool. A name the code knows is
+        # stored in the code's spelling, any other in the spelling of its definition (specification 3.1.5).
+        self.attributes = {}
         self.description = None
         self._section = section
 
@@ -201,8 +128,24 @@ class HedSchemaEntry:
                     if self._unknown_attributes and name in self._unknown_attributes:
                         self._unknown_attributes[defined.name] = self._unknown_attributes.pop(name)
                     name = defined.name
+            existing = renamed.get(name)
+            if isinstance(existing, str) and isinstance(value, str):
+                # The same attribute written in two cases: both values are kept.
+                value = f"{existing},{value}"
             renamed[name] = value
-        self.attributes = AttributeDict(renamed)
+        self.attributes = renamed
+
+    @staticmethod
+    def _stored_name(attributes, attribute):
+        """Return the key under which ``attributes`` stores ``attribute``, matched without regard to case.
+
+        Known names are stored in the code's spelling, so a lookup in that spelling is exact. Any other name may
+        be asked for in any case (specification 3.1.5).
+        """
+        if attribute in attributes or not isinstance(attribute, str) or is_code_spelling(attribute):
+            return attribute
+        folded = attribute.casefold()
+        return next((name for name in attributes if name.casefold() == folded), attribute)
 
     def has_attribute(self, attribute, return_value=False) -> bool | Any:
         """Checks for the existence of an attribute in this entry.
@@ -219,6 +162,7 @@ class HedSchemaEntry:
         Notes:
             - The existence of an attribute does not guarantee its validity.
         """
+        attribute = self._stored_name(self.attributes, attribute)
         if return_value:
             return self.attributes.get(attribute, None)
         else:
@@ -253,6 +197,10 @@ class HedSchemaEntry:
         """
         if not attribute_value:
             return
+
+        # Attribute and property names are case-insensitive (specification 3.1.5): a name the code knows is stored
+        # in the code's spelling, whatever case the file wrote it in. HedKey holds both kinds of name.
+        attribute = code_spelling(attribute, HedSectionKey.Attributes)
 
         # todo: remove this patch and redo the code
         # This check doesn't need to be done if the schema is valid.
@@ -592,7 +540,7 @@ class HedTagEntry(HedSchemaEntry):
         Notes:
             - The existence of an attribute does not guarantee its validity.
         """
-        val = self.inherited_attributes.get(attribute)
+        val = self.inherited_attributes.get(self._stored_name(self.inherited_attributes, attribute))
         if not return_value:
             val = val is not None
         return val
@@ -688,6 +636,28 @@ class HedTagEntry(HedSchemaEntry):
         parent_name, _, child_name = self.name.rpartition("/")
         return parent_name
 
+    def _use_defined_class_names(self, schema):
+        """Write the unitClass and valueClass values in the spelling of the classes they name.
+
+        Unit class and value class names are case-insensitive (specification 3.1.5), so unitClass=TimeUnits names
+        the class defined as timeUnits; the value is stored as timeUnits. A name that matches no class is kept.
+
+        Parameters:
+            schema (HedSchema): The schema that defines the classes.
+        """
+        for attribute_key, section_key in (
+            (HedKey.UnitClass, HedSectionKey.UnitClasses),
+            (HedKey.ValueClass, HedSectionKey.ValueClasses),
+        ):
+            value = self.attributes.get(attribute_key)
+            if not isinstance(value, str):
+                continue
+            names = []
+            for name in value.split(","):
+                entry = schema._get_tag_entry(name, section_key)
+                names.append(entry.name if entry else name)
+            self.attributes[attribute_key] = ",".join(names)
+
     def _finalize_classes(self, schema, attribute_key, section_key):
         result = {}
         if attribute_key in self.attributes:
@@ -740,5 +710,6 @@ class HedTagEntry(HedSchemaEntry):
         self.takes_value_child_entry = schema._get_tag_entry(self.name + "/#")
         self.tag_terms = tuple(self.long_tag_name.casefold().split("/"))
 
+        self._use_defined_class_names(schema)
         self._finalize_inherited_attributes()
         self._finalize_takes_value_tag(schema)

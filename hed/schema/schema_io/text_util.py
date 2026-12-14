@@ -39,6 +39,28 @@ def _validate_attribute_string(attribute_string):
     raise ValueError(f'Malformed attribute {attribute_string}. Valid formatting is: attribute, or attribute="value"')
 
 
+def add_attribute_value(attributes, name, value):
+    """Add one value of a schema attribute to the attributes of an element, combining repeated names.
+
+    An element may list the same attribute more than once, in one case or in several: schema attribute and
+    schema property names are case-insensitive (specification 3.1.5). All the values are kept: the values of a
+    repeated attribute are joined with commas under the first spelling, so ``relatedTag=Event`` and
+    ``RelatedTag=Action`` give ``relatedTag`` the value ``Event,Action``.
+
+    Parameters:
+        attributes (dict): The attributes found so far, changed in place.
+        name (str): The attribute name as written.
+        value (str or bool): The value, or True for an attribute written without one.
+    """
+    folded = name.casefold()
+    stored = next((key for key in attributes if key.casefold() == folded), None)
+    if stored is None:
+        attributes[name] = value
+    elif isinstance(value, str):
+        existing = attributes[stored]
+        attributes[stored] = f"{existing},{value}" if isinstance(existing, str) else value
+
+
 def parse_attribute_string(attr_string):
     """Parse attributes for a single element into a dict.
 
@@ -59,13 +81,8 @@ def parse_attribute_string(attr_string):
             # Raises error on very invalid
             _validate_attribute_string(attribute)
             split_attribute = attribute.split("=")
-            if len(split_attribute) == 1:
-                final_attributes[split_attribute[0]] = True
-            else:
-                if split_attribute[0] in final_attributes:
-                    final_attributes[split_attribute[0]] += "," + split_attribute[1]
-                else:
-                    final_attributes[split_attribute[0]] = split_attribute[1]
+            value = True if len(split_attribute) == 1 else split_attribute[1]
+            add_attribute_value(final_attributes, split_attribute[0], value)
         return final_attributes
     elif attr_string == "":
         return {}

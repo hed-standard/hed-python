@@ -1,6 +1,6 @@
 """Ordered collections of schema entries representing a single section of the HED vocabulary."""
 
-from hed.schema.hed_schema_constants import HedKey, HedKeyOld, HedSectionKey
+from hed.schema.hed_schema_constants import HedKey, HedKeyOld, HedSectionKey, code_spelling
 from hed.schema.hed_schema_entry import HedSchemaEntry, HedTagEntry, UnitClassEntry, UnitEntry
 
 entries_by_section = {
@@ -64,6 +64,8 @@ class HedSchemaSection:
         self._name_index = {}
         self._section_key = section_key
         self.case_sensitive = case_sensitive
+        # {name as stored: name as the file wrote it}, for the names given the code's spelling on loading.
+        self.file_spellings = {}
 
         # Points to the entries in attributes
         self.valid_attributes = {}
@@ -95,6 +97,13 @@ class HedSchemaSection:
         return self._duplicate_names
 
     def _create_tag_entry(self, name):
+        # A name the code knows is stored in the code's spelling, so that every later lookup of it, exact or
+        # not, finds it: case-insensitive names written in another case are the same name (specification 3.1.5).
+        if not self.case_sensitive:
+            stored = code_spelling(name, self._section_key)
+            if stored != name:
+                self.file_spellings[stored] = name
+            name = stored
         new_entry = self._section_entry(name, self)
         return new_entry
 
@@ -195,6 +204,26 @@ class HedSchemaSection:
 
     def __bool__(self):
         return bool(self.all_names)
+
+    def _respell(self, spellings):
+        """Rename entries of a case-insensitive section to the spellings given for their names.
+
+        Parameters:
+            spellings (dict): Casefolded name -> spelling; an entry whose name is not in it keeps its name.
+        """
+        if self.case_sensitive or not spellings:
+            return
+        renamed = {}
+        for entry in self.all_entries:
+            spelling = spellings.get(entry.name.casefold())
+            if spelling is not None and spelling != entry.name:
+                renamed[entry.name] = spelling
+                entry.name = spelling
+        if not renamed:
+            return
+        self.all_names = {renamed.get(name, name): entry for name, entry in self.all_names.items()}
+        self._duplicate_names = {renamed.get(name, name): dups for name, dups in self._duplicate_names.items()}
+        self._attribute_cache = {}
 
     def _finalize_section(self, hed_schema):
         for entry in self.all_entries:

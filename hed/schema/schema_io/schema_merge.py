@@ -26,6 +26,8 @@ import functools
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+import pandas as pd
+
 from hed.errors.exceptions import HedExceptions, HedFileError
 from hed.schema.hed_schema import HedSchema
 from hed.schema.hed_schema_constants import (
@@ -53,8 +55,16 @@ _SIMPLE_SECTIONS = (
 # names are case-insensitive (spec 3.1.5).
 _NOT_COMPARED = (HedKey.InLibrary.casefold(), HedKey.HedID.casefold())
 
-# Attributes whose values are names of case-insensitive elements (unit classes and value classes, spec 3.1.5).
-_CASE_INSENSITIVE_VALUES = (HedKey.UnitClass.casefold(), HedKey.ValueClass.casefold())
+# Attributes whose values are names of case-insensitive elements (spec 3.1.5): unit classes, value classes and tags.
+# Any other attribute whose definition has tagRange, unitClassRange or valueClassRange is treated the same way.
+_CASE_INSENSITIVE_VALUES = (
+    HedKey.UnitClass.casefold(),
+    HedKey.ValueClass.casefold(),
+    HedKey.RelatedTag.casefold(),
+    HedKey.SuggestedTag.casefold(),
+    HedKey.Rooted.casefold(),
+)
+_NAME_RANGES = (HedKey.TagRange, HedKey.UnitClassRange, HedKey.ValueClassRange)
 
 
 @dataclass
@@ -126,19 +136,20 @@ def resolve_group(loaders: list[SchemaLoader], name: str = "") -> GroupSpec:
     if not libraries:
         # Only (identical) standards, or nothing partnered: the single remaining schema is the result.
         return GroupSpec(partner=partner, members=[], base=members[0], name=name)
+    # A merged file holds the whole standard, so the first one serves as the base and the partner is not loaded as a
+    # file of its own, wherever it is listed. The spelling of a name written with different capitalization in two
+    # schemas does not depend on the base: merge_group applies the first listed spelling afterwards (spec 3.1.2.4).
     base = next((loader for loader in libraries if loader.schema.merged), None)
-    # A merged file holds the whole standard, so it can serve as the base without loading the partner. It does so
-    # only when no unmerged library is listed before it: the members are merged in listing order, so a name written
-    # with different capitalization keeps the spelling of the first schema listed (specification 3.1.2.4). An
-    # unmerged library needs its partner loaded anyway.
-    if base is not None and any(not loader.schema.merged for loader in libraries[: libraries.index(base)]):
-        base = None
     if not partner:
         base = libraries[0]  # a single unpartnered library
     return GroupSpec(partner=partner, members=libraries, base=base, name=name)
 
 
-def merge_group(spec: GroupSpec, load_partner: Callable[[str], HedSchema]) -> HedSchema:
+def merge_group(
+    spec: GroupSpec,
+    load_partner: Callable[[str], HedSchema],
+    local_partner: Callable[[str], HedSchema | None] | None = None,
+) -> HedSchema:
     """Execute a load plan: parse the members and combine them into one finished schema.
 
     Parameters:
@@ -146,6 +157,10 @@ def merge_group(spec: GroupSpec, load_partner: Callable[[str], HedSchema]) -> He
         load_partner (Callable[[str], HedSchema]): Returns the shared, cached standard schema for a
             version string; used only when ``spec.base`` is None. The result is deep-copied, never
             modified.
+        local_partner (Callable[[str], HedSchema | None] or None): Returns the standard schema for a version
+            string if it is on this machine, else None, and never downloads. It gives the spelling of the
+            standard tags in a merged library file (see :func:`use_standard_spelling`); None uses only the
+            reserved tag names.
 
     Returns:
         HedSchema: A finished, finalized schema.
@@ -173,11 +188,20 @@ def merge_group(spec: GroupSpec, load_partner: Callable[[str], HedSchema]) -> He
             result._partner_source = functools.partial(load_partner, spec.partner)
 
     loaded = [result if member is spec.base else member._load() for member in spec.members]
+    if spec.partner and any(schema.merged for schema in loaded):
+        partner = local_partner(spec.partner) if local_partner else None
+        for schema in loaded:
+            if schema.merged:
+                use_standard_spelling(schema, partner)
+    # Taken before anything is merged into the base, which is one of the members when a merged file is the base.
+    listed_spellings = [_library_spellings(schema) for schema in loaded]
+    # Taken before any library's rows are added: a copied partner's rows, or the unmarked rows of a merged base.
+    partner_row_keys = _partner_row_keys(result)
     issues = []
     for member, library in zip(spec.members, loaded, strict=True):
         if member is not spec.base:
             issues += merge_into(result, library)
-    issues += _extra_row_conflicts(loaded)
+    issues += _extra_row_conflicts(loaded, partner_row_keys)
     if issues:
         raise HedFileError(
             HedExceptions.SCHEMA_LOAD_FAILED,
@@ -204,7 +228,10 @@ def merge_group(spec: GroupSpec, load_partner: Callable[[str], HedSchema]) -> He
     # group contributes its rows; the base (partner copy or merged file) already holds its own.
     for library in loaded:
         if library is not result:
-            result.extras = _merge_extras(library.extras, result.extras)
+            result.extras = _merge_extras(library, result.extras, partner_row_keys)
+    if result.merged:
+        result.extras = _drop_library_rows_with_partner_keys(result.extras, partner_row_keys)
+    _use_listed_spelling(result, listed_spellings)
     result.finalize_dictionaries()
     return result
 
@@ -217,14 +244,68 @@ _EXTRA_SECTION_NAMES = {
 }
 
 
-def _own_extra_rows(schema: HedSchema) -> dict:
+def _row_key_set(df, key_columns) -> set:
+    return {tuple(str(value) for value in row) for row in df[key_columns].fillna("").itertuples(index=False)}
+
+
+def _marked(df):
+    """A boolean mask of the rows of an extras DataFrame that carry an ``in_library`` mark."""
+    if df_constants.in_library not in df.columns:
+        return pd.Series(False, index=df.index)
+    return df[df_constants.in_library].fillna("").astype(str) != ""
+
+
+def _partner_row_keys(result: HedSchema) -> dict:
+    """Return the keys of the rows of the standard schema partner in the base of a merge group, by section.
+
+    The base is a copy of the partner, whose rows are all the partner's, or a merged library file, whose partner
+    rows are the ones without an ``inLibrary`` mark (spec 3.1.1.2). Call it before any member is merged in.
+
+    Parameters:
+        result (HedSchema): The base of the group.
+
+    Returns:
+        dict: Section key -> set of row key tuples.
+    """
+    keys = {}
+    for section_key, key_columns in df_constants.UNIQUE_EXTRAS_KEYS.items():
+        df = result.extras.get(section_key)
+        if df is None or df.empty or not set(key_columns) <= set(df.columns):
+            continue
+        if result.merged:
+            df = df[~_marked(df)]
+        keys[section_key] = _row_key_set(df, key_columns)
+    return keys
+
+
+def _drop_library_rows_with_partner_keys(extras: dict, partner_row_keys: dict) -> dict:
+    """Remove the library rows that have the key of a row of the standard schema partner; the partner's row stays.
+
+    A library row with a partner row's key is a compliance error, reported by schema validation (Appendix B
+    SCHEMA_LIBRARY_INVALID h); the loader keeps the row of the standard schema partner (spec 3.1.1.2).
+    """
+    kept = dict(extras)
+    for section_key, key_columns in df_constants.UNIQUE_EXTRAS_KEYS.items():
+        df = kept.get(section_key)
+        keys = partner_row_keys.get(section_key)
+        if df is None or df.empty or not keys or not set(key_columns) <= set(df.columns):
+            continue
+        row_keys = [tuple(str(value) for value in row) for row in df[key_columns].fillna("").itertuples(index=False)]
+        repeats = pd.Series([key in keys for key in row_keys], index=df.index)
+        kept[section_key] = df[~(repeats & _marked(df))].reset_index(drop=True)
+    return kept
+
+
+def _own_extra_rows(schema: HedSchema, partner_row_keys: dict | None = None) -> dict:
     """Return the rows of the extra sections that a library schema contributes, by section and key.
 
     An unmerged file holds only its library's rows; in a merged file they are the rows marked with ``inLibrary``
-    (specification 3.1.2.2), and the other rows are its partner's.
+    (specification 3.1.2.2), and the other rows are its partner's. A row with the key of a row of the partner is
+    not the library's: the partner's row is kept (spec 3.1.1.2).
 
     Parameters:
         schema (HedSchema): One loaded member of a merge group.
+        partner_row_keys (dict or None): :func:`_partner_row_keys` of the group; None leaves no row out.
 
     Returns:
         dict: Section key -> {row key tuple: {column: value}}, without the ``in_library`` column.
@@ -239,24 +320,29 @@ def _own_extra_rows(schema: HedSchema) -> dict:
                 continue
             df = df[df[df_constants.in_library].fillna("").astype(str) != ""]
         content_columns = [column for column in df.columns if column != df_constants.in_library]
+        excluded = (partner_row_keys or {}).get(section_key, set())
         section_rows = {}
         for record in df[content_columns].fillna("").astype(str).to_dict("records"):
-            section_rows.setdefault(tuple(record[column] for column in key_columns), record)
+            row_key = tuple(record[column] for column in key_columns)
+            if row_key not in excluded:
+                section_rows.setdefault(row_key, record)
         if section_rows:
             rows[section_key] = section_rows
     return rows
 
 
-def _extra_row_conflicts(loaded: list[HedSchema]) -> list[dict]:
+def _extra_row_conflicts(loaded: list[HedSchema], partner_row_keys: dict) -> list[dict]:
     """Report rows of the extra sections that two library schemas of a merge group give different contents.
 
     A row is identified by its key (``source``; ``prefix``; ``prefix`` and ``id``). Rows that libraries share with
     the same key and the same contents are kept once, and the ``inLibrary`` mark is not compared; the same key
-    with other contents fails the load (specification 3.1.2.4, Appendix B SCHEMA_LOAD_FAILED e). A partner's rows
-    are not compared: a library that repeats one is a compliance error (SCHEMA_LIBRARY_INVALID h).
+    with other contents fails the load (specification 3.1.2.4, Appendix B SCHEMA_LOAD_FAILED e). A row with the key
+    of a partner row is not compared, whatever its contents: a library that repeats a partner key is a compliance
+    error (SCHEMA_LIBRARY_INVALID h), and the loader keeps the partner's row.
 
     Parameters:
         loaded (list[HedSchema]): The loaded members of the group, in order.
+        partner_row_keys (dict): :func:`_partner_row_keys` of the group.
 
     Returns:
         list[dict]: One SCHEMA_LOAD_FAILED issue for each conflicting key.
@@ -266,7 +352,7 @@ def _extra_row_conflicts(loaded: list[HedSchema]) -> list[dict]:
     for schema in loaded:
         if not schema.library:
             continue
-        for section_key, section_rows in _own_extra_rows(schema).items():
+        for section_key, section_rows in _own_extra_rows(schema, partner_row_keys).items():
             earlier = seen.setdefault(section_key, {})
             for row_key, contents in section_rows.items():
                 if row_key not in earlier:
@@ -290,36 +376,55 @@ def _extra_row_conflicts(loaded: list[HedSchema]) -> list[dict]:
     return issues
 
 
-def _merge_extras(library_extras: dict, partner_extras: dict) -> dict:
-    """Combine one library's extras rows (Sources, Prefixes, External annotations) with those gathered so far.
+def _merge_extras(library: HedSchema, gathered: dict, partner_row_keys: dict) -> dict:
+    """Add one library's rows of the extra sections (Sources, Prefixes, External annotations) to those gathered.
 
-    The library's rows keep the ``in_library`` stamp the loader gave them; rows without a stamp (the
-    partner's, or a merged base's own base rows) get an empty one, the marking a merged file gives
-    base rows, so an unmerged save (``schema2base._get_merged_extras``) still writes only the
-    library's rows. Called once per group member, accumulating into the result.
+    The library's own rows (:func:`_own_extra_rows`) are added with an ``in_library`` mark naming the library. A row
+    already gathered with the same key, which has the same contents (a conflict fails the load first), is kept once
+    and the library's name is added to its mark (spec 3.1.2.4). Rows with the key of a partner row are not added.
+    Rows without a mark (the partner's) get an empty one, the marking a merged file gives them, so an unmerged save
+    (``schema2base._get_merged_extras``) still writes only a library's rows.
 
     Parameters:
-        library_extras (dict): One library's extras, key -> DataFrame, as its loader produced them.
-        partner_extras (dict): The rows gathered so far: the partner's (or merged base's) plus any
-            earlier members'.
+        library (HedSchema): One member of the group.
+        gathered (dict): The rows gathered so far, section key -> DataFrame: the base's plus earlier members'.
+        partner_row_keys (dict): :func:`_partner_row_keys` of the group.
 
     Returns:
-        dict: key -> DataFrame holding both, deduplicated by content and sorted.
+        dict: Section key -> DataFrame, sorted.
     """
-    merged = {}
-    for key in dict.fromkeys(list(library_extras) + list(partner_extras)):
-        library_df = library_extras.get(key)
-        partner_df = partner_extras.get(key)
-        if partner_df is None or partner_df.empty:
-            kept = library_df if library_df is not None else partner_df
-            merged[key] = None if kept is None else kept.copy()
+    merged = dict(gathered)
+    own = _own_extra_rows(library, partner_row_keys) if library.library else {}
+    for section_key, key_columns in df_constants.UNIQUE_EXTRAS_KEYS.items():
+        df = merged.get(section_key)
+        rows = own.get(section_key, {})
+        if df is not None and not df.empty:
+            df = df.copy()
+            if df_constants.in_library not in df.columns:
+                df[df_constants.in_library] = ""
+            df[df_constants.in_library] = df[df_constants.in_library].fillna("").astype(str)
+        if not rows:
+            if df is not None:
+                merged[section_key] = df
             continue
-        partner_df = partner_df.copy()
-        if df_constants.in_library not in partner_df.columns:
-            partner_df[df_constants.in_library] = ""
-        else:
-            partner_df[df_constants.in_library] = partner_df[df_constants.in_library].fillna("").astype(str)
-        merged[key] = df_util.merge_extras_dataframes(library_df, partner_df)
+        if df is None or df.empty:
+            df = pd.DataFrame(columns=[*next(iter(rows.values())), df_constants.in_library])
+        existing = {}
+        if set(key_columns) <= set(df.columns):
+            for index, row in df[key_columns].fillna("").astype(str).iterrows():
+                existing.setdefault(tuple(row), index)
+        added = []
+        for row_key, contents in rows.items():
+            index = existing.get(row_key)
+            if index is None:
+                added.append({**contents, df_constants.in_library: library.library})
+                continue
+            names = [name for name in df.at[index, df_constants.in_library].split(",") if name]
+            if library.library not in names:
+                df.at[index, df_constants.in_library] = ",".join(names + [library.library])
+        if added:
+            df = pd.concat([df, pd.DataFrame(added)], ignore_index=True).fillna("")
+        merged[section_key] = df.sort_values(by=list(df.columns)).reset_index(drop=True)
     return merged
 
 
@@ -382,8 +487,9 @@ def element_differences(existing: HedSchemaEntry, entry: HedSchemaEntry) -> list
 def _compared_attributes(entry: HedSchemaEntry) -> dict:
     """Return the attributes of an entry as compared between two declarations, with casefolded names.
 
-    Schema attribute names are case-insensitive, and so are the unit class and value class names that are the
-    values of ``unitClass`` and ``valueClass`` (spec 3.1.5); ``inLibrary`` and ``hedId`` are left out.
+    Schema attribute names are case-insensitive, and so are the tag, unit class and value class names that are the
+    values of attributes such as ``relatedTag``, ``unitClass`` and ``valueClass`` (spec 3.1.5); ``inLibrary`` and
+    ``hedId`` are left out.
 
     Parameters:
         entry (HedSchemaEntry): One declaration.
@@ -396,10 +502,18 @@ def _compared_attributes(entry: HedSchemaEntry) -> dict:
         key = name.casefold()
         if key in _NOT_COMPARED:
             continue
-        if key in _CASE_INSENSITIVE_VALUES and isinstance(value, str):
+        if isinstance(value, str) and (key in _CASE_INSENSITIVE_VALUES or _names_elements(entry, name)):
             value = value.casefold()
         compared[key] = value
     return compared
+
+
+def _names_elements(entry: HedSchemaEntry, attribute_name: str) -> bool:
+    """True if the definition of ``attribute_name`` says that its values are tag, unit class or value class names."""
+    valid = entry._section.valid_attributes
+    # A section with no attributes of its own has an empty list here, not a dict.
+    definition = valid.get(attribute_name) if isinstance(valid, dict) else None
+    return definition is not None and any(definition.has_attribute(name) for name in _NAME_RANGES)
 
 
 # ---------------------------------------------------------------------------
@@ -520,7 +634,7 @@ def _merge_tags(result, library):
     entries = [entry for entry in library.tags.all_entries if HedKey.InLibrary in entry.attributes]
     rooted_paths = {}
     for entry in entries:
-        target_name = _target_tag_name(result, library, entry, rooted_paths)
+        target_name = _under_kept_parent(result, _target_tag_name(result, library, entry, rooted_paths))
         is_placeholder = target_name.endswith("/#")
         existing = result.tags.get(target_name) if is_placeholder else result.tags.get(entry.short_tag_name)
         if existing is not None and _is_standard_element(existing):
@@ -544,6 +658,22 @@ def _merge_tags(result, library):
             continue
         _accumulate_in_library(existing, library.library)
     return issues
+
+
+def _under_kept_parent(result, target_name):
+    """Return ``target_name`` with its parent path written as the parent already in ``result`` is.
+
+    A tag that a later schema of the group adds under a tag already present goes under that tag as it is kept,
+    whatever case the later schema writes the parent in (spec 3.1.2.4): ``PARENT/Leaf`` under a kept ``Parent`` is
+    ``Parent/Leaf``. Entries are merged parents first, so the parent is present unless the path names no parent.
+    """
+    parent_path, separator, own_name = target_name.rpartition("/")
+    if not separator:
+        return target_name
+    parent = result.tags.get(parent_path)
+    if parent is None:
+        return target_name
+    return f"{parent.long_tag_name}/{own_name}"
 
 
 def _target_tag_name(result, library, entry, rooted_paths):
@@ -640,3 +770,173 @@ def _merged_header(spec, loaded):
     if spec.partner:
         header[WITH_STANDARD_ATTRIBUTE] = spec.partner
     return header
+
+
+def use_standard_spelling(schema: HedSchema, partner: HedSchema | None) -> None:
+    """Give the standard elements of a merged library schema the spelling of its standard schema partner.
+
+    A merged partnered library file holds a copy of its standard schema partner: the tags without ``inLibrary``.
+    Tag names are case-insensitive (specification 3.1.5), but the copy is not a source of spellings: its tags
+    take the spelling of the partner's own file, and a library tag under one of them takes the new path. A copy
+    that spells a tag differently is not compliant; each such tag is recorded in ``load_issues`` for
+    ``check_compliance`` to report, and the schema is loaded with the partner's spelling.
+
+    Schema attributes, properties, unit classes and value classes without ``inLibrary`` are treated the same way
+    (specification 3.1.1.2); a name the code knows already has the code's spelling, and the spelling the file wrote
+    is in ``file_spellings`` of its section.
+
+    Without the partner, the reserved tags (specification 3.2.8) are still given the spelling of
+    ``reserved_tags.json``, which is the spelling of every standard schema, and the names the code knows keep the
+    code's spelling.
+
+    Parameters:
+        schema (HedSchema): A finalized merged partnered library schema; changed in place.
+        partner (HedSchema or None): Its standard schema partner, or None when it is not available.
+    """
+    # Imported here: hed.validator imports hed.schema.
+    from hed.schema.schema_io.base2schema import record_load_issue
+    from hed.validator.reserved_checker import ReservedChecker
+
+    tags = schema.tags
+    reserved = {name.casefold(): name for name in ReservedChecker.get_instance().reserved_names}
+    spellings = {}
+    for entry in tags.all_entries:
+        own_name = entry.name.rpartition("/")[2]
+        if entry.has_attribute(HedKey.InLibrary) or own_name == "#":
+            continue
+        partner_entry = partner.tags.get(entry.name) if partner is not None else None
+        if partner is not None:
+            spelling = partner_entry.short_tag_name if partner_entry is not None else own_name
+        else:
+            spelling = reserved.get(own_name.casefold(), own_name)
+        if spelling != own_name:
+            record_load_issue(
+                schema,
+                HedExceptions.SCHEMA_LIBRARY_INVALID,
+                f"The standard schema tag '{spelling}' is written '{own_name}' in merged library schema "
+                f"'{schema.version}'; it is loaded as '{spelling}' (specification 3.1.1.2, Appendix B "
+                f"SCHEMA_LIBRARY_INVALID p).",
+            )
+            spellings[own_name.casefold()] = spelling
+    _rename_tags(tags, spellings)
+    for key, kind in _STANDARD_SPELLING_SECTIONS.items():
+        section = schema[key]
+        respelled = {}
+        for entry in section.all_entries:
+            if entry.has_attribute(HedKey.InLibrary):
+                continue
+            partner_entry = partner[key].get(entry.name) if partner is not None else None
+            spelling = partner_entry.name if partner_entry is not None else entry.name
+            written = section.file_spellings.get(entry.name, entry.name)
+            if written != spelling and kind:
+                record_load_issue(
+                    schema,
+                    HedExceptions.SCHEMA_LIBRARY_INVALID,
+                    f"The standard schema {kind} '{spelling}' is written '{written}' in merged library schema "
+                    f"'{schema.version}'; it is loaded as '{spelling}' (specification 3.1.1.2, Appendix B "
+                    f"SCHEMA_LIBRARY_INVALID p).",
+                )
+            if entry.name != spelling:
+                respelled[entry.name.casefold()] = spelling
+        section._respell(respelled)
+
+
+# The case-insensitive sections other than tags whose standard elements a merged copy must spell as the partner
+# does, with the kind of element named in a report. Properties are corrected but not reported: SCHEMA_LIBRARY_INVALID
+# p names schema elements and schema attributes, and a partnered library's Properties section is covered by reason k.
+_STANDARD_SPELLING_SECTIONS = {
+    HedSectionKey.Attributes: "attribute",
+    HedSectionKey.Properties: "",
+    HedSectionKey.UnitClasses: "unit class",
+    HedSectionKey.ValueClasses: "value class",
+}
+
+
+def _rename_tags(tags, spellings: dict) -> None:
+    """Rebuild every tag name from the spelling of each of its terms.
+
+    Tag terms (short names) are unique in a schema without regard to case, so a term's spelling is the spelling of
+    the tag it names, wherever it appears in a path: renaming a tag renames the paths of its descendants as well.
+
+    Parameters:
+        tags (HedSchemaTagSection): The tag section, changed in place.
+        spellings (dict): Casefolded term -> spelling; a term not in it keeps its spelling.
+    """
+    if not spellings:
+        return
+    for entry in tags.all_entries:
+        new_name = "/".join(spellings.get(term.casefold(), term) for term in entry.name.split("/"))
+        if new_name == entry.name:
+            continue
+        old_short = entry.short_tag_name
+        entry.name = new_name
+        entry.long_tag_name = new_name[:-2] if new_name.endswith("/#") else new_name
+        entry.short_tag_name = entry.long_tag_name.rpartition("/")[2]
+        parent = entry.parent
+        if parent is not None and parent.children.get(old_short) is entry:
+            del parent.children[old_short]
+            parent.children[entry.short_tag_name] = entry
+    tags.root_tags = {tag.short_tag_name: tag for tag in tags.all_entries if not tag.parent}
+
+
+# Sections whose names are case-insensitive and that libraries contribute to (spec 3.1.5); tags are handled apart.
+_RESPELLED_SECTIONS = (HedSectionKey.Attributes, HedSectionKey.UnitClasses, HedSectionKey.ValueClasses)
+
+
+def _library_spellings(schema: HedSchema) -> dict:
+    """Return, per section, the spellings of the elements a library schema contributes (those with ``inLibrary``).
+
+    Parameters:
+        schema (HedSchema): One loaded member of a merge group, before anything is merged into it.
+
+    Returns:
+        dict: Section key -> {casefolded name or tag term: spelling}.
+    """
+    spellings = {}
+    for key in _RESPELLED_SECTIONS:
+        spellings[key] = {
+            entry.name.casefold(): entry.name
+            for entry in schema[key].all_entries
+            if entry.has_attribute(HedKey.InLibrary)
+        }
+    spellings[HedSectionKey.Tags] = {
+        entry.short_tag_name.casefold(): entry.short_tag_name
+        for entry in schema.tags.all_entries
+        if entry.has_attribute(HedKey.InLibrary) and not entry.name.endswith("/#")
+    }
+    return spellings
+
+
+def _use_listed_spelling(result: HedSchema, listed_spellings: list) -> None:
+    """Give each element the libraries contribute the spelling of the first listed schema that declares it.
+
+    A case-insensitive name written with different capitalization in two schemas of a merge group names one element,
+    and the merged result uses the spelling of the first schema in the version specification that declares it
+    (spec 3.1.2.4). The elements of the standard schema partner keep the partner's spelling. The members are merged
+    into whichever base the group has, so the spelling is applied afterwards, independently of the merge order.
+
+    Parameters:
+        result (HedSchema): The merged schema, before it is finalized; changed in place.
+        listed_spellings (list): :func:`_library_spellings` of each member, in the order of the version specification.
+    """
+    for key in (*_RESPELLED_SECTIONS, HedSectionKey.Tags):
+        spellings = {}
+        for member_spellings in listed_spellings:
+            for folded, spelling in member_spellings[key].items():
+                spellings.setdefault(folded, spelling)
+        if key == HedSectionKey.Tags:
+            # Standard tags are not respelled: a library never declares one (spec 7.4.1).
+            standard = {
+                entry.short_tag_name.casefold()
+                for entry in result.tags.all_entries
+                if not entry.has_attribute(HedKey.InLibrary)
+            }
+            _rename_tags(result.tags, {folded: name for folded, name in spellings.items() if folded not in standard})
+        else:
+            section = result[key]
+            library_owned = {}
+            for folded, name in spellings.items():
+                existing = section.get(folded)
+                if existing is not None and existing.has_attribute(HedKey.InLibrary):
+                    library_owned[folded] = name
+            section._respell(library_owned)

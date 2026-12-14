@@ -130,8 +130,11 @@ class MyTestCase(unittest.TestCase):
                     if not issues:
                         issues += [{"code": e.code, "message": e.message}]
                     self.test_counter["total"] += 1
+                    # A case with no failing tests expects its schemas to load (for example a SCHEMA_LOAD_FAILED case
+                    # whose group is compatible), so a load failure is then a failure of the case.
+                    expects_failure = any(section.get("fails") for section in info["tests"].values())
                     self.report_result(
-                        "fails",
+                        "fails" if expects_failure else "passes",
                         issues,
                         error_code,
                         all_codes,

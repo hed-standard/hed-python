@@ -10,7 +10,7 @@ from defusedxml import ElementTree
 
 from hed.errors.exceptions import HedExceptions, HedFileError
 from hed.schema.hed_schema_constants import NO_LOC_ATTRIB, NS_ATTRIB, HedKey, HedSectionKey
-from hed.schema.schema_io import df_constants, df_util, xml_constants
+from hed.schema.schema_io import df_constants, df_util, text_util, xml_constants
 from hed.schema.schema_io.base2schema import SchemaLoader
 
 
@@ -332,6 +332,8 @@ class SchemaLoaderXML(SchemaLoader):
         if attribute_desc:
             tag_entry.description = attribute_desc
 
+        # An element may hold several <attribute> elements with one name; their values are combined.
+        attributes = {}
         for attribute_element in node_element:
             if attribute_element.tag != xml_constants.ATTRIBUTE_PROPERTY_ELEMENTS[key_class]:
                 continue
@@ -341,6 +343,8 @@ class SchemaLoaderXML(SchemaLoader):
             # Todo: do we need to validate this here?
             if not attribute_value:
                 attribute_value = True
+            text_util.add_attribute_value(attributes, attribute_name, attribute_value)
+        for attribute_name, attribute_value in attributes.items():
             tag_entry._set_attribute_value(attribute_name, attribute_value)
 
         return tag_entry

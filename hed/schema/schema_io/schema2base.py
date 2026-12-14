@@ -278,7 +278,9 @@ class Schema2Base:
             if df_constants.in_library in lib_extras.columns:
                 library_name = self._schema.library
                 if library_name:
-                    filtered = lib_extras[lib_extras[df_constants.in_library] == library_name]
+                    # A row that several libraries contribute names each of them (spec 3.1.2.4).
+                    marks = lib_extras[df_constants.in_library].fillna("").astype(str)
+                    filtered = lib_extras[marks.apply(lambda mark: library_name in mark.split(","))]
                 else:
                     filtered = lib_extras
                 lib_extras = filtered.drop(columns=[df_constants.in_library]).reset_index(drop=True)

@@ -13,9 +13,9 @@ import unittest
 
 from hed import HedString
 from hed.schema import hed_cache, load_schema, load_schema_version, set_cache_directory
-from hed.schema.hed_schema_entry import AttributeDict
+from hed.schema.hed_schema_constants import HedKey, HedSectionKey
 from hed.schema.hed_schema_io import _load_schema_version
-from hed.schema.schema_io import df_constants
+from hed.schema.schema_io import df_constants, text_util
 from tests.schema.schema_test_helpers import bundled_standard_path, make_xml_folder
 
 FIXTURE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../data/schema_tests/merge_group_tests"))
@@ -53,6 +53,21 @@ def write(folder, name, text):
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)
     return path
+
+
+def node(name, *children, attributes=""):
+    """XML for one tag declaration and its children; ``attributes`` is literal attribute XML."""
+    return f"<node><name>{name}</name><description>Probe {name.lower()}.</description>{attributes}{''.join(children)}</node>"
+
+
+def library_text(library, nodes, standard="8.5.0"):
+    """An unmerged library schema declaring only the given tag nodes."""
+    return (
+        f'<?xml version="1.0" ?>\n<HED version="1.0.0" library="{library}" withStandard="{standard}" unmerged="True">'
+        f"<prologue>Probe library {library}.</prologue><schema>{''.join(nodes)}</schema><unitClassDefinitions/>"
+        "<unitModifierDefinitions/><valueClassDefinitions/><schemaAttributeDefinitions/><propertyDefinitions/>"
+        "<epilogue>Probe.</epilogue></HED>\n"
+    )
 
 
 class TestNameCase(unittest.TestCase):
@@ -123,14 +138,13 @@ class TestNameCase(unittest.TestCase):
 
     # Attribute and property names written with other capitalization
 
-    def test_attribute_dict_looks_up_without_case_and_keeps_the_stored_spelling(self):
-        attributes = AttributeDict({"SiUnit": True})
-        self.assertIn("SIUnit", attributes)
-        self.assertTrue(attributes.get("siunit"))
-        attributes["SIUNIT"] = False
-        self.assertEqual(list(attributes.items()), [("SiUnit", False)])
-        self.assertFalse(attributes.pop("siUnit"))
-        self.assertNotIn("SiUnit", attributes)
+    def test_known_attribute_name_is_stored_in_the_code_spelling(self):
+        schema = self._standard_with("HED_si.xml", "<name>SIUnit</name>", "<name>SiUnit</name>")
+        self.assertEqual(schema.attributes["siunit"].name, "SIUnit")
+        self.assertIn("SIUnit", schema.attributes.keys())
+        metre = schema.unit_classes.get("physicalLengthUnits").units["metre"]
+        self.assertIn("SIUnit", metre.attributes)
+        self.assertTrue(metre.has_attribute("siunit"))
 
     def test_si_unit_defined_with_other_capitalization(self):
         schema = self._standard_with("HED_si.xml", "<name>SIUnit</name>", "<name>SiUnit</name>")
@@ -170,7 +184,182 @@ class TestNameCase(unittest.TestCase):
         probe = sources[sources[df_constants.source] == "Probe-source"]
         self.assertEqual(list(probe[df_constants.in_library]), ["testaux"])
 
+    # Names stored in one spelling at load
+
+    def test_value_class_defined_with_other_capitalization_keeps_its_character_rules(self):
+        text = self.standard.replace("<name>numericClass</name>", "<name>NumericClass</name>")
+        text = text.replace("<value>numericClass</value>", "<value>NumericClass</value>")
+        schema = load_schema(write(self.work, "HED_numeric.xml", text))
+        self.assertEqual(schema.value_classes.get("numericclass").name, "numericClass")
+        self.assertEqual(schema.tags.get("Item-count/#").attributes[HedKey.ValueClass], "numericClass")
+        self.assertEqual(codes(schema, "Item-count/1e"), ["VALUE_INVALID"])
+        self.assertEqual(codes(schema, "Item-count/3"), [])
+
+    def test_hed_id_defined_with_other_capitalization_is_a_valid_attribute(self):
+        schema = self._standard_with("HED_hedid.xml", "<name>hedId</name>", "<name>HedId</name>")
+        self.assertEqual(schema.attributes.get("hedid").name, "hedId")
+        codes_found = [issue["code"] for issue in schema.check_compliance()]
+        self.assertNotIn("SCHEMA_ATTRIBUTE_INVALID", codes_found)
+
+    def test_repeated_attribute_elements_are_combined(self):
+        block = (
+            "<attribute>\n                     <name>relatedTag</name>\n                     <value>Move-face</value>\n"
+        )
+        self.assertIn(block + "                     <value>Move-head</value>", self.standard)
+        split = (
+            block + "                  </attribute>\n                  <attribute>\n"
+            "                     <name>RelatedTag</name>\n                     <value>Move-head</value>"
+        )
+        schema = load_schema(
+            write(
+                self.work,
+                "HED_related.xml",
+                self.standard.replace(block + "                     <value>Move-head</value>", split, 1),
+            )
+        )
+        self.assertEqual(schema.tags.get("Clear-throat").attributes[HedKey.RelatedTag], "Move-face,Move-head")
+
+    def test_repeated_attribute_in_mediawiki_is_combined(self):
+        self.assertEqual(
+            text_util.parse_attribute_string("relatedTag=Event, RelatedTag=Action, takesValue"),
+            {"relatedTag": "Event,Action", "takesValue": True},
+        )
+
+    def test_standard_tag_respelled_in_a_merged_copy_takes_the_partner_spelling(self):
+        text = self.testaux_merged_text.replace("<name>Delay</name>", "<name>DELAY</name>")
+        self.assertIn("<name>DELAY</name>", text)
+        schema = load_schema(write(self.work, "HED_testaux_1.0.0.xml", text))
+        self.assertEqual(schema.tags.get("Delay").short_tag_name, "Delay")
+        self.assertTrue(schema.tags.get("Delay/#").long_tag_name.endswith("/Delay"))
+        self.assertEqual(codes(schema, "(Delay/3 s)"), ["TEMPORAL_TAG_ERROR"])
+        issues = [issue for issue in schema.check_compliance() if "DELAY" in issue["message"]]
+        self.assertEqual([issue["code"] for issue in issues], ["SCHEMA_LIBRARY_INVALID"])
+
+    def test_reserved_tag_respelled_in_a_merged_copy_without_its_partner(self):
+        text = self.testaux_merged_text.replace("<name>Delay</name>", "<name>DELAY</name>")
+        text = text.replace('withStandard="8.5.0"', 'withStandard="8.9.9"', 1)
+        schema = load_schema(write(self.work, "HED_testaux_1.0.0.xml", text))
+        self.assertEqual(schema.tags.get("Delay").short_tag_name, "Delay")
+        self.assertEqual(codes(schema, "(Delay/3 s)"), ["TEMPORAL_TAG_ERROR"])
+
+    def test_standard_tag_respelled_in_a_merged_copy_in_a_merge_group(self):
+        text = self.testaux_merged_text.replace("<name>Delay</name>", "<name>DELAY</name>")
+        folder = make_xml_folder(["8.5.0"], [(os.path.join(FIXTURE_DIR, "HED_testclash_26.0.0.xml"), "")])
+        try:
+            write(folder, "HED_testaux_1.0.0.xml", text)
+            for versions in (["testaux_1.0.0", "testclash_26.0.0"], ["testclash_26.0.0", "testaux_1.0.0"]):
+                schema = self._group(folder, versions)
+                self.assertEqual(schema.tags.get("Delay").short_tag_name, "Delay", versions)
+                self.assertEqual(codes(schema, "(Delay/3 s)"), ["TEMPORAL_TAG_ERROR"], versions)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    # Merge groups with merged and unmerged members
+
+    def _merged(self, folder, text):
+        """The merged form of an unmerged library text, made with the partner in ``folder``."""
+        return load_schema(write(self.work, "unmerged.xml", text), xml_folder=folder).get_as_xml_string(
+            save_merged=True
+        )
+
+    def test_a_tag_added_under_a_shared_parent_goes_under_the_kept_spelling(self):
+        probea = library_text("probea", [node("Parent", node("Pa-child"))])
+        probeb = library_text("probeb", [node("PARENT", node("Leaf"))])
+        folder = make_xml_folder(["8.5.0"])
+        try:
+            write(folder, "HED_probea_1.0.0.xml", probea)
+            for probeb_text in (probeb, self._merged(folder, probeb)):
+                write(folder, "HED_probeb_1.0.0.xml", probeb_text)
+                for versions, parent in (
+                    (["probea_1.0.0", "probeb_1.0.0"], "Parent"),
+                    (["probeb_1.0.0", "probea_1.0.0"], "PARENT"),
+                ):
+                    schema = self._group(folder, versions)
+                    long_names = {name: schema.tags.get(name).long_tag_name for name in ("Pa-child", "Leaf")}
+                    self.assertEqual(long_names, {"Pa-child": f"{parent}/Pa-child", "Leaf": f"{parent}/Leaf"}, versions)
+                    self.assertEqual(codes(schema, "Parent/Leaf, PARENT/Pa-child"), [], versions)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def test_an_unmerged_library_uses_the_standard_inside_a_merged_member(self):
+        # Standard 8.9.9 exists only as the copy inside the merged testaux file.
+        folder = make_xml_folder([])
+        try:
+            write(folder, "HED_probea_1.0.0.xml", library_text("probea", [node("Probe-a")], standard="8.9.9"))
+            write(
+                folder,
+                "HED_testaux_1.0.0.xml",
+                self.testaux_merged_text.replace('withStandard="8.5.0"', 'withStandard="8.9.9"', 1),
+            )
+            for versions in (["probea_1.0.0", "testaux_1.0.0"], ["testaux_1.0.0", "probea_1.0.0"]):
+                schema = self._group(folder, versions)
+                self.assertEqual(codes(schema, "Probe-a, Aux-measure/3 bigauxunit, Event"), [], versions)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def test_shared_tag_with_related_tags_written_in_other_case_is_one_tag(self):
+        related = "<attribute><name>relatedTag</name><value>{}</value></attribute>"
+        folder = make_xml_folder(["8.5.0"])
+        try:
+            write(
+                folder,
+                "HED_probea_1.0.0.xml",
+                library_text("probea", [node("Shared", attributes=related.format("Event"))]),
+            )
+            write(
+                folder,
+                "HED_probeb_1.0.0.xml",
+                library_text("probeb", [node("Shared", attributes=related.format("EVENT"))]),
+            )
+            schema = self._group(folder, ["probea_1.0.0", "probeb_1.0.0"])
+            self.assertEqual(schema.tags.get("Shared").attributes[HedKey.InLibrary], "probea,probeb")
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
     # The unmerged header attribute
+
+    def test_standard_names_respelled_in_a_merged_copy_take_the_partner_spelling(self):
+        # Spec 3.1.1.2: the elements of a merged file's copy of the partner have the partner's spelling; a copy that
+        # writes one otherwise loads and is reported (SCHEMA_LIBRARY_INVALID p), except a property (reason k's area).
+        for name, section, reported in (
+            ("timeUnits", HedSectionKey.UnitClasses, True),
+            ("takesValue", HedSectionKey.Attributes, True),
+            ("numericClass", HedSectionKey.ValueClasses, True),
+            ("boolRange", HedSectionKey.Properties, False),
+        ):
+            respelled = name[0].upper() + name[1:]
+            text = self.testaux_merged_text.replace(f"<name>{name}</name>", f"<name>{respelled}</name>")
+            self.assertIn(f"<name>{respelled}</name>", text)
+            schema = load_schema(write(self.work, "HED_testaux_1.0.0.xml", text))
+            self.assertEqual([n for n in schema[section].keys() if n.casefold() == name.casefold()], [name], name)
+            self.assertEqual(codes(schema, "Item-count/1e, Duration/3 s"), ["VALUE_INVALID"], name)
+            issues = schema.check_compliance()
+            reason_p = [issue for issue in issues if f"is written '{respelled}'" in issue["message"]]
+            self.assertEqual(
+                [issue["code"] for issue in reason_p], ["SCHEMA_LIBRARY_INVALID"] if reported else [], name
+            )
+            # No other report mentions the respelled name: the partner comparison of Properties sees one name.
+            self.assertEqual([issue for issue in issues if respelled in issue["message"]], reason_p, name)
+
+    def test_tag_group_attributes_defined_with_other_capitalization_are_inherited_past_value_nodes(self):
+        text = self.standard.replace("<name>topLevelTagGroup</name>", "<name>TopLevelTagGroup</name>")
+        text = text.replace("<name>tagGroup</name>", "<name>TagGroup</name>")
+        schema = load_schema(write(self.work, "HED_group.xml", text))
+        self.assertTrue(schema.tags.get("Duration/#").has_attribute(HedKey.TopLevelTagGroup))
+        self.assertEqual(
+            codes(schema, "Duration/3 s, (Red)"),
+            codes(load_schema(bundled_standard_path("8.5.0")), "Duration/3 s, (Red)"),
+        )
+
+    def test_known_names_written_in_other_capitalization_are_saved_in_the_code_spelling(self):
+        original = load_schema(bundled_standard_path("8.5.0"))
+        text = self.standard
+        for name in ("takesValue", "SIUnit", "numericClass", "tagGroup", "boolRange"):
+            self.assertIn(f"<name>{name}</name>", text)
+            text = text.replace(f"<name>{name}</name>", f"<name>{name.swapcase()}</name>")
+        respelled = load_schema(write(self.work, "HED_saved.xml", text))
+        self.assertEqual(respelled.get_as_xml_string(), original.get_as_xml_string())
+        self.assertEqual(respelled.get_as_mediawiki_string(), original.get_as_mediawiki_string())
 
     def test_unmerged_false_is_a_merged_file(self):
         for value in ("false", "False"):

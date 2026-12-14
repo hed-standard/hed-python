@@ -1044,7 +1044,7 @@ class SchemaValidator:
         for section_key in HedSectionKey:
             self.error_handler.push_error_context(ErrorContext.SCHEMA_SECTION, str(section_key))
             for entry in self.hed_schema[section_key].values():
-                annotation_value = entry.attributes.get("annotation")
+                annotation_value = entry.attributes.get(HedKey.Annotation)
                 if not annotation_value:
                     continue
                 entries_checked += 1
