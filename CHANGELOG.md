@@ -80,6 +80,7 @@
 
 ## Schema loading
 
+- **A name written with different capitalization in two schemas of a merge group keeps the spelling of the first schema listed, whatever form the schemas are in** (specification 3.1.2.4). A group built on a merged library file kept that file's spelling even when an unmerged library listed before it wrote the name otherwise: with testaux 1.0.0 merged, `['testclash_26.0.0', 'testaux_1.0.0']` kept `auxUnits` and now keeps `AuxUnits`, and tags behave the same way. A merged file is the base of its group only when no unmerged library is listed before it; otherwise the group is built on a copy of the standard partner, as a group of unmerged libraries is.
 - **Shared elements are compared with attribute names, and with `unitClass` and `valueClass` values, in any capitalization** (specification 3.1.5). A tag with `unitClass=AuxUnits` in one library and `unitClass=auxUnits` in another failed to load with `SCHEMA_LOAD_FAILED`, "attributes differ".
 - **`unmerged="false"` marks a merged file** (specification 3.1.2.2): only `true`, in any capitalization, marks an unmerged file. Any other value made the file load as unmerged, so a merged file with `unmerged="false"` failed with `SCHEMA_LOAD_FAILED` (1409 incompatible elements for testaux 1.0.0).
 - **The `inLibrary` mark of a Sources, Prefixes or External annotations row is read in any capitalization** (specification 3.1.5). A row of a merged file marked `InLibrary` was taken for a partner row, so a conflict with another library's row was not reported.

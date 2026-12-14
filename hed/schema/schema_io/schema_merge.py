@@ -8,9 +8,9 @@ Loading a version specification has three separable steps, and this module owns 
    the group rules - one listing per schema name, a single standard partner, an
    unpartnered library alone, a listed standard matching the partner - are decided and the load
    order chosen before any file body is parsed. A group that breaks a rule fails here.
-3. **Merge** (:func:`merge_group`): pick the base - a merged library file if the group has one
-   (it already contains the whole standard, so the standard is never loaded separately), else one
-   copy of the cached standard partner - then parse each remaining member as what its file is
+3. **Merge** (:func:`merge_group`): pick the base - the first merged library file if no unmerged
+   library is listed before it (it already contains the whole standard, so the standard is not loaded
+   separately), else one copy of the cached standard partner - then parse each remaining member as what its file is
    (library-only for unmerged files, full for merged files) and insert its elements with the
    element compatibility rules applied to whatever is already present.
 
@@ -67,8 +67,9 @@ class GroupSpec:
         members (list[SchemaLoader]): Header-only loaders for the library schemas, in listed
             order with listed standards removed. Each is parsed by ``merge_group``.
         base (SchemaLoader or None): The member whose file already contains the whole standard
-            (a merged library file), or the lone standard/unpartnered schema when there are no
-            partnered libraries. None means "copy the cached standard partner".
+            (the first merged library file, when no unmerged library is listed before it), or the lone
+            standard/unpartnered schema when there are no partnered libraries. None means "copy the
+            cached standard partner".
         name (str): User supplied identifier for the group, used in error messages.
     """
 
@@ -126,6 +127,12 @@ def resolve_group(loaders: list[SchemaLoader], name: str = "") -> GroupSpec:
         # Only (identical) standards, or nothing partnered: the single remaining schema is the result.
         return GroupSpec(partner=partner, members=[], base=members[0], name=name)
     base = next((loader for loader in libraries if loader.schema.merged), None)
+    # A merged file holds the whole standard, so it can serve as the base without loading the partner. It does so
+    # only when no unmerged library is listed before it: the members are merged in listing order, so a name written
+    # with different capitalization keeps the spelling of the first schema listed (specification 3.1.2.4). An
+    # unmerged library needs its partner loaded anyway.
+    if base is not None and any(not loader.schema.merged for loader in libraries[: libraries.index(base)]):
+        base = None
     if not partner:
         base = libraries[0]  # a single unpartnered library
     return GroupSpec(partner=partner, members=libraries, base=base, name=name)

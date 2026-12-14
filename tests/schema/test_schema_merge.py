@@ -357,25 +357,29 @@ class TestMergeGroups(unittest.TestCase):
 
     # Load order
     def test_merged_member_is_the_base(self):
-        # Save one library in merged form; a group containing it must build on that file rather
-        # than on a separate copy of the standard.
+        # Save one library in merged form; a group that lists it before any unmerged library builds on that
+        # file rather than on a separate copy of the standard. When an unmerged library is listed first, the
+        # group builds on the partner, so the members are merged in listing order (spec 3.1.2.4: a name written
+        # with different capitalization keeps the spelling of the first schema listed).
         folder = tempfile.mkdtemp()
         try:
             merged_path = os.path.join(folder, "HED_testconflict_2.0.0.xml")
             self._load(["testconflict_2.0.0"]).save_as_xml(merged_path, save_merged=True)
             shutil.copy(os.path.join(FIXTURE_DIR, "HED_testclash_8.0.0.xml"), folder)
-            loaders = [
-                SchemaLoaderXML(os.path.join(folder, "HED_testclash_8.0.0.xml")),
-                SchemaLoaderXML(merged_path),
-            ]
-            spec = resolve_group(loaders)
+            unmerged_loader = SchemaLoaderXML(os.path.join(folder, "HED_testclash_8.0.0.xml"))
+            merged_loader = SchemaLoaderXML(merged_path)
+            spec = resolve_group([merged_loader, unmerged_loader])
             self.assertEqual(spec.partner, "8.5.0")
-            self.assertIs(spec.base, loaders[1])
+            self.assertIs(spec.base, merged_loader)
+            self.assertEqual([m.schema.library for m in spec.members], ["testconflict", "testclash"])
+            spec = resolve_group([unmerged_loader, merged_loader])
+            self.assertIsNone(spec.base)
             self.assertEqual([m.schema.library for m in spec.members], ["testclash", "testconflict"])
-            _load_schema_version.cache_clear()
-            from_folder = load_schema_version(["testclash_8.0.0", "testconflict_2.0.0"], xml_folder=folder)
-            from_fixtures = self._load(["testclash_8.0.0", "testconflict_2.0.0"])
-            self.assertEqual(from_folder, from_fixtures)
+            for versions in (["testclash_8.0.0", "testconflict_2.0.0"], ["testconflict_2.0.0", "testclash_8.0.0"]):
+                _load_schema_version.cache_clear()
+                from_folder = load_schema_version(versions, xml_folder=folder)
+                from_fixtures = self._load(versions)
+                self.assertEqual(from_folder, from_fixtures, versions)
             # The standard was never needed from the cache or the folder: no HED8.5.0.xml exists in either.
             self.assertFalse(os.path.exists(os.path.join(folder, "HED8.5.0.xml")))
         finally:

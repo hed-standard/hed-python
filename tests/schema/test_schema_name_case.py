@@ -20,6 +20,24 @@ from tests.schema.schema_test_helpers import bundled_standard_path, make_xml_fol
 
 FIXTURE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../data/schema_tests/merge_group_tests"))
 
+# testaux's tag Aux-measure, written AUX-MEASURE, with its unit class written as testclash 26.0.0 writes it.
+TAG_CASE_NODE = """      <node>
+         <name>AUX-MEASURE</name>
+         <description>A tag that takes a value with units of the auxUnits unit class.</description>
+         <node>
+            <name>#</name>
+            <description>Value of Aux-measure.</description>
+            <attribute>
+               <name>takesValue</name>
+            </attribute>
+            <attribute>
+               <name>unitClass</name>
+               <value>AuxUnits</value>
+            </attribute>
+         </node>
+      </node>
+"""
+
 
 def codes(schema, text):
     return [issue["code"] for issue in HedString(text, schema).validate()]
@@ -48,7 +66,7 @@ class TestNameCase(unittest.TestCase):
         cls.standard = read(bundled_standard_path("8.5.0"))
         # Folders holding the libraries in their two forms, each with the bundled partner.
         cls.unmerged_folder = make_xml_folder(["8.5.0"], [(FIXTURE_DIR, "")])
-        cls.merged_folder = make_xml_folder(["8.5.0"])
+        cls.merged_folder = make_xml_folder(["8.5.0"], [(os.path.join(FIXTURE_DIR, "HED_testclash_26.0.0.xml"), "")])
         testaux = load_schema(os.path.join(FIXTURE_DIR, "HED_testaux_1.0.0.xml"), xml_folder=cls.unmerged_folder)
         cls.testaux_merged_text = testaux.get_as_xml_string(save_merged=True)
         write(cls.merged_folder, "HED_testaux_1.0.0.xml", cls.testaux_merged_text)
@@ -68,6 +86,40 @@ class TestNameCase(unittest.TestCase):
         return load_schema(write(self.work, name, self.standard.replace(old, new)))
 
     # Spelling kept by a merge group
+
+    def test_unit_class_keeps_the_first_listed_spelling(self):
+        for folder in (self.unmerged_folder, self.merged_folder):
+            for versions, spelling in (
+                (["testclash_26.0.0", "testaux_1.0.0"], "AuxUnits"),
+                (["testaux_1.0.0", "testclash_26.0.0"], "auxUnits"),
+            ):
+                schema = self._group(folder, versions)
+                names = [name for name in schema.unit_classes.keys() if name.casefold() == "auxunits"]
+                self.assertEqual(names, [spelling], (folder, versions))
+                self.assertEqual(codes(schema, "Aux-measure/3 bigauxunit"), [], (folder, versions))
+
+    def test_tag_keeps_the_first_listed_spelling(self):
+        # The tag's unitClass value is AuxUnits here and auxUnits in testaux: the same unit class.
+        folder = make_xml_folder(["8.5.0"])
+        try:
+            write(
+                folder,
+                "HED_testclash_26.0.0.xml",
+                read(os.path.join(FIXTURE_DIR, "HED_testclash_26.0.0.xml")).replace(
+                    "   </schema>\n", TAG_CASE_NODE + "   </schema>\n", 1
+                ),
+            )
+            for testaux_text in (read(os.path.join(FIXTURE_DIR, "HED_testaux_1.0.0.xml")), self.testaux_merged_text):
+                write(folder, "HED_testaux_1.0.0.xml", testaux_text)
+                for versions, spelling in (
+                    (["testclash_26.0.0", "testaux_1.0.0"], "AUX-MEASURE"),
+                    (["testaux_1.0.0", "testclash_26.0.0"], "Aux-measure"),
+                ):
+                    schema = self._group(folder, versions)
+                    self.assertEqual(schema.tags.get("aux-measure").short_tag_name, spelling, versions)
+                    self.assertEqual(codes(schema, "aux-MEASURE/3 bigauxunit"), [], versions)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
 
     # Attribute and property names written with other capitalization
 
