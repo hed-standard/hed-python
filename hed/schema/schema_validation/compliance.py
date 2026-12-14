@@ -31,7 +31,7 @@ from hed.errors.error_types import (
 from hed.errors.exceptions import HedFileError
 from hed.schema import hed_cache
 from hed.schema.hed_schema import HedKey, HedSchema, HedSectionKey
-from hed.schema.hed_schema_constants import ANY_UNITS_CLASS, valid_header_attributes
+from hed.schema.hed_schema_constants import ANY_UNITS_CLASS, UNMERGED_ATTRIBUTE, valid_header_attributes
 from hed.schema.schema_io import df_constants
 from hed.schema.schema_validation import attribute_validators
 from hed.schema.schema_validation.compliance_summary import ComplianceSummary
@@ -89,6 +89,7 @@ def check_compliance(hed_schema, check_for_warnings=True, name=None, error_handl
     issues += validator.check_reserved_tags_file()
     issues += validator.check_redundant_units()
     issues += validator.check_any_units_class()
+    issues += validator.check_placeholders()
     issues += validator.check_units_unique_across_classes()
     issues += validator.check_duplicate_hed_ids()
     issues += validator.check_extras_columns()
@@ -307,9 +308,9 @@ class SchemaValidator:
         self.summary.add_sub_check("prologue character validation")
         self.summary.add_sub_check("epilogue character validation")
         issues = []
-        # The prologue and epilogue are prose that is never substituted into a HED string, so they also allow the
-        # double quote, which "text" excludes (SCHEMA_CHARACTER_INVALID d).
-        char_set = get_allowed_characters_by_name(["text", "comma", "newline", "double-quote"])
+        # The prologue and epilogue may hold text characters, the comma and newline (specification 3.1.4.2 and
+        # 3.1.4.9); "text" has no double quote (SCHEMA_CHARACTER_INVALID d).
+        char_set = get_allowed_characters_by_name(["text", "comma", "newline"])
         for label, text in [("Prologue", self.hed_schema.prologue), ("Epilogue", self.hed_schema.epilogue)]:
             for _, index in get_problem_indexes(text, char_set):
                 issues += ErrorHandler.format_error(
@@ -487,6 +488,17 @@ class SchemaValidator:
         issues = []
         library = self.hed_schema.library
         with_standard = self.hed_schema.with_standard
+        # Only a partnered library schema has an unmerged form (specification 3.1.4.1); the value is
+        # case-insensitive, and false is valid in any header. In a standard schema header (no library) true is
+        # SCHEMA_HEADER_INVALID c; in a library header without withStandard it is SCHEMA_LIBRARY_INVALID o.
+        unmerged_value = str(self.hed_schema.header_attributes.get(UNMERGED_ATTRIBUTE, ""))
+        if unmerged_value.casefold() == "true" and not with_standard:
+            if library:
+                issues += ErrorHandler.format_error(
+                    SchemaErrors.SCHEMA_LIBRARY_UNMERGED_WITHOUT_PARTNER, unmerged_value
+                )
+            else:
+                issues += ErrorHandler.format_error(SchemaErrors.SCHEMA_STANDARD_UNMERGED, unmerged_value)
         if library and with_standard:
             unmerged = self.hed_schema.unmerged_libraries
             if unmerged:
@@ -777,6 +789,40 @@ class SchemaValidator:
                 )
                 self.error_handler.pop_error_context()
                 self.error_handler.pop_error_context()
+        self.summary.record_issues(len(issues))
+        return issues
+
+    def check_placeholders(self):
+        """Check that each # placeholder is the only child of its parent and has no children.
+
+        Specification 3.1.4.3: a node that has a # child has no other child, and a # node has no children. Each
+        placeholder is reported at most once for each reason (SCHEMA_PLACEHOLDER_INVALID a and b). A second #
+        under the same parent is a sibling, although the loader keeps only one entry under that name.
+        """
+        self.summary.start_check("placeholders", "Check that each # placeholder is an only child with no children.")
+        issues = []
+        entries = self.hed_schema[HedSectionKey.Tags].all_entries
+        children_of = defaultdict(list)
+        for entry in entries:
+            parent_name = entry.name.rpartition("/")[0]
+            if parent_name:
+                children_of[parent_name.casefold()].append(entry.name)
+        placeholders = [entry for entry in entries if entry.name.endswith("/#")]
+        self.summary.record_section(HedSectionKey.Tags, len(placeholders))
+        reported = set()
+        for entry in placeholders:
+            key = entry.name.casefold()
+            if key in reported:
+                continue
+            reported.add(key)
+            # Every other child of the parent, a second # included, is a sibling.
+            siblings = list(children_of[entry.name[:-2].casefold()])
+            siblings.remove(entry.name)
+            if siblings:
+                issues += ErrorHandler.format_error(SchemaErrors.SCHEMA_INVALID_SIBLING, entry.name, siblings)
+            if children_of[key]:
+                issues += ErrorHandler.format_error(SchemaErrors.SCHEMA_INVALID_CHILD, entry.name, children_of[key])
+        self.error_handler.add_context_and_filter(issues)
         self.summary.record_issues(len(issues))
         return issues
 

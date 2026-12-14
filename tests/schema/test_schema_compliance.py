@@ -68,6 +68,7 @@ class TestComplianceSummary(unittest.TestCase):
             "reserved_tags_file",
             "redundant_units",
             "any_units_class",
+            "placeholders",
             "units_unique_across_classes",
             "duplicate_hed_ids",
             "extras_columns",

@@ -797,12 +797,16 @@ class HedSchema(HedSchemaBase):
     def _create_empty_sections():
         dictionaries = {}
         # Add main sections
-        dictionaries[HedSectionKey.Properties] = HedSchemaSection(HedSectionKey.Properties)
-        dictionaries[HedSectionKey.Attributes] = HedSchemaSection(HedSectionKey.Attributes)
+        # Unit class, value class, schema attribute and schema property names are case-insensitive; unit and unit
+        # modifier names are case-sensitive (specification 3.1.5).
+        dictionaries[HedSectionKey.Properties] = HedSchemaSection(HedSectionKey.Properties, case_sensitive=False)
+        dictionaries[HedSectionKey.Attributes] = HedSchemaSection(HedSectionKey.Attributes, case_sensitive=False)
         dictionaries[HedSectionKey.UnitModifiers] = HedSchemaSection(HedSectionKey.UnitModifiers)
         dictionaries[HedSectionKey.Units] = HedSchemaUnitSection(HedSectionKey.Units)
-        dictionaries[HedSectionKey.UnitClasses] = HedSchemaUnitClassSection(HedSectionKey.UnitClasses)
-        dictionaries[HedSectionKey.ValueClasses] = HedSchemaSection(HedSectionKey.ValueClasses)
+        dictionaries[HedSectionKey.UnitClasses] = HedSchemaUnitClassSection(
+            HedSectionKey.UnitClasses, case_sensitive=False
+        )
+        dictionaries[HedSectionKey.ValueClasses] = HedSchemaSection(HedSectionKey.ValueClasses, case_sensitive=False)
         dictionaries[HedSectionKey.Tags] = HedSchemaTagSection(HedSectionKey.Tags, case_sensitive=False)
 
         return dictionaries

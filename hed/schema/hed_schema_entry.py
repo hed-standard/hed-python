@@ -86,6 +86,7 @@ class HedSchemaEntry:
             schema (HedSchema): The schema that holds the rules.
 
         """
+        self._use_defined_attribute_names(schema)
         # Clear out any known attributes from the unknown section
         to_remove = []
         if self._unknown_attributes:
@@ -95,6 +96,39 @@ class HedSchemaEntry:
 
             for item in to_remove:
                 self._unknown_attributes.pop(item)
+
+    def _use_defined_attribute_names(self, schema):
+        """Rename each attribute written in another case than its definition to the defined name.
+
+        Schema attribute and schema property names are case-insensitive (specification 3.1.5), so `TakesValue`
+        on a placeholder is the attribute `takesValue`. An attribute that matches no definition keeps its name and
+        stays unknown.
+
+        Parameters:
+            schema (HedSchema): The schema that defines the attributes and properties.
+        """
+        if not self.attributes:
+            return
+        valid = self._section.valid_attributes
+        # The attributes of a schema attribute are schema properties; every other entry carries schema attributes.
+        if self._section.section_key == HedSectionKey.Attributes:
+            defining = (HedSectionKey.Properties, HedSectionKey.Attributes)
+        else:
+            defining = (HedSectionKey.Attributes, HedSectionKey.Properties)
+        renamed = {}
+        for name, value in self.attributes.items():
+            if name not in valid:
+                defined = None
+                for key in defining:
+                    defined = schema[key].get(name)
+                    if defined is not None:
+                        break
+                if defined is not None and defined.name != name:
+                    if self._unknown_attributes and name in self._unknown_attributes:
+                        self._unknown_attributes[defined.name] = self._unknown_attributes.pop(name)
+                    name = defined.name
+            renamed[name] = value
+        self.attributes = renamed
 
     def has_attribute(self, attribute, return_value=False) -> bool | Any:
         """Checks for the existence of an attribute in this entry.
@@ -586,7 +620,9 @@ class HedTagEntry(HedSchemaEntry):
             for attribute_name in self.attributes[attribute_key].split(","):
                 entry = schema._get_tag_entry(attribute_name, section_key)
                 if entry:
-                    result[attribute_name] = entry
+                    # Keyed by the defined name: unit class and value class names are case-insensitive
+                    # (specification 3.1.5), so unitClass=TimeUnits names timeUnits.
+                    result[entry.name] = entry
         return result
 
     def _finalize_takes_value_tag(self, schema):
