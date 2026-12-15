@@ -477,14 +477,23 @@ def element_differences(existing: HedSchemaEntry, entry: HedSchemaEntry) -> list
     differences = []
     if (existing.description or "") != (entry.description or ""):
         differences.append("description differs")
-    left = _compared_attributes(existing)
-    right = _compared_attributes(entry)
+    # Whether an attribute's values name elements is decided once for both declarations: the definition may be
+    # known only to the library's section, since the section of an entry already merged keeps the attribute
+    # definitions it was finalized with.
+    names = {
+        name.casefold()
+        for declaration in (existing, entry)
+        for name in declaration.attributes
+        if _names_elements(declaration, name)
+    }
+    left = _compared_attributes(existing, names)
+    right = _compared_attributes(entry, names)
     if not HedSchemaEntry._compare_attributes_no_order(left, right):
         differences.append(f"attributes differ ({left} vs {right})")
     return differences
 
 
-def _compared_attributes(entry: HedSchemaEntry) -> dict:
+def _compared_attributes(entry: HedSchemaEntry, names_elements: set) -> dict:
     """Return the attributes of an entry as compared between two declarations, with casefolded names.
 
     Schema attribute names are case-insensitive, and so are the tag, unit class and value class names that are the
@@ -493,6 +502,7 @@ def _compared_attributes(entry: HedSchemaEntry) -> dict:
 
     Parameters:
         entry (HedSchemaEntry): One declaration.
+        names_elements (set): Casefolded names of the attributes, besides the known ones, whose values are names.
 
     Returns:
         dict: Casefolded attribute name -> value.
@@ -502,7 +512,7 @@ def _compared_attributes(entry: HedSchemaEntry) -> dict:
         key = name.casefold()
         if key in _NOT_COMPARED:
             continue
-        if isinstance(value, str) and (key in _CASE_INSENSITIVE_VALUES or _names_elements(entry, name)):
+        if isinstance(value, str) and (key in _CASE_INSENSITIVE_VALUES or key in names_elements):
             value = value.casefold()
         compared[key] = value
     return compared
@@ -673,7 +683,8 @@ def _under_kept_parent(result, target_name):
     parent = result.tags.get(parent_path)
     if parent is None:
         return target_name
-    return f"{parent.long_tag_name}/{own_name}"
+    # The parent's name, not its long_tag_name, which leaves out a trailing '/#': a child of a '#' stays under it.
+    return f"{parent.name}/{own_name}"
 
 
 def _target_tag_name(result, library, entry, rooted_paths):

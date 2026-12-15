@@ -316,6 +316,45 @@ class TestNameCase(unittest.TestCase):
         finally:
             shutil.rmtree(folder, ignore_errors=True)
 
+    def test_shared_tag_with_a_library_attribute_that_names_tags_is_one_tag(self):
+        # Both libraries define refTag with tagRange, so its values are tag names, compared without regard to case.
+        definition = (
+            "<schemaAttributeDefinitions><schemaAttributeDefinition><name>refTag</name>"
+            "<description>A related tag.</description><property><name>tagDomain</name></property>"
+            "<property><name>tagRange</name></property></schemaAttributeDefinition></schemaAttributeDefinitions>"
+        )
+        ref_tag = "<attribute><name>refTag</name><value>{}</value></attribute>"
+        folder = make_xml_folder(["8.5.0"])
+        try:
+            for probea_value, probeb_value in (("Event", "Event"), ("Event", "EVENT")):
+                for library, value in (("probea", probea_value), ("probeb", probeb_value)):
+                    text = library_text(library, [node("Shared", attributes=ref_tag.format(value))])
+                    write(folder, f"HED_{library}_1.0.0.xml", text.replace("<schemaAttributeDefinitions/>", definition))
+                for versions in (["probea_1.0.0", "probeb_1.0.0"], ["probeb_1.0.0", "probea_1.0.0"]):
+                    schema = self._group(folder, versions)
+                    self.assertEqual(
+                        set(schema.tags.get("Shared").attributes[HedKey.InLibrary].split(",")),
+                        {"probea", "probeb"},
+                        (probea_value, probeb_value, versions),
+                    )
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def test_a_tag_under_a_placeholder_stays_under_it(self):
+        # A child of '#' is not compliant, but it loads where the file puts it, so validation reports a '#' with a
+        # child rather than a '#' with a sibling.
+        value = node("#", node("Child-of-value"), attributes="<attribute><name>takesValue</name></attribute>")
+        folder = make_xml_folder(["8.5.0"])
+        try:
+            write(folder, "HED_probea_1.0.0.xml", library_text("probea", [node("Base-tag", value)]))
+            schema = self._group(folder, ["probea_1.0.0"])
+            self.assertEqual(schema.tags.get("Child-of-value").name, "Base-tag/#/Child-of-value")
+            messages = [issue["message"] for issue in schema.check_compliance(check_for_warnings=False)]
+            self.assertTrue(any("has children" in message for message in messages), messages)
+            self.assertFalse(any("has siblings" in message for message in messages), messages)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
     # The unmerged header attribute
 
     def test_standard_names_respelled_in_a_merged_copy_take_the_partner_spelling(self):
