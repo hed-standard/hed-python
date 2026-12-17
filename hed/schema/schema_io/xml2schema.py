@@ -11,7 +11,11 @@ from defusedxml import ElementTree
 from hed.errors.exceptions import HedExceptions, HedFileError
 from hed.schema.hed_schema_constants import NO_LOC_ATTRIB, NS_ATTRIB, HedKey, HedSectionKey
 from hed.schema.schema_io import df_constants, df_util, text_util, xml_constants
-from hed.schema.schema_io.base2schema import SchemaLoader
+from hed.schema.schema_io.base2schema import (
+    SchemaLoader,
+    mark_unmerged_library_rows,
+    record_repeated_extras_keys,
+)
 
 
 class SchemaLoaderXML(SchemaLoader):
@@ -156,9 +160,10 @@ class SchemaLoaderXML(SchemaLoader):
 
         # For unmerged loading, all entries are library-specific – mark them all
         if self.library and not library_df.empty and not self._loading_merged:
-            library_df[df_constants.in_library] = self.library
+            library_df = mark_unmerged_library_rows(self._schema, df_constants.SOURCES_KEY, library_df, self.library)
 
         # Merge with existing schema extras if present (from withStandard base schema)
+        record_repeated_extras_keys(self._schema, df_constants.SOURCES_KEY, library_df, merged=self._loading_merged)
         standard_df = self._schema.extras.get(df_constants.SOURCES_KEY, None)
         self._schema.extras[df_constants.SOURCES_KEY] = df_util.merge_extras_dataframes(library_df, standard_df)
 
@@ -187,9 +192,10 @@ class SchemaLoaderXML(SchemaLoader):
 
         # For unmerged loading, all entries are library-specific – mark them all
         if self.library and not library_df.empty and not self._loading_merged:
-            library_df[df_constants.in_library] = self.library
+            library_df = mark_unmerged_library_rows(self._schema, df_constants.PREFIXES_KEY, library_df, self.library)
 
         # Merge with existing schema extras if present (from withStandard base schema)
+        record_repeated_extras_keys(self._schema, df_constants.PREFIXES_KEY, library_df, merged=self._loading_merged)
         standard_df = self._schema.extras.get(df_constants.PREFIXES_KEY, None)
         self._schema.extras[df_constants.PREFIXES_KEY] = df_util.merge_extras_dataframes(library_df, standard_df)
 
@@ -220,9 +226,14 @@ class SchemaLoaderXML(SchemaLoader):
 
         # For unmerged loading, all entries are library-specific – mark them all
         if self.library and not library_df.empty and not self._loading_merged:
-            library_df[df_constants.in_library] = self.library
+            library_df = mark_unmerged_library_rows(
+                self._schema, df_constants.EXTERNAL_ANNOTATION_KEY, library_df, self.library
+            )
 
         # Merge with existing schema extras if present (from withStandard base schema)
+        record_repeated_extras_keys(
+            self._schema, df_constants.EXTERNAL_ANNOTATION_KEY, library_df, merged=self._loading_merged
+        )
         standard_df = self._schema.extras.get(df_constants.EXTERNAL_ANNOTATION_KEY, None)
         self._schema.extras[df_constants.EXTERNAL_ANNOTATION_KEY] = df_util.merge_extras_dataframes(
             library_df, standard_df

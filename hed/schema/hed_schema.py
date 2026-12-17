@@ -66,6 +66,10 @@ class HedSchema(HedSchemaBase):
         # given); the keys are worked out from it on first use, so a merged file still loads without its partner.
         self._partner_extras_keys = None
         self._partner_source = None
+        # Set by loading a merged partnered library file: the keys, as written, of its rows with inLibrary that
+        # have the key of a partner row. Loading keeps one copy of such a row, the partner's, so the compliance
+        # check (SCHEMA_LIBRARY_INVALID) reads them here. Section key -> list of key tuples.
+        self._merged_rows_with_partner_keys = {}
         # The required sections absent from the source file, in file order (``"epilogue"``, ``"units"``, ...).
         # A loader records an absent section here and loads it as empty; check_compliance reports each one as
         # SCHEMA_SECTION_MISSING (specification 3.1.4.10, Appendix B SCHEMA_SECTION_MISSING a, issue #1466).
@@ -174,9 +178,7 @@ class HedSchema(HedSchemaBase):
                 partner = source()
             except HedFileError:
                 return None
-            self._partner_extras_keys = {
-                key: frozenset(rows) for key, rows in df_util.extras_row_keys(partner.extras).items()
-            }
+            self._partner_extras_keys = df_util.extras_key_sets(partner.extras)
         return self._partner_extras_keys
 
     @property

@@ -19,7 +19,13 @@ from hed.schema.schema_header_util import validate_version_string
 from hed.schema.schema_io import schema_util
 from hed.schema.schema_io.df2schema import SchemaLoaderDF
 from hed.schema.schema_io.json2schema import SchemaLoaderJSON
-from hed.schema.schema_io.schema_merge import GroupSpec, merge_group, resolve_group, use_standard_spelling
+from hed.schema.schema_io.schema_merge import (
+    GroupSpec,
+    merge_group,
+    resolve_group,
+    settle_merged_file_rows,
+    use_standard_spelling,
+)
 from hed.schema.schema_io.wiki2schema import SchemaLoaderWiki
 from hed.schema.schema_io.xml2schema import SchemaLoaderXML
 
@@ -274,9 +280,11 @@ def _finish_load(loader, xml_folder):
     if loader.appending_to_schema or not header.with_standard:
         return loader._load()
     if header.merged:
-        # A merged file holds its own copy of the standard; its standard tags take the partner's spelling.
+        # A merged file holds its own copy of the standard; its standard tags take the partner's spelling, and a
+        # row of its own extra sections with the key of a partner row must have that row's contents.
         schema = loader._load()
         use_standard_spelling(schema, _local_partner(header.with_standard, xml_folder))
+        settle_merged_file_rows(schema)
         schema.finalize_dictionaries()
         return schema
     spec = GroupSpec(partner=header.with_standard, members=[loader], base=None, name=loader.name)
@@ -501,6 +509,8 @@ def _resolve_version_path(xml_version, xml_folder=None):
     version_to_validate = xml_version
     if "_" in xml_version:
         library_name, _, version_to_validate = xml_version.partition("_")
+        # A library name is written in lowercase but read in any case: Score_2.1.0 names the file of score_2.1.0.
+        library_name = library_name.lower()
 
     # Validate the version string format
     validation_error = validate_version_string(version_to_validate)

@@ -507,6 +507,31 @@ class TestCompareDataFrames(unittest.TestCase):
         self.assertIn("Row missing in first schema", messages)
         self.assertIn("Column values differ", messages)
 
+    def test_a_respelled_key_is_one_changed_row(self):
+        """Keys are compared without regard to case: a key written in other case is the same row, changed."""
+        df1 = pd.DataFrame({"key": ["Original"], "val": ["x"]})
+        df2 = pd.DataFrame({"key": ["ORIGINAL"], "val": ["x"]})
+        results = SchemaComparer._compare_dataframes(df1, df2, ["key"])
+        self.assertEqual(results, [{"row": "ORIGINAL", "cols": ["key"], "message": "Column values differ"}])
+        df1 = pd.DataFrame({"k1": ["dc:"], "k2": ["creator"], "val": ["x"]})
+        df2 = pd.DataFrame({"k1": ["DC:"], "k2": ["creator"], "val": ["y"]})
+        results = SchemaComparer._compare_dataframes(df1, df2, ["k1", "k2"])
+        self.assertEqual(
+            results, [{"row": ("DC:", "creator"), "cols": ["k1", "val"], "message": "Column values differ"}]
+        )
+
+    def test_only_a_repeated_key_is_a_duplicate(self):
+        """One key repeated in a frame with composite keys does not make the other rows duplicates."""
+        df1 = pd.DataFrame({"k1": ["a", "a", "a", "b"], "k2": ["1", "1", "2", "3"], "val": ["x", "y", "z", "w"]})
+        df2 = pd.DataFrame({"k1": ["a", "a", "b"], "k2": ["1", "2", "3"], "val": ["x", "z", "w"]})
+        results = SchemaComparer._compare_dataframes(df1, df2, ["k1", "k2"])
+        self.assertEqual(results, [{"row": ("a", "1"), "cols": None, "message": "Duplicate keys found"}])
+        # A key repeated in other case is a repeated key too.
+        df1 = pd.DataFrame({"key": ["a", "A"], "val": ["x", "x"]})
+        df2 = pd.DataFrame({"key": ["a"], "val": ["x"]})
+        results = SchemaComparer._compare_dataframes(df1, df2, ["key"])
+        self.assertEqual([r["message"] for r in results], ["Duplicate keys found"])
+
     def test_differences_listed_in_key_order(self):
         """The list is in key order whatever order the frames or the hash seed would give, so a generated
         changelog does not reorder between runs."""

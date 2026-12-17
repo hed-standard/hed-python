@@ -32,7 +32,7 @@ from hed.errors.exceptions import HedFileError
 from hed.schema import hed_cache
 from hed.schema.hed_schema import HedKey, HedSchema, HedSectionKey
 from hed.schema.hed_schema_constants import ANY_UNITS_CLASS, UNMERGED_ATTRIBUTE, valid_header_attributes
-from hed.schema.schema_io import df_constants
+from hed.schema.schema_io import df_constants, df_util
 from hed.schema.schema_validation import attribute_validators
 from hed.schema.schema_validation.compliance_summary import ComplianceSummary
 from hed.schema.schema_validation.hed_id_validator import HedIDValidator
@@ -507,6 +507,7 @@ class SchemaValidator:
             else:
                 issues += self._compare_properties_with_partner(library, with_standard)
                 issues += self._check_library_reserved_attribute(library)
+                issues += self._check_merged_extras_keys(library, with_standard)
         elif library:
             issues += self._check_library_reserved_attribute(library)
         if library:
@@ -698,7 +699,7 @@ class SchemaValidator:
         for library, sections in self.hed_schema._unmerged_extras_keys.items():
             for section_key, keys in sections.items():
                 for key in keys:
-                    if key in partner_keys.get(section_key, ()):
+                    if df_util.extras_key(key) in partner_keys.get(section_key, ()):
                         issues += self.error_handler.format_error_with_context(
                             SchemaErrors.SCHEMA_LIBRARY_EXTRAS_DUPLICATE,
                             ", ".join(key),
@@ -706,6 +707,25 @@ class SchemaValidator:
                             with_standard=with_standard,
                             section=self._EXTRAS_SECTION_NAMES[section_key],
                         )
+        return issues
+
+    def _check_merged_extras_keys(self, library, with_standard):
+        """Return a SCHEMA_LIBRARY_INVALID issue per row with inLibrary of a merged file that has a partner key.
+
+        Provisional: the rows of a merged file with inLibrary are the library's, so the rule for an unmerged
+        file's rows applies to them, even when the row has the partner row's contents. Loading recorded the
+        rows, since it keeps one copy of such a row, the partner's.
+        """
+        issues = []
+        for section_key, keys in self.hed_schema._merged_rows_with_partner_keys.items():
+            for key in keys:
+                issues += self.error_handler.format_error_with_context(
+                    SchemaErrors.SCHEMA_LIBRARY_EXTRAS_DUPLICATE,
+                    ", ".join(key),
+                    library=library,
+                    with_standard=with_standard,
+                    section=self._EXTRAS_SECTION_NAMES[section_key],
+                )
         return issues
 
     def _compare_properties_with_partner(self, library, with_standard):
@@ -1034,8 +1054,14 @@ class SchemaValidator:
 
         # Build lookup sets from extras
         extras = getattr(self.hed_schema, "extras", {}) or {}
-        defined_prefixes = self._get_extras_column_values(extras, df_constants.PREFIXES_KEY, df_constants.prefix)
+        # Provisional: a reference to a key of an extra section (a prefix, a prefix:id pair, a source name) matches
+        # the key without regard to case, as the keys themselves are compared. The sets hold comparison keys.
+        defined_prefixes = {
+            df_util.extras_key([prefix])
+            for prefix in self._get_extras_column_values(extras, df_constants.PREFIXES_KEY, df_constants.prefix)
+        }
         external_pairs = self._get_external_annotation_pairs(extras)
+        external_keys = {df_util.extras_key(pair) for pair in external_pairs}
         defined_sources = self._get_extras_column_values(extras, df_constants.SOURCES_KEY, df_constants.source)
         defined_links = self._get_extras_column_values(extras, df_constants.SOURCES_KEY, df_constants.link)
 
@@ -1057,7 +1083,7 @@ class SchemaValidator:
                             entry,
                             single_annotation,
                             defined_prefixes,
-                            external_pairs,
+                            external_keys,
                             defined_sources,
                             defined_links,
                         )
@@ -1077,8 +1103,8 @@ class SchemaValidator:
         """Report each External annotations row whose prefix is not a Prefixes row (reason e).
 
         Parameters:
-            external_pairs (set): The (prefix, id) pairs of the External annotations rows.
-            defined_prefixes (set): The prefixes of the Prefixes rows.
+            external_pairs (set): The (prefix, id) pairs of the External annotations rows, as written.
+            defined_prefixes (set): The comparison keys (``df_util.extras_key``) of the prefixes of the Prefixes rows.
 
         Returns:
             list[dict]: One SCHEMA_ANNOTATION_INVALID warning per such row.
@@ -1086,7 +1112,7 @@ class SchemaValidator:
         issues = []
         self.error_handler.push_error_context(ErrorContext.SCHEMA_SECTION, df_constants.EXTERNAL_ANNOTATION_KEY)
         for prefix, annotation_id in sorted(external_pairs):
-            if prefix not in defined_prefixes:
+            if df_util.extras_key([prefix]) not in defined_prefixes:
                 issues += self.error_handler.format_error_with_context(
                     SchemaAttributeErrors.SCHEMA_ANNOTATION_INVALID,
                     "",
@@ -1204,7 +1230,8 @@ class SchemaValidator:
     def _source_text_names_row(cls, text, defined_sources, defined_links):
         """Return True if a dc:source text names a Sources row (rule R1 of the annotation rules).
 
-        The text names a row when it begins with the row's source name, or when it contains a URL
+        The text names a row when it begins with the row's source name, compared without regard to case (a source
+        name is a key of the Sources section; provisional), or when it contains a URL
         that is the row's link or a path under it, compared without the scheme and without a trailing
         slash.
 
@@ -1218,7 +1245,7 @@ class SchemaValidator:
         """
         if not text:
             return False
-        if any(source and text.startswith(source) for source in defined_sources):
+        if any(source and text.casefold().startswith(source.casefold()) for source in defined_sources):
             return True
         normalized_links = {cls._normalize_link(link) for link in defined_links if link}
         normalized_links.discard("")
@@ -1241,15 +1268,15 @@ class SchemaValidator:
         )
 
     def _validate_annotation_value(
-        self, entry, annotation_value, defined_prefixes, external_pairs, defined_sources, defined_links
+        self, entry, annotation_value, defined_prefixes, external_keys, defined_sources, defined_links
     ):
         """Validate a single annotation attribute value.
 
         Parameters:
             entry: The schema entry with the annotation attribute.
             annotation_value (str): The annotation value string.
-            defined_prefixes (set): Valid prefixes from the Prefixes section.
-            external_pairs (set): Valid (prefix, id) pairs from ExternalAnnotations.
+            defined_prefixes (set): Comparison keys (``df_util.extras_key``) of the prefixes of the Prefixes section.
+            external_keys (set): Comparison keys of the (prefix, id) pairs of the External annotations section.
             defined_sources (set): Valid source names from the Sources section.
             defined_links (set): Links of the Sources rows.
 
@@ -1275,25 +1302,28 @@ class SchemaValidator:
         ann_id = parts[0] if parts else remainder  # e.g. "source"
         rest_text = parts[1].strip() if len(parts) > 1 else ""  # e.g. "Beniczky ea 2017 Table 2."
 
+        # A reference to a key is compared without regard to case (provisional), as the keys are.
+        property_key = df_util.extras_key([ann_prefix, ann_id])
+
         # Reason a: the prefix must be in Prefixes
-        if ann_prefix not in defined_prefixes:
+        if df_util.extras_key([ann_prefix]) not in defined_prefixes:
             issues += self._annotation_issue(tag_name, annotation_value, "a", prefix=ann_prefix)
 
         # Reason b: prefix:id must be in External annotations
-        if (ann_prefix, ann_id) not in external_pairs:
+        if property_key not in external_keys:
             issues += self._annotation_issue(tag_name, annotation_value, "b", prefix=ann_prefix, annotation_id=ann_id)
 
         # Reason c: a dc:source value must name a Sources row, by name or by a URL under its link
-        if ann_prefix == "dc:" and ann_id == "source":
+        if property_key == df_util.extras_key(["dc:", "source"]):
             if not self._source_text_names_row(rest_text, defined_sources, defined_links):
                 issues += self._annotation_issue(tag_name, annotation_value, "c", source_text=rest_text)
 
         # Reason d: a value that is an external term must carry a prefix from the Prefixes section
         if self._is_prefix_notation(rest_text):
             value_prefix = rest_text[: rest_text.find(":") + 1]
-            if value_prefix not in defined_prefixes:
+            if df_util.extras_key([value_prefix]) not in defined_prefixes:
                 issues += self._annotation_issue(tag_name, annotation_value, "d", prefix=value_prefix, term=rest_text)
-        elif (ann_prefix, ann_id) in self._MAPPING_PROPERTIES:
+        elif property_key in {df_util.extras_key(pair) for pair in self._MAPPING_PROPERTIES}:
             # A mapping property's value must be an external term in prefix notation at all.
             issues += self._annotation_issue(tag_name, annotation_value, "d", term=rest_text)
 

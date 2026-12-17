@@ -233,7 +233,7 @@ class MyTestCase(unittest.TestCase):
         if isinstance(versions, str):
             versions = versions.split(",")
         for version in versions:
-            name = version.strip().split(":", 1)[-1]  # drop any namespace prefix
+            name = version.strip().split(":", 1)[-1].lower()  # no namespace prefix; names in any case
             if name.startswith(self.test_schema_libraries) or name in TEST_SCHEMA_STANDARD_VERSIONS:
                 return self.test_schemas_dir
         return None

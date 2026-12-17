@@ -112,11 +112,31 @@ def merge_extras_dataframes(library_df, standard_df):
     return merged
 
 
-def extras_row_keys(extras):
-    """Return the key of every Sources, Prefixes and External annotations row, in row order.
+def extras_key(values) -> tuple:
+    """Return the comparison key of a Sources, Prefixes or External annotations row from its key values.
 
-    A row is identified by its key (specification 3.1.2.2): ``source`` in Sources, ``prefix`` in Prefixes,
-    and ``prefix`` with ``id`` in External annotations.
+    Keys are case-insensitive, both in the rows themselves and in references to them elsewhere in a schema, so
+    two keys that differ only in case are the same key. Every comparison of keys goes through this function;
+    the written spelling is kept for messages and for the rows that are kept.
+
+    Parameters:
+        values (Iterable): The values of the key columns of one row (``source``; ``prefix``; ``prefix`` and
+            ``id``), or the parts of a reference to such a key.
+
+    Returns:
+        tuple: The values as text, casefolded; a missing value is the empty string.
+    """
+    return tuple(
+        "" if value is None or (not isinstance(value, str) and pd.isna(value)) else str(value).casefold()
+        for value in values
+    )
+
+
+def extras_row_keys(extras):
+    """Return the key of every Sources, Prefixes and External annotations row as written, in row order.
+
+    A row is identified by its key: ``source`` in Sources, ``prefix`` in Prefixes, and ``prefix`` with ``id``
+    in External annotations. Compare keys with :func:`extras_key`, never as written.
 
     Parameters:
         extras (dict): Section key -> DataFrame, as ``HedSchema.extras`` holds them.
@@ -129,8 +149,23 @@ def extras_row_keys(extras):
         df = extras.get(section_key)
         if df is None or df.empty or not set(key_columns) <= set(df.columns):
             continue
-        keys[section_key] = [tuple(row) for row in df[key_columns].itertuples(index=False)]
+        keys[section_key] = [
+            tuple("" if pd.isna(value) else str(value) for value in row)
+            for row in df[key_columns].itertuples(index=False)
+        ]
     return keys
+
+
+def extras_key_sets(extras):
+    """Return the comparison keys (:func:`extras_key`) of the Sources, Prefixes and External annotations rows.
+
+    Parameters:
+        extras (dict): Section key -> DataFrame, as ``HedSchema.extras`` holds them.
+
+    Returns:
+        dict: Section key -> frozenset of comparison keys, for each of the three sections that has rows.
+    """
+    return {key: frozenset(extras_key(row) for row in rows) for key, rows in extras_row_keys(extras).items()}
 
 
 def merge_dataframe_dicts(df_dict1, df_dict2, key_column=constants.KEY_COLUMN_NAME):

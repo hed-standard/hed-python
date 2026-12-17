@@ -170,8 +170,15 @@ E.
 '''External annotations'''
 !# end hed
 """
-REPEATED_SOURCE = "* <nowiki>source=Original,link=https://www.hedtags.org,description=Not the partner's text.</nowiki>"
-REPEATED_PREFIX = "* <nowiki>prefix=dc:,namespace=http://purl.org/dc/elements/1.1/,description=Repeat.</nowiki>"
+# Repeats of partner rows with the partner's contents: other contents would fail the load, so compliance would not
+# be reached.
+REPEATED_SOURCE = (
+    "* <nowiki>source=Original,link=https://www.hedtags.org,"
+    "description=The definition was written by the schema authors and has no external source.</nowiki>"
+)
+REPEATED_PREFIX = (
+    "* <nowiki>prefix=dc:,namespace=http://purl.org/dc/elements/1.1/#,description=The Dublin Core elements</nowiki>"
+)
 NEW_SOURCE = "* <nowiki>source=Mine,link=https://www.hedtags.org,description=A row of its own.</nowiki>"
 
 

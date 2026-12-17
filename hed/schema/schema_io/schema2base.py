@@ -334,7 +334,7 @@ class Schema2Base:
         partner_keys = (self._schema._get_partner_extras_keys() or {}).get(extras_key)
         if not partner_keys:
             return extras
-        own = [tuple(row) not in partner_keys for row in extras[key_columns].itertuples(index=False)]
+        own = [df_util.extras_key(row) not in partner_keys for row in extras[key_columns].itertuples(index=False)]
         return extras[own].reset_index(drop=True)
 
     def _format_tag_attributes(self, attributes):

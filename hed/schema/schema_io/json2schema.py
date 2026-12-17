@@ -7,7 +7,62 @@ import json
 from hed.errors.exceptions import HedExceptions, HedFileError
 from hed.schema.hed_schema_constants import HedKey, HedSectionKey
 from hed.schema.schema_io import df_util, json_constants
-from hed.schema.schema_io.base2schema import SchemaLoader
+from hed.schema.schema_io.base2schema import (
+    SchemaLoader,
+    mark_unmerged_library_rows,
+    record_repeated_extras_keys,
+)
+
+
+def _attribute_items(data: dict, skip=()) -> list:
+    """Return the attributes of a JSON object as (name, value) pairs, one pair per attribute.
+
+    Attribute names are case-insensitive, so keys that differ only in case, such as ``relatedTag`` and
+    ``RelatedTag``, are one attribute. Their values are combined, as the XML and MediaWiki readers combine an
+    attribute written more than once, and the first spelling is kept. The keys in ``skip`` (the description, unit
+    names and other keys that are not attributes) are left out before any keys are compared.
+
+    Parameters:
+        data (dict): A JSON object of a schema element.
+        skip (Collection[str]): Keys that are not attributes.
+
+    Returns:
+        list[tuple[str, Any]]: (attribute name, value) in the order of first appearance.
+    """
+    combined = {}
+    for key, value in data.items():
+        if key in skip:
+            continue
+        folded = key.casefold()
+        if folded in combined:
+            name, earlier = combined[folded]
+            combined[folded] = (name, _combined_value(earlier, value))
+        else:
+            combined[folded] = (key, value)
+    return list(combined.values())
+
+
+def _combined_value(earlier, later):
+    """Combine two values of one attribute: the values of both, or True for a value-less attribute."""
+    if isinstance(earlier, bool) and isinstance(later, bool):
+        return earlier or later
+    if isinstance(earlier, bool):
+        return later
+    if isinstance(later, bool):
+        return earlier
+    values = [*(earlier if isinstance(earlier, list) else [earlier]), *(later if isinstance(later, list) else [later])]
+    return list(dict.fromkeys(value for value in values if value not in (None, "")))
+
+
+def _in_library_mark(row: dict) -> str:
+    """Return the ``inLibrary`` mark of a row of an extra section, its key matched in any case ("" if absent).
+
+    ``inLibrary`` is a schema attribute name, and schema attribute names are case-insensitive.
+    """
+    for key, value in row.items():
+        if key.casefold() == json_constants.IN_LIBRARY_KEY.casefold():
+            return value or ""
+    return ""
 
 
 class SchemaLoaderJSON(SchemaLoader):
@@ -183,9 +238,8 @@ class SchemaLoaderJSON(SchemaLoader):
             entry.description = desc if desc else None
 
         # Add any other attributes from the data
-        for key, value in prop_data.items():
-            if key != json_constants.DESCRIPTION_KEY:
-                entry._set_attribute_value(key, self._convert_to_internal_format(value))
+        for key, value in _attribute_items(prop_data, skip={json_constants.DESCRIPTION_KEY}):
+            entry._set_attribute_value(key, self._convert_to_internal_format(value))
 
         return entry
 
@@ -217,9 +271,8 @@ class SchemaLoaderJSON(SchemaLoader):
             entry.description = attr_data[json_constants.DESCRIPTION_KEY]
 
         # Add domain and range properties
-        for key, value in attr_data.items():
-            if key != json_constants.DESCRIPTION_KEY:
-                entry._set_attribute_value(key, self._convert_to_internal_format(value))
+        for key, value in _attribute_items(attr_data, skip={json_constants.DESCRIPTION_KEY}):
+            entry._set_attribute_value(key, self._convert_to_internal_format(value))
 
         return entry
 
@@ -251,9 +304,8 @@ class SchemaLoaderJSON(SchemaLoader):
             entry.description = modifier_data[json_constants.DESCRIPTION_KEY]
 
         # Add other attributes (conversion factor, SI unit modifier, etc.)
-        for key, value in modifier_data.items():
-            if key != json_constants.DESCRIPTION_KEY:
-                entry._set_attribute_value(key, self._convert_to_internal_format(value))
+        for key, value in _attribute_items(modifier_data, skip={json_constants.DESCRIPTION_KEY}):
+            entry._set_attribute_value(key, self._convert_to_internal_format(value))
 
         return entry
 
@@ -286,9 +338,8 @@ class SchemaLoaderJSON(SchemaLoader):
             entry.description = unit_data[json_constants.DESCRIPTION_KEY]
 
         # Add all attributes
-        for key, value in unit_data.items():
-            if key != json_constants.DESCRIPTION_KEY:
-                entry._set_attribute_value(key, self._convert_to_internal_format(value))
+        for key, value in _attribute_items(unit_data, skip={json_constants.DESCRIPTION_KEY}):
+            entry._set_attribute_value(key, self._convert_to_internal_format(value))
 
         return entry
 
@@ -335,9 +386,8 @@ class SchemaLoaderJSON(SchemaLoader):
                         unit_data = class_data[unit_name]
                         if json_constants.DESCRIPTION_KEY in unit_data:
                             unit_entry.description = unit_data[json_constants.DESCRIPTION_KEY]
-                        for attr_key, attr_value in unit_data.items():
-                            if attr_key != json_constants.DESCRIPTION_KEY:
-                                unit_entry._set_attribute_value(attr_key, self._convert_to_internal_format(attr_value))
+                        for attr_key, attr_value in _attribute_items(unit_data, skip={json_constants.DESCRIPTION_KEY}):
+                            unit_entry._set_attribute_value(attr_key, self._convert_to_internal_format(attr_value))
                     entry.add_unit(unit_entry)
                     self._unit_entries[unit_name] = unit_entry
 
@@ -348,14 +398,15 @@ class SchemaLoaderJSON(SchemaLoader):
             )
 
         # Add any other attributes (exclude unit data if present)
-        unit_names_set = set(class_data.get(json_constants.UNITS_LIST_KEY, []))
-        for key, value in class_data.items():
-            if (
-                key
-                not in [json_constants.DESCRIPTION_KEY, json_constants.UNITS_LIST_KEY, json_constants.DEFAULT_UNITS_KEY]
-                and key not in unit_names_set
-            ):
-                entry._set_attribute_value(key, self._convert_to_internal_format(value))
+        # Unit names are case-sensitive and are not attributes, so they are left out before names are compared.
+        not_attributes = {
+            json_constants.DESCRIPTION_KEY,
+            json_constants.UNITS_LIST_KEY,
+            json_constants.DEFAULT_UNITS_KEY,
+        }
+        not_attributes |= set(class_data.get(json_constants.UNITS_LIST_KEY, []))
+        for key, value in _attribute_items(class_data, skip=not_attributes):
+            entry._set_attribute_value(key, self._convert_to_internal_format(value))
 
         return entry
 
@@ -395,9 +446,10 @@ class SchemaLoaderJSON(SchemaLoader):
             entry._set_attribute_value(HedKey.AllowedCharacter, allowed_char_value)
 
         # Add any other attributes
-        for key, value in class_data.items():
-            if key not in [json_constants.DESCRIPTION_KEY, json_constants.ALLOWED_CHARACTERS_KEY]:
-                entry._set_attribute_value(key, self._convert_to_internal_format(value))
+        for key, value in _attribute_items(
+            class_data, skip={json_constants.DESCRIPTION_KEY, json_constants.ALLOWED_CHARACTERS_KEY}
+        ):
+            entry._set_attribute_value(key, self._convert_to_internal_format(value))
 
         return entry
 
@@ -464,9 +516,8 @@ class SchemaLoaderJSON(SchemaLoader):
                     entry.description = placeholder_attrs["description"]
 
                 # Set other attributes
-                for attr_name, attr_value in placeholder_attrs.items():
-                    if attr_name != "description":  # Skip description, already handled
-                        self._set_tag_attribute(entry, attr_name, attr_value)
+                for attr_name, attr_value in _attribute_items(placeholder_attrs, skip={"description"}):
+                    self._set_tag_attribute(entry, attr_name, attr_value)
         else:
             # For base tags, prefer explicitAttributes if present (new format)
             # Otherwise fall back to attributes (old format for backwards compatibility)
@@ -475,7 +526,7 @@ class SchemaLoaderJSON(SchemaLoader):
                 # Old format without explicitAttributes - use attributes
                 attrs_to_set = tag_data.get(json_constants.ATTRIBUTES_KEY, {})
 
-            for attr_name, attr_value in attrs_to_set.items():
+            for attr_name, attr_value in _attribute_items(attrs_to_set):
                 self._set_tag_attribute(entry, attr_name, attr_value)
 
         return entry
@@ -547,7 +598,7 @@ class SchemaLoaderJSON(SchemaLoader):
                     df_constants.link: source_data.get("link", ""),
                     df_constants.description: source_data.get(json_constants.DESCRIPTION_KEY, ""),
                 }
-                in_lib = source_data.get(json_constants.IN_LIBRARY_KEY, "")
+                in_lib = _in_library_mark(source_data)
                 if in_lib:
                     entry[df_constants.in_library] = in_lib
                 sources_list.append(entry)
@@ -563,9 +614,10 @@ class SchemaLoaderJSON(SchemaLoader):
 
         # For unmerged loading, all entries are library-specific – mark them all
         if self.library and not library_df.empty and not self._loading_merged:
-            library_df[df_constants.in_library] = self.library
+            library_df = mark_unmerged_library_rows(self._schema, df_constants.SOURCES_KEY, library_df, self.library)
 
         # Merge with existing schema extras if present (from withStandard base schema)
+        record_repeated_extras_keys(self._schema, df_constants.SOURCES_KEY, library_df, merged=self._loading_merged)
         standard_df = self._schema.extras.get(df_constants.SOURCES_KEY, None)
         self._schema.extras[df_constants.SOURCES_KEY] = df_util.merge_extras_dataframes(library_df, standard_df)
 
@@ -579,7 +631,7 @@ class SchemaLoaderJSON(SchemaLoader):
                     df_constants.namespace: prefix_data.get("namespace", ""),
                     df_constants.description: prefix_data.get(json_constants.DESCRIPTION_KEY, ""),
                 }
-                in_lib = prefix_data.get(json_constants.IN_LIBRARY_KEY, "")
+                in_lib = _in_library_mark(prefix_data)
                 if in_lib:
                     entry[df_constants.in_library] = in_lib
                 prefixes_list.append(entry)
@@ -595,9 +647,10 @@ class SchemaLoaderJSON(SchemaLoader):
 
         # For unmerged loading, all entries are library-specific – mark them all
         if self.library and not library_df.empty and not self._loading_merged:
-            library_df[df_constants.in_library] = self.library
+            library_df = mark_unmerged_library_rows(self._schema, df_constants.PREFIXES_KEY, library_df, self.library)
 
         # Merge with existing schema extras if present (from withStandard base schema)
+        record_repeated_extras_keys(self._schema, df_constants.PREFIXES_KEY, library_df, merged=self._loading_merged)
         standard_df = self._schema.extras.get(df_constants.PREFIXES_KEY, None)
         self._schema.extras[df_constants.PREFIXES_KEY] = df_util.merge_extras_dataframes(library_df, standard_df)
 
@@ -612,7 +665,7 @@ class SchemaLoaderJSON(SchemaLoader):
                     df_constants.iri: external_data.get("iri", ""),
                     df_constants.description: external_data.get(json_constants.DESCRIPTION_KEY, ""),
                 }
-                in_lib = external_data.get(json_constants.IN_LIBRARY_KEY, "")
+                in_lib = _in_library_mark(external_data)
                 if in_lib:
                     entry[df_constants.in_library] = in_lib
                 externals_list.append(entry)
@@ -632,9 +685,14 @@ class SchemaLoaderJSON(SchemaLoader):
 
         # For unmerged loading, all entries are library-specific – mark them all
         if self.library and not library_df.empty and not self._loading_merged:
-            library_df[df_constants.in_library] = self.library
+            library_df = mark_unmerged_library_rows(
+                self._schema, df_constants.EXTERNAL_ANNOTATION_KEY, library_df, self.library
+            )
 
         # Merge with existing schema extras if present (from withStandard base schema)
+        record_repeated_extras_keys(
+            self._schema, df_constants.EXTERNAL_ANNOTATION_KEY, library_df, merged=self._loading_merged
+        )
         standard_df = self._schema.extras.get(df_constants.EXTERNAL_ANNOTATION_KEY, None)
         self._schema.extras[df_constants.EXTERNAL_ANNOTATION_KEY] = df_util.merge_extras_dataframes(
             library_df, standard_df

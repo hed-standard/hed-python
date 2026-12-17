@@ -6,12 +6,15 @@ merged result keeps the spelling of the first schema listed (specification 3.1.2
 is a case-insensitive boolean (specification 3.1.2.2).
 """
 
+import json
 import os
 import shutil
 import tempfile
 import unittest
 
 from hed import HedString
+from hed.errors import HedExceptions, HedFileError
+from hed.errors.error_types import SchemaAttributeErrors
 from hed.schema import hed_cache, load_schema, load_schema_version, set_cache_directory
 from hed.schema.hed_schema_constants import HedKey, HedSectionKey
 from hed.schema.hed_schema_io import _load_schema_version
@@ -225,6 +228,59 @@ class TestNameCase(unittest.TestCase):
             {"relatedTag": "Event,Action", "takesValue": True},
         )
 
+    def test_repeated_attribute_in_json_is_combined(self):
+        # JSON keys cannot repeat, but two keys that differ only in case name one attribute; both values are kept.
+        # Unit names are case-sensitive, so two units that differ only in case stay two units.
+        schema = load_schema_version("8.5.0")
+        data = json.loads(schema.get_as_json_string())
+        tag = data["tags"]["Clear-throat"]
+        for key in ("attributes", "explicitAttributes"):
+            tag[key]["RelatedTag"] = ["Action"]
+        data["unit_classes"]["timeUnits"]["units"].append("S")
+        data["units"]["S"] = dict(data["units"]["s"])
+        path = write(self.work, "HED_related.json", json.dumps(data))
+        loaded = load_schema(path)
+        self.assertEqual(
+            loaded.tags.get("Clear-throat").attributes[HedKey.RelatedTag].split(","),
+            ["Move-face", "Move-head", "Action"],
+        )
+        self.assertEqual(
+            {unit for unit in loaded.unit_classes["timeUnits"].units if unit.casefold() == "s"},
+            {"s", "S"},
+        )
+
+    def test_in_library_mark_of_an_extra_row_is_read_in_any_case(self):
+        # inLibrary is a schema attribute name, so the mark on a Sources, Prefixes or External annotations row of a
+        # merged file is read whatever its case, in every format: the marked rows are the library's own.
+        source = (
+            "<schemaSources><schemaSource><name>Probe-source</name><link>https://probe.example</link>"
+            "<description>Probe.</description></schemaSource></schemaSources>"
+        )
+        text = read(os.path.join(FIXTURE_DIR, "HED_testaux_1.0.0.xml")).replace("<schemaSources/>", source, 1)
+        self.assertIn("Probe-source", text)
+        library = load_schema(write(self.work, "HED_testaux_1.0.0.xml", text), xml_folder=self.unmerged_folder)
+
+        def marked(schema):
+            df = schema.extras[df_constants.SOURCES_KEY]
+            rows = df[df[df_constants.source] == "Probe-source"]
+            return list(rows[df_constants.in_library].fillna("").astype(str)) if df_constants.in_library in rows else []
+
+        respell = lambda written: written.replace("inLibrary", "InLibrary")  # noqa: E731
+        for suffix, written in (
+            ("xml", library.get_as_xml_string(save_merged=True)),
+            ("mediawiki", library.get_as_mediawiki_string(save_merged=True)),
+            ("json", library.get_as_json_string(save_merged=True)),
+        ):
+            self.assertIn("inLibrary", written, suffix)
+            path = write(self.work, f"HED_testaux_1.0.0.{suffix}", respell(written))
+            self.assertEqual(marked(load_schema(path, xml_folder=self.unmerged_folder)), ["testaux"], suffix)
+        folder = os.path.join(self.work, "tsv_marks")
+        library.save_as_dataframes(folder, save_merged=True)
+        for root, _, files in os.walk(folder):
+            for name in files:
+                write(root, name, respell(read(os.path.join(root, name))))
+        self.assertEqual(marked(load_schema(folder, xml_folder=self.unmerged_folder)), ["testaux"], "tsv")
+
     def test_standard_tag_respelled_in_a_merged_copy_takes_the_partner_spelling(self):
         text = self.testaux_merged_text.replace("<name>Delay</name>", "<name>DELAY</name>")
         self.assertIn("<name>DELAY</name>", text)
@@ -409,6 +465,77 @@ class TestNameCase(unittest.TestCase):
             schema = load_schema(write(self.work, f"HED_testaux_unmerged_{value}.xml", text))
             self.assertTrue(schema.merged, value)
             self.assertEqual(codes(schema, "Aux-measure/3 bigauxunit, Event"), [], value)
+
+
+class TestLibraryNameCase(unittest.TestCase):
+    """A library name must be written in lowercase (a compliance error otherwise), but loads in any case."""
+
+    def setUp(self):
+        _load_schema_version.cache_clear()
+        self.folder = make_xml_folder(["8.5.0"])
+
+    def tearDown(self):
+        _load_schema_version.cache_clear()
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def library_text(self, header, node="Probe-node", mark=""):
+        attribute = f"<attribute><name>inLibrary</name><value>{mark}</value></attribute>" if mark else ""
+        source_mark = attribute if mark else ""
+        unmerged = "" if mark else ' unmerged="True"'
+        return (
+            f'<?xml version="1.0" ?>\n<HED version="1.0.0" library="{header}" withStandard="8.5.0"{unmerged}>'
+            f"<prologue>P.</prologue><schema><node><name>{node}</name><description>P.</description>{attribute}"
+            "</node></schema><unitClassDefinitions/><unitModifierDefinitions/><valueClassDefinitions/>"
+            "<schemaAttributeDefinitions/><propertyDefinitions/><epilogue>P.</epilogue><schemaSources><schemaSource>"
+            f"<name>Probe-source</name><link>https://probe.example</link><description>P.</description>{source_mark}"
+            "</schemaSource></schemaSources></HED>\n"
+        )
+
+    def codes(self, schema):
+        return {issue["code"] for issue in schema.check_compliance(check_for_warnings=False)}
+
+    def test_a_header_name_in_another_case_loads_in_lowercase(self):
+        path = write(self.folder, "HED_probea_1.0.0.xml", self.library_text("Probea"))
+        for loaded in (
+            load_schema(path, xml_folder=self.folder),
+            load_schema_version("probea_1.0.0", xml_folder=self.folder),
+        ):
+            self.assertEqual(loaded.library, "probea")
+            self.assertEqual(loaded.tags["Probe-node"].attributes[HedKey.InLibrary], "probea")
+            self.assertIn(HedExceptions.SCHEMA_LIBRARY_INVALID, self.codes(loaded))
+        saved = loaded.get_as_mediawiki_string(save_merged=True)
+        self.assertIn('library="probea"', saved)
+        self.assertNotIn("Probea", saved)
+        # The MediaWiki header is read the same way.
+        wiki_text = loaded.get_as_mediawiki_string()
+        self.assertIn('library="probea"', wiki_text)
+        wiki = write(self.folder, "probea.mediawiki", wiki_text.replace('library="probea"', 'library="PROBEA"'))
+        self.assertEqual(load_schema(wiki, xml_folder=self.folder).library, "probea")
+
+    def test_a_version_string_in_another_case_names_the_lowercase_file(self):
+        write(self.folder, "HED_probea_1.0.0.xml", self.library_text("probea"))
+        for version in ("Probea_1.0.0", "PROBEA_1.0.0"):
+            _load_schema_version.cache_clear()
+            self.assertEqual(load_schema_version(version, xml_folder=self.folder).library, "probea", version)
+
+    def test_one_library_in_two_cases_is_listed_twice(self):
+        write(self.folder, "HED_probea_1.0.0.xml", self.library_text("probea"))
+        write(self.folder, "HED_probeb_1.0.0.xml", self.library_text("Probea", node="Probe-other"))
+        for versions in (["probea_1.0.0", "Probea_1.0.0"], ["probea_1.0.0", "probeb_1.0.0"]):
+            _load_schema_version.cache_clear()
+            with self.assertRaises(HedFileError, msg=versions) as context:
+                load_schema_version(versions, xml_folder=self.folder)
+            self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED, versions)
+
+    def test_an_in_library_mark_in_another_case_is_held_in_lowercase(self):
+        path = write(self.folder, "HED_probea_1.0.0.xml", self.library_text("probea", mark="Probea"))
+        loaded = load_schema(path, xml_folder=self.folder)
+        self.assertEqual(loaded.tags["Probe-node"].attributes[HedKey.InLibrary], "probea")
+        sources = loaded.extras[df_constants.SOURCES_KEY]
+        marks = sources[sources[df_constants.source] == "Probe-source"][df_constants.in_library]
+        self.assertEqual(list(marks), ["probea"])
+        issues = [issue for issue in loaded.load_issues if "Probea" in issue["message"]]
+        self.assertEqual([issue["code"] for issue in issues], [SchemaAttributeErrors.SCHEMA_ATTRIBUTE_VALUE_INVALID])
 
 
 if __name__ == "__main__":
