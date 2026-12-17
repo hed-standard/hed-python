@@ -15,7 +15,7 @@ import unittest
 from hed import HedString
 from hed.errors import HedExceptions, HedFileError
 from hed.errors.error_types import SchemaAttributeErrors
-from hed.schema import hed_cache, load_schema, load_schema_version, set_cache_directory
+from hed.schema import from_string, hed_cache, load_schema, load_schema_version, set_cache_directory
 from hed.schema.hed_schema_constants import HedKey, HedSectionKey
 from hed.schema.hed_schema_io import _load_schema_version
 from hed.schema.schema_io import df_constants, text_util
@@ -297,6 +297,54 @@ class TestNameCase(unittest.TestCase):
         schema = load_schema(write(self.work, "HED_testaux_1.0.0.xml", text))
         self.assertEqual(schema.tags.get("Delay").short_tag_name, "Delay")
         self.assertEqual(codes(schema, "(Delay/3 s)"), ["TEMPORAL_TAG_ERROR"])
+
+    def test_an_attribute_in_other_case_is_inherited_from_a_parent_listed_after_its_child(self):
+        # The members of a JSON object carry no order, so a parent may be finalized after its child; the child still
+        # inherits the parent's attribute written in other case. testaux without withStandard is unpartnered, which
+        # is loaded with one finalizing pass.
+        data = json.loads(from_string(self.testaux_merged_text, ".xml").get_as_json_string(save_merged=True))
+        data.pop("withStandard")
+        for parent_last in (False, True):
+            tags = data["tags"]
+            event = tags.pop("Event")
+            event["attributes"]["AUXATTRIBUTE"] = True
+            event["explicitAttributes"]["AUXATTRIBUTE"] = True
+            if parent_last:
+                tags["Event"] = event
+            else:
+                data["tags"] = {"Event": event, **tags}
+            schema = from_string(json.dumps(data), ".json")
+            self.assertTrue(schema.tags.get("Sensory-event").has_attribute("auxAttribute"), parent_last)
+
+    def test_reserved_tag_respelled_in_a_standard_file_takes_the_reserved_spelling(self):
+        # The checks of reserved tags compare exact names, so a standard file that writes DELAY or DEFINITION is loaded
+        # with the spelling of reserved_tags.json; a merged library file's copy takes it from that partner.
+        with open(bundled_standard_path("8.5.0"), encoding="utf-8") as f:
+            text = f.read()
+        text = text.replace("<name>Delay</name>", "<name>DELAY</name>", 1)
+        text = text.replace("<name>Definition</name>", "<name>DEFINITION</name>", 1)
+        self.assertIn("<name>DELAY</name>", text)
+        self.assertIn("<name>DEFINITION</name>", text)
+        standard = load_schema(write(self.work, "HED8.5.0.xml", text))
+        self.assertEqual(standard.tags.get("Delay").short_tag_name, "Delay")
+        self.assertEqual(standard.tags.get("Definition").short_tag_name, "Definition")
+        self.assertTrue(standard.tags.get("Delay/#").long_tag_name.endswith("/Delay"))
+        self.assertEqual(codes(standard, "(Delay/3 s)"), ["TEMPORAL_TAG_ERROR"])
+        self.assertEqual(
+            codes(standard, "(Definition/MyDef, (Definition/Other))"), ["DEFINITION_INVALID", "DEFINITION_INVALID"]
+        )
+        folder = tempfile.mkdtemp()
+        try:
+            write(folder, "HED8.5.0.xml", text)
+            write(folder, "HED_testaux_1.0.0.xml", self.testaux_merged_text)
+            for versions in (["testaux_1.0.0"], ["8.5.0", "testaux_1.0.0"], ["testaux_1.0.0", "8.5.0"]):
+                _load_schema_version.cache_clear()
+                schema = load_schema_version(versions, xml_folder=folder)
+                self.assertEqual(schema.tags.get("Delay").short_tag_name, "Delay", versions)
+                self.assertEqual(codes(schema, "(Delay/3 s)"), ["TEMPORAL_TAG_ERROR"], versions)
+        finally:
+            _load_schema_version.cache_clear()
+            shutil.rmtree(folder, ignore_errors=True)
 
     def test_standard_tag_respelled_in_a_merged_copy_in_a_merge_group(self):
         text = self.testaux_merged_text.replace("<name>Delay</name>", "<name>DELAY</name>")

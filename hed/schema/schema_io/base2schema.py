@@ -131,6 +131,12 @@ class SchemaLoader(ABC):
         self._loading_merged = True if self.appending_to_schema else self._schema.merged
         self._parse_data()
         self._schema.finalize_dictionaries()
+        if not self.appending_to_schema and not self._schema.library:
+            # Imported here: schema_merge imports this module.
+            from hed.schema.schema_io.schema_merge import use_reserved_spelling
+
+            use_reserved_spelling(self._schema)
+            self._schema.finalize_dictionaries()
         self.fix_extras()
         self._lowercase_in_library_marks()
         return self._schema

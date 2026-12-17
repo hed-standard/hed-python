@@ -710,8 +710,8 @@ class TestReservedTagsFile(unittest.TestCase):
         self.assertIn("SCHEMA_RESERVED_INVALID b", messages[0])
 
     def test_b_reserved_tag_in_another_case_with_a_child_in_8_1_0(self):
-        # 8.1.0 carries no reserved attribute, so reason b finds the parent by name; the name match must not
-        # depend on case, since tag lookups do not.
+        # 8.1.0 carries no reserved attribute, so the parent is found by name. A standard file that writes a reserved
+        # tag in other case is loaded with the spelling of reserved_tags.json, which the message then uses.
         path = os.path.join(os.path.dirname(schema.__file__), "schema_data", "HED8.1.0.xml")
         with open(path, encoding="utf-8") as file:
             xml_810 = file.read()
@@ -722,7 +722,7 @@ class TestReservedTagsFile(unittest.TestCase):
         )
         messages = self.reserved_messages(hed_schema)
         self.assertEqual(len(messages), 1, messages)
-        self.assertIn("The reserved tag 'ONSET' has the child 'Onset-detail'", messages[0])
+        self.assertIn("The reserved tag 'Onset' has the child 'Onset-detail'", messages[0])
         self.assertIn("SCHEMA_RESERVED_INVALID b", messages[0])
 
     def test_version_below_8_0_0_is_not_checked(self):

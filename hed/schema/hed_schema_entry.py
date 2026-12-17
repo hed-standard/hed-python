@@ -569,8 +569,10 @@ class HedTagEntry(HedSchemaEntry):
         while iter_entry is not None:
             if iter_entry.takes_value_child_entry and not past_value_nodes:
                 break
-            if attribute in iter_entry.attributes:
-                attribute_values.append(iter_entry.attributes[attribute])
+            # An ancestor finalized after this entry may still hold the attribute in the case its file wrote.
+            stored = HedSchemaEntry._stored_name(iter_entry.attributes, attribute)
+            if stored in iter_entry.attributes:
+                attribute_values.append(iter_entry.attributes[stored])
             iter_entry = iter_entry._parent_tag
 
         return attribute_values

@@ -612,6 +612,24 @@ class TestMergeGroups(unittest.TestCase):
             _load_schema_version.cache_clear()
             shutil.rmtree(folder, ignore_errors=True)
 
+    def test_in_library_lists_contributors_in_listing_order_with_merged_and_unmerged_files(self):
+        # The merged file is the base and is merged first wherever it is listed; inLibrary still follows the listing.
+        folder = tempfile.mkdtemp()
+        try:
+            self._load(["testclash_21.0.0"]).save_as_xml(
+                os.path.join(folder, "HED_testclash_21.0.0.xml"), save_merged=True
+            )
+            shutil.copy(os.path.join(FIXTURE_DIR, "HED_testconflict_2.0.0.xml"), folder)
+            shutil.copy(bundled_standard_path("8.5.0"), folder)
+            for versions in (["testconflict_2.0.0", "testclash_21.0.0"], ["testclash_21.0.0", "testconflict_2.0.0"]):
+                _load_schema_version.cache_clear()
+                loaded = load_schema_version(versions, xml_folder=folder)
+                expected = ",".join(version.partition("_")[0] for version in versions)
+                self.assertEqual(loaded.get_tag_entry("Shared-item").attributes[HedKey.InLibrary], expected, versions)
+        finally:
+            _load_schema_version.cache_clear()
+            shutil.rmtree(folder, ignore_errors=True)
+
     # Load order
     def test_merged_member_is_the_base(self):
         # Save one library in merged form; a group that lists it builds on that file rather than on a separate
@@ -948,6 +966,20 @@ class TestExtraSectionKeys(unittest.TestCase):
                 self._write("probea", form, sources=[("Mine", "https://mine.example", "P.")])
                 issues = self._codes(self._load_file("probea"), SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
                 self.assertEqual([issue for issue in issues if "Sources" in issue["message"]], [])
+
+    def test_a_library_row_with_a_partner_key_is_library_invalid_in_a_group(self):
+        # As for a file loaded alone, in a group with another library, merged or unmerged, listed in either order.
+        for form in ("unmerged", "merged"):
+            for other_form in ("unmerged", "merged"):
+                self._write("probea", form, sources=[("ORIGINAL", *_PARTNER_ORIGINAL[1:])])
+                self._write("probeb", other_form, sources=[("Mine", "https://mine.example", "P.")])
+                for versions in (["probea_1.0.0", "probeb_1.0.0"], ["probeb_1.0.0", "probea_1.0.0"]):
+                    with self.subTest(form=form, other_form=other_form, versions=versions):
+                        issues = self._codes(self._load(versions), SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
+                        issues = [issue for issue in issues if "Sources" in issue["message"]]
+                        self.assertEqual(len(issues), 1, issues)
+                        self.assertIn("ORIGINAL", issues[0]["message"])
+                        self.assertIn("probea", issues[0]["message"])
 
     def test_an_in_library_mark_on_a_row_of_an_unmerged_file_is_library_invalid(self):
         # Every row of an unmerged file is its library's; a row that says so with inLibrary is not compliant. The

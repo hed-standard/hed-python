@@ -193,9 +193,17 @@ def merge_group(
                 use_standard_spelling(schema, partner)
     # Taken before anything is merged into the base, which is one of the members when a merged file is the base.
     listed_spellings = [_library_spellings(schema) for schema in loaded]
+    listed_libraries = [schema.library for schema in loaded if schema.library]
     listed_keys = _listed_key_spellings(loaded)
     # Taken before any library's rows are added: a copied partner's rows, or the unmarked rows of a merged base.
     partner_rows = _partner_rows(result)
+    # The rows of each merged member that repeat a partner key, for check_compliance: they are kept once, as the
+    # partner's, so they are recorded before the rows are combined.
+    merged_rows_with_partner_keys = {}
+    for schema in loaded:
+        rows = _library_rows_with_partner_keys(schema.extras, partner_rows) if schema.merged else {}
+        if rows:
+            merged_rows_with_partner_keys[schema.library] = rows
     issues = []
     for member, library in zip(spec.members, loaded, strict=True):
         if member is not spec.base:
@@ -232,8 +240,39 @@ def merge_group(
         result.extras = _drop_library_rows_with_partner_keys(result.extras, partner_rows)
     result.extras = _use_listed_key_spelling(result.extras, listed_keys)
     _use_listed_spelling(result, listed_spellings)
+    _use_listed_contributor_order(result, listed_libraries)
+    result._merged_rows_with_partner_keys = merged_rows_with_partner_keys
     result.finalize_dictionaries()
     return result
+
+
+def _use_listed_contributor_order(result: HedSchema, listed_libraries: list) -> None:
+    """Put the ``inLibrary`` values of every element in the order of the version specification.
+
+    The base of a group (a merged file, if there is one) is merged first, whatever its place in the listing, so the
+    libraries that contribute a shared element are first recorded in merge order.
+
+    Parameters:
+        result (HedSchema): The merged schema; changed in place.
+        listed_libraries (list): The library names of the group's schemas, in the order listed.
+    """
+    listed = [library.casefold() for library in listed_libraries]
+
+    def rank(library):
+        return listed.index(library) if library in listed else len(listed)
+
+    for section in result._sections.values():
+        for entry in section.all_entries:
+            value = entry.attributes.get(HedKey.InLibrary)
+            if not isinstance(value, str) or "," not in value:
+                continue
+            ordered = ",".join(sorted(value.split(","), key=rank))
+            if ordered == value:
+                continue
+            entry.attributes[HedKey.InLibrary] = ordered
+            inherited = getattr(entry, "inherited_attributes", None)
+            if inherited is not None and inherited is not entry.attributes:
+                inherited[HedKey.InLibrary] = ordered
 
 
 # The names of the extra sections, by their key in ``HedSchema.extras``.
@@ -488,7 +527,8 @@ def settle_merged_file_rows(schema: HedSchema):
             filename=schema.name,
             issues=issues,
         )
-    schema._merged_rows_with_partner_keys = _library_rows_with_partner_keys(schema.extras, partner_rows)
+    rows = _library_rows_with_partner_keys(schema.extras, partner_rows)
+    schema._merged_rows_with_partner_keys = {schema.library: rows} if rows else {}
     schema.extras = _drop_library_rows_with_partner_keys(schema.extras, partner_rows)
 
 
@@ -1009,6 +1049,28 @@ _STANDARD_SPELLING_SECTIONS = {
     HedSectionKey.UnitClasses: "unit class",
     HedSectionKey.ValueClasses: "value class",
 }
+
+
+def use_reserved_spelling(schema: HedSchema) -> None:
+    """Give the reserved tags of a standard schema the spelling of ``reserved_tags.json``.
+
+    That is the spelling of every standard schema, and the checks of reserved tags compare exact names, so a
+    standard schema file that writes a reserved tag in other case (``DELAY``) is loaded with the reserved spelling
+    (``Delay``). A merged library file's copy then takes that spelling from its partner.
+
+    Parameters:
+        schema (HedSchema): A standard schema; changed in place. Call ``finalize_dictionaries`` afterwards.
+    """
+    # Imported here: hed.validator imports hed.schema.
+    from hed.validator.reserved_checker import ReservedChecker
+
+    reserved = {name.casefold(): name for name in ReservedChecker.get_instance().reserved_names}
+    spellings = {}
+    for entry in schema.tags.all_entries:
+        spelling = reserved.get(entry.short_tag_name.casefold())
+        if spelling is not None and spelling != entry.short_tag_name:
+            spellings[spelling.casefold()] = spelling
+    _rename_tags(schema.tags, spellings)
 
 
 def _rename_tags(tags, spellings: dict) -> None:

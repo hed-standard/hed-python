@@ -507,7 +507,8 @@ class SchemaValidator:
             else:
                 issues += self._compare_properties_with_partner(library, with_standard)
                 issues += self._check_library_reserved_attribute(library)
-                issues += self._check_merged_extras_keys(library, with_standard)
+            # A group that mixes merged and unmerged files has rows of both kinds.
+            issues += self._check_merged_extras_keys(with_standard)
         elif library:
             issues += self._check_library_reserved_attribute(library)
         if library:
@@ -709,23 +710,24 @@ class SchemaValidator:
                         )
         return issues
 
-    def _check_merged_extras_keys(self, library, with_standard):
+    def _check_merged_extras_keys(self, with_standard):
         """Return a SCHEMA_LIBRARY_INVALID issue per row with inLibrary of a merged file that has a partner key.
 
         Provisional: the rows of a merged file with inLibrary are the library's, so the rule for an unmerged
         file's rows applies to them, even when the row has the partner row's contents. Loading recorded the
-        rows, since it keeps one copy of such a row, the partner's.
+        rows of each merged file, alone or in a group, since it keeps one copy of such a row, the partner's.
         """
         issues = []
-        for section_key, keys in self.hed_schema._merged_rows_with_partner_keys.items():
-            for key in keys:
-                issues += self.error_handler.format_error_with_context(
-                    SchemaErrors.SCHEMA_LIBRARY_EXTRAS_DUPLICATE,
-                    ", ".join(key),
-                    library=library,
-                    with_standard=with_standard,
-                    section=self._EXTRAS_SECTION_NAMES[section_key],
-                )
+        for library, sections in self.hed_schema._merged_rows_with_partner_keys.items():
+            for section_key, keys in sections.items():
+                for key in keys:
+                    issues += self.error_handler.format_error_with_context(
+                        SchemaErrors.SCHEMA_LIBRARY_EXTRAS_DUPLICATE,
+                        ", ".join(key),
+                        library=library,
+                        with_standard=with_standard,
+                        section=self._EXTRAS_SECTION_NAMES[section_key],
+                    )
         return issues
 
     def _compare_properties_with_partner(self, library, with_standard):
