@@ -1,6 +1,7 @@
 """Utilities for assembly and conversion of HED strings to different forms."""
 
 import math
+import numbers
 import re
 from collections import defaultdict
 from functools import partial
@@ -11,6 +12,45 @@ from hed.errors.exceptions import HedFileError
 from hed.models.definition_dict import DefinitionDict
 from hed.models.hed_string import HedString
 from hed.models.model_constants import DefTagNames
+
+
+def onset_number(value) -> float:
+    """Return an onset value as a float, or NaN when it is not a number.
+
+    An onset value is a number when, with the spaces before and after it removed, it is a valid ``numericClass``
+    value: the whole-value rule of ``numericClass`` in ``character_sets.json``, which accepts the numbers of the BIDS
+    number format. ``0x10``, ``Infinity``, ``1_000``, ``n/a`` and an empty value are not numbers. A value already
+    stored as a number is a number when it is finite.
+
+    Parameters:
+        value (str, int, float or None): The onset value as written.
+
+    Returns:
+        float: The onset, or NaN.
+    """
+    if isinstance(value, bool):
+        return math.nan
+    if isinstance(value, numbers.Real):
+        return float(value) if math.isfinite(value) else math.nan
+    if not isinstance(value, str):
+        return math.nan
+    from hed.validator.util.character_sets import CharacterSets
+
+    text = value.strip(" ")
+    return float(text) if CharacterSets.load().word_rule("numericClass").fullmatch(text) else math.nan
+
+
+def onset_numbers(onsets) -> pd.Series:
+    """Return the onset values as floats, with NaN for each value that is not a number (see ``onset_number``).
+
+    Parameters:
+        onsets (pd.Series or list): The onset values as written.
+
+    Returns:
+        pd.Series: The onsets as floats, with the index of ``onsets``.
+    """
+    series = onsets if isinstance(onsets, pd.Series) else pd.Series(onsets)
+    return series.map(onset_number).astype(float)
 
 
 def convert_to_form(df, hed_schema, tag_form, columns=None):
@@ -129,7 +169,7 @@ def sort_dataframe_by_onsets(df):
     if "onset" in df.columns:
         # Create a copy and sort by onsets as floats(if needed), but continue to keep the string version.
         df_copy = df.copy()
-        df_copy["_temp_onset_sort"] = pd.to_numeric(df_copy["onset"], errors="coerce")
+        df_copy["_temp_onset_sort"] = onset_numbers(df_copy["onset"])
         df_copy = df_copy.sort_values(by="_temp_onset_sort", kind="stable").drop(columns=["_temp_onset_sort"])
 
         return df_copy
@@ -280,7 +320,7 @@ def split_delay_tags(series, hed_schema, onsets, place_without_delay=None):
                     f"value, invalid unit, or a unit with no conversionFactor), so the delayed onset cannot be computed.",
                     "",
                 )
-            onset_mod = delay + float(onsets[i])
+            onset_mod = delay + onset_number(onsets[i])
             to_remove.append(group)
             insert_index = split_df["original_index"].index.max() + 1
             placed = str(group)
@@ -335,7 +375,7 @@ def filter_series_by_onset(series, onsets):
         Union[Series, Dataframe]: the series with rows filtered together.
     """
 
-    indexed_dict = _indexed_dict_from_onsets(pd.to_numeric(onsets, errors="coerce"))
+    indexed_dict = _indexed_dict_from_onsets(onset_numbers(onsets))
     y = _filter_by_index_list(series, indexed_dict=indexed_dict)
     return y
 

@@ -683,7 +683,7 @@ class SpreadsheetValidator:
         split = None
         has_onset = None
         if onsets is not None:
-            onsets = pd.to_numeric(onsets.astype(str).str.strip(), errors="coerce")
+            onsets = df_util.onset_numbers(onsets)
             # If there are n/a errors in the onset column, further validation cannot proceed
             na_issues = self._check_onset_nans(onsets, assembled, self._schema, error_handler, row_offset)
             issues += na_issues

@@ -15,7 +15,7 @@ from hed.models.column_mapper import ColumnMapper
 from hed.models.column_metadata import ColumnMetadata
 from hed.models.column_source import check_column_names, column_name_text, distinct_values
 from hed.models.definition_dict import DefinitionDict
-from hed.models.df_util import _handle_curly_braces_refs, filter_series_by_onset
+from hed.models.df_util import _handle_curly_braces_refs, filter_series_by_onset, onset_numbers
 
 
 def find_line_problems(text) -> tuple[list[str], list[tuple[int, int | None, int]]]:
@@ -198,7 +198,7 @@ class BaseInput:
         onsets = self.onsets
         if onsets is not None:
             # A row without a numeric onset (n/a) is not part of the order (it is never merged or sorted).
-            onsets = pd.to_numeric(self.dataframe["onset"], errors="coerce")
+            onsets = onset_numbers(self.dataframe["onset"])
             return not onsets.dropna().is_monotonic_increasing
         else:
             return False

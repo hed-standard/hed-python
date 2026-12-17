@@ -46,7 +46,7 @@ class EventManager:
         if input_data.onsets is not None:
             # Every onset must be numeric here, n/a included: event times are computed from them. (needs_sorting
             # ignores n/a rows, which validation allows, so it is not the test for this.)
-            onsets = pd.to_numeric(input_data.onsets, errors="coerce")
+            onsets = df_util.onset_numbers(input_data.onsets)
             if onsets.isna().any() or not onsets.is_monotonic_increasing:
                 raise HedFileError("OnsetsNotOrdered", "Events must have numeric non-decreasing onset values", "")
         self.hed_schema = hed_schema
@@ -83,7 +83,7 @@ class EventManager:
         )
 
         hed_strings = [HedString(hed_string, self.hed_schema) for hed_string in delay_df.HED]
-        self.onsets = pd.to_numeric(delay_df.onset, errors="coerce")
+        self.onsets = df_util.onset_numbers(delay_df.onset)
         self.original_index = pd.to_numeric(delay_df.original_index, errors="coerce")
         self.event_list = [[] for _ in range(len(hed_strings))]
         onset_dict = {}  # Temporary dictionary keeping track of temporal events that haven't ended yet.
