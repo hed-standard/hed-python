@@ -898,10 +898,11 @@ def _target_tag_name(result, library, entry, rooted_paths):
                 library.name,
                 issues=[{"code": HedExceptions.SCHEMA_LIBRARY_INVALID, "message": message, "filename": library.name}],
             )
-        rooted_paths[first] = anchor.long_tag_name + "/" + first
-        return rooted_paths[first]
-    if first in rooted_paths:
-        return rooted_paths[first] + "/" + rest
+        # Keyed without regard to case: a descendant may write the rooted tag's name in another case.
+        rooted_paths[first.casefold()] = anchor.long_tag_name + "/" + first
+        return rooted_paths[first.casefold()]
+    if first.casefold() in rooted_paths:
+        return rooted_paths[first.casefold()] + "/" + rest
     return entry.name
 
 
