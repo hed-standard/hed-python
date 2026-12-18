@@ -11,10 +11,10 @@ import pandas as pd
 from hed import schema
 from hed.errors import HedExceptions, HedFileError
 from hed.errors.error_types import SchemaAttributeErrors, SchemaErrors
-from hed.schema import HedKey, from_string, hed_cache, load_schema, load_schema_version
+from hed.schema import HedKey, HedSectionKey, from_string, hed_cache, load_schema, load_schema_version
 from hed.schema.hed_schema_io import _load_schema_version
 from hed.schema.schema_io import df_constants
-from hed.schema.schema_io.schema_merge import _extra_row_conflicts, _merge_extras, resolve_group
+from hed.schema.schema_io.schema_merge import _extra_row_conflicts, _merge_extras, _target_tag_name, resolve_group
 from hed.schema.schema_io.xml2schema import SchemaLoaderXML
 from tests.schema.schema_test_helpers import bundled_standard_path, make_xml_folder
 
@@ -61,6 +61,15 @@ class TestSingleLibraryMerge(unittest.TestCase):
         self.assertEqual(rooted.long_tag_name, "Rooted-tag")
         self.assertEqual(rooted.attributes.get(HedKey.Rooted), "Event")
         self.assertIsNone(library_only.tags.get("Red"))
+
+    def test_rooted_descendant_path_matches_the_rooted_tag_in_any_case(self):
+        library_only = SchemaLoaderXML.load(self.unmerged_path)
+        partner = load_schema(bundled_standard_path("8.5.0"))
+        rooted_paths = {}
+        rooted = library_only.tags.get("Rooted-tag")
+        self.assertEqual(_target_tag_name(partner, library_only, rooted, rooted_paths), "Event/Rooted-tag")
+        child = library_only._create_tag_entry("ROOTED-TAG/Rooted-one", HedSectionKey.Tags)
+        self.assertEqual(_target_tag_name(partner, library_only, child, rooted_paths), "Event/Rooted-tag/Rooted-one")
 
     def test_load_schema_combines_with_partner(self):
         loaded = load_schema(self.unmerged_path, xml_folder=XML_FOLDER)
