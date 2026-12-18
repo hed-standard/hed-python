@@ -1,4 +1,4 @@
-"""Combine the schemas of a merge group into one vocabulary (HED spec 3.1.2.4).
+"""Combine the schemas of a namespace group into one vocabulary.
 
 Loading a version specification has three separable steps, and this module owns the last two:
 
@@ -69,7 +69,7 @@ _NAME_RANGES = (HedKey.TagRange, HedKey.UnitClassRange, HedKey.ValueClassRange)
 
 @dataclass
 class GroupSpec:
-    """The load plan for one merge group, decided from headers before any body is parsed.
+    """The load plan for one namespace group, decided from headers before any body is parsed.
 
     Attributes:
         partner (str): The standard schema version the group's libraries are partnered with
@@ -90,7 +90,7 @@ class GroupSpec:
 
 
 def resolve_group(loaders: list[SchemaLoader], name: str = "") -> GroupSpec:
-    """Decide from headers alone whether a merge group is legal and how to load it.
+    """Decide from headers alone whether a namespace group is legal and how to load it.
 
     Parameters:
         loaders (list[SchemaLoader]): One header-only loader per version string, in listed order.
@@ -115,7 +115,7 @@ def resolve_group(loaders: list[SchemaLoader], name: str = "") -> GroupSpec:
                 )
     partners = sorted({loader.schema.with_standard for loader in libraries if loader.schema.with_standard})
     if len(partners) > 1:
-        issues.append(_rule_issue(f"Library schemas in one merge group have different partners: {partners}"))
+        issues.append(_rule_issue(f"Library schemas in one namespace group have different partners: {partners}"))
     partner = partners[0] if len(partners) == 1 else ""
     for loader in standards:
         if partner and loader.schema.version_number != partner:
@@ -302,7 +302,7 @@ def _row_key(contents: dict, key_columns) -> tuple:
 
 
 def _partner_rows(result: HedSchema) -> dict:
-    """Return the rows of the standard schema partner in the base of a merge group, by section and comparison key.
+    """Return the rows of the standard schema partner in the base of a namespace group, by section and comparison key.
 
     The base is a copy of the partner, whose rows are all the partner's, or a merged library file, whose partner
     rows are the ones without an ``inLibrary`` mark. Call it before any member is merged in. If the partner
@@ -356,7 +356,7 @@ def _own_extra_rows(schema: HedSchema, partner_rows: dict | None = None) -> dict
     the partner's row is the one kept.
 
     Parameters:
-        schema (HedSchema): One loaded member of a merge group.
+        schema (HedSchema): One loaded member of a namespace group.
         partner_rows (dict or None): :func:`_partner_rows` of the group; None leaves no row out.
 
     Returns:
@@ -387,7 +387,7 @@ def _own_extra_rows(schema: HedSchema, partner_rows: dict | None = None) -> dict
 
 
 def _extra_row_conflicts(loaded: list[HedSchema], partner_rows: dict, partner: str = "") -> list[dict]:
-    """Report rows of the extra sections with one key and different contents in a merge group.
+    """Report rows of the extra sections with one key and different contents in a namespace group.
 
     A row is identified by its key (``source``; ``prefix``; ``prefix`` and ``id``), compared without regard to
     case. Rows with the same key must have the same contents, in two library schemas of the group and in a library
@@ -510,7 +510,7 @@ def settle_merged_file_rows(schema: HedSchema):
 
     A merged file holds its partner's rows (those without ``inLibrary``) beside its own. A row of its own with the
     key of a partner row must have the partner row's contents, or the file does not load; if it has them, the row
-    is kept once, as the partner's. A merge group applies the same rules in :func:`merge_group`.
+    is kept once, as the partner's. A namespace group applies the same rules in :func:`merge_group`.
 
     Parameters:
         schema (HedSchema): A loaded merged partnered library file; its extras are replaced.
@@ -733,9 +733,11 @@ def _check_one_version_per_schema(members):
         if len(versions) > 1:
             what = f"library '{library}'" if library else "the standard schema"
             if len(set(versions)) == 1:
-                issues.append(_rule_issue(f"{what[0].upper()}{what[1:]} is listed more than once in one merge group"))
+                issues.append(
+                    _rule_issue(f"{what[0].upper()}{what[1:]} is listed more than once in one namespace group")
+                )
             else:
-                issues.append(_rule_issue(f"Different versions of {what} in one merge group: {versions}"))
+                issues.append(_rule_issue(f"Different versions of {what} in one namespace group: {versions}"))
     return issues
 
 
@@ -1109,7 +1111,7 @@ def _library_spellings(schema: HedSchema) -> dict:
     """Return, per section, the spellings of the elements a library schema contributes (those with ``inLibrary``).
 
     Parameters:
-        schema (HedSchema): One loaded member of a merge group, before anything is merged into it.
+        schema (HedSchema): One loaded member of a namespace group, before anything is merged into it.
 
     Returns:
         dict: Section key -> {casefolded name or tag term: spelling}.
@@ -1132,7 +1134,7 @@ def _library_spellings(schema: HedSchema) -> dict:
 def _use_listed_spelling(result: HedSchema, listed_spellings: list) -> None:
     """Give each element the libraries contribute the spelling of the first listed schema that declares it.
 
-    A case-insensitive name written with different capitalization in two schemas of a merge group names one element,
+    A case-insensitive name written with different capitalization in two schemas of a namespace group names one element,
     and the merged result uses the spelling of the first schema in the version specification that declares it
     (spec 3.1.2.4). The elements of the standard schema partner keep the partner's spelling. The members are merged
     into whichever base the group has, so the spelling is applied afterwards, independently of the merge order.

@@ -27,7 +27,7 @@ from hed.validator import SpreadsheetValidator
 from hed.validator.util import UnitValueValidator
 from tests.schema.schema_test_helpers import bundled_standard_path
 
-FIXTURE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "data/schema_tests/merge_group_tests"))
+FIXTURE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "data/schema_tests/namespace_group_tests"))
 
 
 def _has_parameter(func, name):

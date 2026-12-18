@@ -763,7 +763,7 @@ class TestHedSchemaUnmerged(unittest.TestCase):
         self.assertEqual([issue["code"] for issue in issues], [], f"Got: {issues}")
 
     def test_load_schema_version_merged_duplicates(self):
-        # A schema name may appear only once in a merge group (spec 3.1.2.4). testscoredupe_1.1.0 is
+        # A schema name may appear only once in a namespace group. testscoredupe_1.1.0 is
         # score_1.1.0 under another file name: its header says library=score, version=1.1.0, so it
         # is the same schema listed twice, exactly as listing score_1.1.0 twice is.
         for versions in (["score_1.1.0", "testscoredupe_1.1.0"], ["score_1.1.0", "score_1.1.0"]):

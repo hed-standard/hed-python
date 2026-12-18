@@ -1,6 +1,6 @@
-# Merge group test schemas
+# Namespace group test schemas
 
-Test-only library schemas for the schema merge-group tests
+Test-only library schemas for the schema namespace-group tests
 (`tests/schema/test_schema_merge.py`), copied from hed-tests
 `json_test_data/test_schemas/<library>/hedxml_unmerged/` at hed-tests commit
 ccfb308. The libraries are in UNMERGED form and use the cache-convention file

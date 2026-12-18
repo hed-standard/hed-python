@@ -18,7 +18,7 @@ from hed.schema.schema_io.schema_merge import _extra_row_conflicts, _merge_extra
 from hed.schema.schema_io.xml2schema import SchemaLoaderXML
 from tests.schema.schema_test_helpers import bundled_standard_path, make_xml_folder
 
-FIXTURE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../data/schema_tests/merge_group_tests"))
+FIXTURE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../data/schema_tests/namespace_group_tests"))
 XML_FOLDER = None  # The fixture libraries plus their bundled partners 8.4.0 and 8.5.0, built in setUpModule.
 
 
@@ -161,8 +161,8 @@ class TestUnpartneredAndStandardUnchanged(unittest.TestCase):
         self.assertIsNotNone(loaded.get_tag_entry("Red"))
 
 
-class TestMergeGroups(unittest.TestCase):
-    """Merge groups per spec 3.1.2.4, against the hed-tests libraries (unmerged form, hermetic folder)."""
+class TestNamespaceGroups(unittest.TestCase):
+    """Namespace groups, against the hed-tests libraries (unmerged form, hermetic folder)."""
 
     @classmethod
     def setUpClass(cls):
@@ -188,7 +188,7 @@ class TestMergeGroups(unittest.TestCase):
             self.assertIn(text, context.exception.message)
         return context.exception
 
-    # Merge group rules
+    # Namespace group rules
     def test_three_libraries_same_partner_load_in_any_order(self):
         forward = self._load(["testconflict_2.1.0", "testclash_1.0.0", "testminimal_2.1.0"])
         reverse = self._load(["testminimal_2.1.0", "testclash_1.0.0", "testconflict_2.1.0"])
@@ -206,7 +206,7 @@ class TestMergeGroups(unittest.TestCase):
         self.assertIn("testconflict 2.1.0", forward.prologue)
 
     def test_schema_listed_twice_fails(self):
-        """A schema name may appear only once in a merge group, even with the same version (spec 3.1.2.4)."""
+        """A schema name may appear only once in a namespace group, even with the same version."""
         self._assert_fails(["testconflict_2.0.0", "testconflict_2.0.0"], mentions=["testconflict", "more than once"])
         self._assert_fails(["8.5.0", "8.5.0"], mentions=["standard schema", "more than once"])
         self._assert_fails(["sc:testconflict_2.0.0", "sc:testconflict_2.0.0"], mentions=["more than once"])
@@ -356,7 +356,7 @@ class TestMergeGroups(unittest.TestCase):
 
     def test_rows_of_one_library_with_one_key_are_all_kept_and_compared(self):
         # A key repeated within one file is that file's compliance error; the file still loads with all its rows.
-        # In a merge group every row with the key is compared with every row of another library with it, so the
+        # In a namespace group every row with the key is compared with every row of another library with it, so the
         # order of the rows and of the libraries does not matter.
         def library_text(library, links):
             rows = "".join(

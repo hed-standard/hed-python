@@ -53,7 +53,7 @@ class SchemaLoader(ABC):
         hed_attributes = self._get_header_attributes(self.input_data)
         self._pending_load_issues += schema_header_util.validate_attributes(hed_attributes, name=self.name)
         # A library name must be written in lowercase (reported above), but it loads in any case: the loaded schema
-        # holds it in lowercase, so lookups, merge groups and saved files all see one spelling.
+        # holds it in lowercase, so lookups, namespace groups and saved files all see one spelling.
         if hed_attributes.get(hed_schema_constants.LIBRARY_ATTRIBUTE):
             library_name = hed_attributes[hed_schema_constants.LIBRARY_ATTRIBUTE]
             hed_attributes[hed_schema_constants.LIBRARY_ATTRIBUTE] = library_name.lower()

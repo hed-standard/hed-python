@@ -261,7 +261,7 @@ def _finish_load(loader, xml_folder):
     """Parse a header-read loader into a complete schema, combining an unmerged library with its partner.
 
     Loaders return exactly what a file declares; for an unmerged partnered library that is the
-    library's own elements only. Such a file is the one-member merge group: the partner is loaded
+    library's own elements only. Such a file is the one-member namespace group: the partner is loaded
     once through the cache and copied, and the library is inserted into that copy (spec 3.1.2.2).
     Standard schemas, unpartnered libraries, merged library files, and appends into an existing
     schema are simply parsed.
@@ -378,7 +378,7 @@ def parse_version_list(xml_version_list) -> dict:
         schema_namespace = ""
         if version and ":" in version:
             schema_namespace, _, version = version.partition(":")
-        # Namespace names are case-insensitive (specification 3.1.1, issue #1530): ts: and TS: are one merge group,
+        # Namespace names are case-insensitive (issue #1530): ts: and TS: are one namespace group,
         # written as first seen.
         schema_namespace = spellings.setdefault(schema_namespace.casefold(), schema_namespace)
 
@@ -388,7 +388,7 @@ def parse_version_list(xml_version_list) -> dict:
                 f"Must specify schema version by number, found no version on {xml_version_list} schema.",
                 filename=None,
             )
-        # A repeated schema is kept so the merge-group rules report it (spec 3.1.2.4).
+        # A repeated schema is kept so the namespace-group rules report it.
         out_versions[schema_namespace].append(version)
 
     out_versions = {
@@ -435,7 +435,7 @@ def _load_schema_version(xml_version=None, xml_folder=None):
     if len(xml_versions) == 1:
         return _load_schema_version_sub(xml_versions[0], schema_namespace, xml_folder=xml_folder, name=name)
 
-    # A merge group: read every header first, decide the rules and the load order, then parse.
+    # A namespace group: read every header first, decide the rules and the load order, then parse.
     loaders = [
         _open_schema_loader(".xml", filename=_resolve_version_path(version, xml_folder), name=name)
         for version in xml_versions
