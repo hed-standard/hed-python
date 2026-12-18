@@ -1,0 +1,52 @@
+<?xml version="1.0" ?>
+<HED version="26.0.0" library="testclash" withStandard="8.5.0" unmerged="True">
+   <prologue>testclash 26.0.0 partners with standard schema 8.5.0. Change from 25.0.0: deletes the Prefixes and External annotations rows and adds the unit class AuxUnits with the units auxunit and bigauxunit (major bump: rows deleted). Probe difference vs testaux 1.0.0: the unit class is written AuxUnits here and auxUnits there; unit class names are case-insensitive, so it is the same element, and the merged result keeps the spelling of the first schema listed.</prologue>
+   <schema>
+      <node>
+         <name>Clash-tag</name>
+         <description>The constant testclash scaffold tag.</description>
+         <node>
+            <name>Clash-one</name>
+            <description>The first scaffold child of Clash-tag.</description>
+         </node>
+         <node>
+            <name>Clash-two</name>
+            <description>The second scaffold child of Clash-tag.</description>
+         </node>
+      </node>
+   </schema>
+   <unitClassDefinitions>
+      <unitClassDefinition>
+         <name>AuxUnits</name>
+         <description>The auxiliary unit class shared across libraries in the aux merge cases.</description>
+         <attribute>
+            <name>defaultUnits</name>
+            <value>auxunit</value>
+         </attribute>
+         <unit>
+            <name>auxunit</name>
+            <description>The base unit of the auxUnits unit class.</description>
+            <attribute>
+               <name>conversionFactor</name>
+               <value>1.0</value>
+            </attribute>
+         </unit>
+         <unit>
+            <name>bigauxunit</name>
+            <description>A larger unit of the auxUnits unit class.</description>
+            <attribute>
+               <name>conversionFactor</name>
+               <value>1000.0</value>
+            </attribute>
+         </unit>
+      </unitClassDefinition>
+   </unitClassDefinitions>
+   <unitModifierDefinitions/>
+   <valueClassDefinitions/>
+   <schemaAttributeDefinitions/>
+   <propertyDefinitions/>
+   <epilogue>Part of the hed-tests test schema set. See json_test_data/test_schemas/README.md for the loading convention.</epilogue>
+   <schemaSources/>
+   <schemaPrefixes/>
+   <externalAnnotations/>
+</HED>

@@ -66,6 +66,10 @@ class HedSchema(HedSchemaBase):
         # given); the keys are worked out from it on first use, so a merged file still loads without its partner.
         self._partner_extras_keys = None
         self._partner_source = None
+        # Set by loading a merged partnered library file, alone or in a group: the keys, as written, of its rows with
+        # inLibrary that have the key of a partner row. Loading keeps one copy of such a row, the partner's, so the
+        # compliance check (SCHEMA_LIBRARY_INVALID) reads them here. Library -> section key -> list of key tuples.
+        self._merged_rows_with_partner_keys = {}
         # The required sections absent from the source file, in file order (``"epilogue"``, ``"units"``, ...).
         # A loader records an absent section here and loads it as empty; check_compliance reports each one as
         # SCHEMA_SECTION_MISSING (specification 3.1.4.10, Appendix B SCHEMA_SECTION_MISSING a, issue #1466).
@@ -174,19 +178,20 @@ class HedSchema(HedSchemaBase):
                 partner = source()
             except HedFileError:
                 return None
-            self._partner_extras_keys = {
-                key: frozenset(rows) for key, rows in df_util.extras_row_keys(partner.extras).items()
-            }
+            self._partner_extras_keys = df_util.extras_key_sets(partner.extras)
         return self._partner_extras_keys
 
     @property
     def merged(self) -> bool:
         """Returns if this schema was loaded from a merged file.
 
+        The unmerged header attribute is a boolean whose value is case-insensitive (specification 3.1.2.2):
+        only ``true`` in any capitalization marks an unmerged file, so ``unmerged="false"`` is a merged one.
+
         Returns:
             bool: True if file was loaded from a merged file.
         """
-        return not self.header_attributes.get(UNMERGED_ATTRIBUTE, "")
+        return str(self.header_attributes.get(UNMERGED_ATTRIBUTE, "")).casefold() != "true"
 
     @property
     def tags(self) -> HedSchemaTagSection:
@@ -797,12 +802,16 @@ class HedSchema(HedSchemaBase):
     def _create_empty_sections():
         dictionaries = {}
         # Add main sections
-        dictionaries[HedSectionKey.Properties] = HedSchemaSection(HedSectionKey.Properties)
-        dictionaries[HedSectionKey.Attributes] = HedSchemaSection(HedSectionKey.Attributes)
+        # Unit class, value class, schema attribute and schema property names are case-insensitive; unit and unit
+        # modifier names are case-sensitive (specification 3.1.5).
+        dictionaries[HedSectionKey.Properties] = HedSchemaSection(HedSectionKey.Properties, case_sensitive=False)
+        dictionaries[HedSectionKey.Attributes] = HedSchemaSection(HedSectionKey.Attributes, case_sensitive=False)
         dictionaries[HedSectionKey.UnitModifiers] = HedSchemaSection(HedSectionKey.UnitModifiers)
         dictionaries[HedSectionKey.Units] = HedSchemaUnitSection(HedSectionKey.Units)
-        dictionaries[HedSectionKey.UnitClasses] = HedSchemaUnitClassSection(HedSectionKey.UnitClasses)
-        dictionaries[HedSectionKey.ValueClasses] = HedSchemaSection(HedSectionKey.ValueClasses)
+        dictionaries[HedSectionKey.UnitClasses] = HedSchemaUnitClassSection(
+            HedSectionKey.UnitClasses, case_sensitive=False
+        )
+        dictionaries[HedSectionKey.ValueClasses] = HedSchemaSection(HedSectionKey.ValueClasses, case_sensitive=False)
         dictionaries[HedSectionKey.Tags] = HedSchemaTagSection(HedSectionKey.Tags, case_sensitive=False)
 
         return dictionaries

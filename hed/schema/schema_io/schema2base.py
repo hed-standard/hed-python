@@ -250,7 +250,8 @@ class Schema2Base:
         return False
 
     def _attribute_disallowed(self, attribute):
-        return self._strip_out_in_library and attribute == HedKey.InLibrary
+        # Schema attribute names are case-insensitive (specification 3.1.5).
+        return self._strip_out_in_library and attribute.casefold() == HedKey.InLibrary.casefold()
 
     def _get_merged_extras(self, extras_key):
         """Get extras, merging base schema extras when saving merged library schema.
@@ -277,7 +278,9 @@ class Schema2Base:
             if df_constants.in_library in lib_extras.columns:
                 library_name = self._schema.library
                 if library_name:
-                    filtered = lib_extras[lib_extras[df_constants.in_library] == library_name]
+                    # A row that several libraries contribute names each of them (spec 3.1.2.4).
+                    marks = lib_extras[df_constants.in_library].fillna("").astype(str)
+                    filtered = lib_extras[marks.apply(lambda mark: library_name in mark.split(","))]
                 else:
                     filtered = lib_extras
                 lib_extras = filtered.drop(columns=[df_constants.in_library]).reset_index(drop=True)
@@ -331,7 +334,7 @@ class Schema2Base:
         partner_keys = (self._schema._get_partner_extras_keys() or {}).get(extras_key)
         if not partner_keys:
             return extras
-        own = [tuple(row) not in partner_keys for row in extras[key_columns].itertuples(index=False)]
+        own = [df_util.extras_key(row) not in partner_keys for row in extras[key_columns].itertuples(index=False)]
         return extras[own].reset_index(drop=True)
 
     def _format_tag_attributes(self, attributes):

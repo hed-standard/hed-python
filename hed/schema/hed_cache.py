@@ -212,12 +212,7 @@ def get_hed_version_path(xml_version, library_name=None, local_hed_directory=Non
     if not local_hed_directory:
         local_hed_directory = HED_CACHE_DIRECTORY
 
-    if xml_version and local_hed_directory == HED_CACHE_DIRECTORY:
-        bundled_path = _create_xml_filename(xml_version, library_name, INSTALLED_CACHE_LOCATION, False)
-        if os.path.isfile(bundled_path):
-            return bundled_path
-
-    result = _find_hed_version_path(xml_version, library_name, local_hed_directory)
+    result = get_local_hed_version_path(xml_version, library_name, local_hed_directory)
     if result:
         return result
 
@@ -227,6 +222,31 @@ def get_hed_version_path(xml_version, library_name=None, local_hed_directory=Non
         return None
 
     _download_schema_version(xml_version, library_name, local_hed_directory)
+    return _find_hed_version_path(xml_version, library_name, local_hed_directory)
+
+
+def get_local_hed_version_path(xml_version, library_name=None, local_hed_directory=None) -> str | None:
+    """Get the HED XML file path for a given version if the file is on this machine; never downloads.
+
+    In the default HED cache, a version bundled with hedtools resolves to the bundled file, as in
+    get_hed_version_path.
+
+    Parameters:
+        xml_version (str): The version string to look up.
+        library_name (str or None): Optional schema library name.
+        local_hed_directory (str or None): Path to local HED directory. Defaults to HED_CACHE_DIRECTORY.
+
+    Returns:
+        Union[str, None]: The path to the requested HED XML file, or None.
+    """
+    if not local_hed_directory:
+        local_hed_directory = HED_CACHE_DIRECTORY
+
+    if xml_version and local_hed_directory == HED_CACHE_DIRECTORY:
+        bundled_path = _create_xml_filename(xml_version, library_name, INSTALLED_CACHE_LOCATION, False)
+        if os.path.isfile(bundled_path):
+            return bundled_path
+
     return _find_hed_version_path(xml_version, library_name, local_hed_directory)
 
 

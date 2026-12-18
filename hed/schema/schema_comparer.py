@@ -30,6 +30,7 @@ import pandas as pd
 
 from hed.schema.hed_schema import HedKey
 from hed.schema.hed_schema_constants import HedSectionKey
+from hed.schema.schema_io import df_util
 from hed.schema.schema_io.df_constants import (
     EXTERNAL_ANNOTATION_KEY,
     PREFIXES_KEY,
@@ -307,7 +308,9 @@ class SchemaComparer:
             return True
 
         def without_stamp(attributes):
-            return {key: value for key, value in (attributes or {}).items() if key != HedKey.InLibrary}
+            return {
+                key: value for key, value in (attributes or {}).items() if key.casefold() != HedKey.InLibrary.casefold()
+            }
 
         if entry1.name != entry2.name or (entry1.description or "") != (entry2.description or ""):
             return False
@@ -875,7 +878,7 @@ class SchemaComparer:
                     end_text = f"modified from {value1} to {value2}"
 
                 use_section_key = section_key
-                if key == HedKey.HedID:
+                if key.casefold() == HedKey.HedID.casefold():
                     use_section_key = self.HED_ID_SECTION
                 change_dict[use_section_key].append(
                     {
@@ -1025,9 +1028,9 @@ class SchemaComparer:
     def _compare_dataframes(df1, df2, key_cols):
         """Compare two dataframes row-by-row using key columns.
 
-        Identifies rows that exist only in one dataframe, duplicate keys (detected when
-        indexing produces a DataFrame instead of a Series), and rows with differing column
-        values. Uses the specified columns as the row identifier for comparison.
+        Identifies rows that exist only in one dataframe, keys that one dataframe gives more than one row,
+        and rows with differing column values. Uses the specified columns as the row identifier for
+        comparison, without regard to case.
 
         Parameters:
             df1 (pd.DataFrame): First dataframe to compare. Should have the key columns.
@@ -1053,30 +1056,34 @@ class SchemaComparer:
         """
         results = []
 
-        df1_indexed = df1.set_index(key_cols)
-        df2_indexed = df2.set_index(key_cols)
+        # Rows are matched by their key compared without regard to case (df_util.extras_key), so a key written in
+        # other case is the same row, reported as changed. The key is shown as the second schema writes it.
+        def by_key(df):
+            rows = {}
+            for record in df.to_dict("records"):
+                rows.setdefault(df_util.extras_key(record[column] for column in key_cols), []).append(record)
+            return rows
 
-        all_keys = set(df1_indexed.index).union(df2_indexed.index)
+        def written(record):
+            values = tuple(record[column] for column in key_cols)
+            return values[0] if len(values) == 1 else values
 
-        def key_text(key):
-            return [str(part) for part in key] if isinstance(key, tuple) else [str(key)]
+        def same(value1, value2):
+            return (pd.isna(value1) and pd.isna(value2)) if pd.isna(value1) or pd.isna(value2) else value1 == value2
 
-        for key in sorted(all_keys, key=key_text):
-            if key not in df1_indexed.index:
-                results.append({"row": key, "cols": None, "message": "Row missing in first schema"})
-            elif key not in df2_indexed.index:
-                results.append({"row": key, "cols": None, "message": "Row missing in second schema"})
+        rows1, rows2 = by_key(df1), by_key(df2)
+        for key in sorted(set(rows1) | set(rows2)):
+            if key not in rows1:
+                results.append({"row": written(rows2[key][0]), "cols": None, "message": "Row missing in first schema"})
+            elif key not in rows2:
+                results.append({"row": written(rows1[key][0]), "cols": None, "message": "Row missing in second schema"})
+            elif len(rows1[key]) > 1 or len(rows2[key]) > 1:
+                results.append({"row": written(rows2[key][0]), "cols": None, "message": "Duplicate keys found"})
             else:
-                row1 = df1_indexed.loc[key]
-                row2 = df2_indexed.loc[key]
-
-                if isinstance(row1, pd.DataFrame) or isinstance(row2, pd.DataFrame):
-                    results.append({"row": key, "cols": None, "message": "Duplicate keys found"})
-                    continue
-
-                unequal_cols = [col for col in df1.columns if col not in key_cols and row1[col] != row2[col]]
+                row1, row2 = rows1[key][0], rows2[key][0]
+                unequal_cols = [col for col in df1.columns if not same(row1[col], row2.get(col))]
                 if unequal_cols:
-                    results.append({"row": key, "cols": unequal_cols, "message": "Column values differ"})
+                    results.append({"row": written(row2), "cols": unequal_cols, "message": "Column values differ"})
 
         return results
 

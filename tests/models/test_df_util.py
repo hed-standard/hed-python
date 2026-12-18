@@ -1,5 +1,7 @@
+import math
 import unittest
 
+import numpy as np
 import pandas as pd
 
 from hed import DefinitionDict, HedFileError, load_schema_version
@@ -9,6 +11,7 @@ from hed.models.df_util import (
     _indexed_dict_from_onsets,
     convert_to_form,
     expand_defs,
+    onset_numbers,
     process_def_expands,
     replace_ref,
     shrink_defs,
@@ -656,6 +659,26 @@ class TestOnsetDict(unittest.TestCase):
             columns=["HED", "Extra"],
         )
         self.assertTrue(_filter_by_index_list(original2, indexed_dict2).equals(expected_df2))
+
+
+class TestOnsetNumbers(unittest.TestCase):
+    def test_a_numeric_class_value_with_spaces_around_it_is_a_number(self):
+        values = ["1.5", " 1.5 ", "+10", "-2", "1e1", "-2.5E-3", ".5", "3."]
+        self.assertEqual(onset_numbers(values).tolist(), [1.5, 1.5, 10.0, -2.0, 10.0, -0.0025, 0.5, 3.0])
+
+    def test_other_notations_and_missing_values_are_not_numbers(self):
+        # Python's float() reads several of these, but they are not numericClass values.
+        values = ["0x10", "0b10", "Infinity", "inf", "nan", "1_0", "abc", "10s", "n/a", "", "  ", "\t10", "1.0\n", None]
+        self.assertTrue(all(math.isnan(onset) for onset in onset_numbers(pd.Series(values, dtype=object))))
+
+    def test_a_value_stored_as_a_number_is_a_number_when_finite(self):
+        values = pd.Series([2, np.int64(3), np.float64(4.5), np.nan, np.inf, -np.inf, True], dtype=object)
+        onsets = onset_numbers(values).tolist()
+        self.assertEqual(onsets[:3], [2.0, 3.0, 4.5])
+        self.assertTrue(all(math.isnan(onset) for onset in onsets[3:]))
+
+    def test_the_index_is_kept(self):
+        self.assertEqual(onset_numbers(pd.Series(["1", "x"], index=[4, 7])).index.tolist(), [4, 7])
 
 
 class TestSplitDelayTags(unittest.TestCase):

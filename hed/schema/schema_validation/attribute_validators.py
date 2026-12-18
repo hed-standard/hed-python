@@ -18,7 +18,7 @@ Return value:
 from semantic_version import Version
 
 from hed.errors.error_reporter import ErrorHandler
-from hed.errors.error_types import SchemaAttributeErrors, SchemaErrors, SchemaWarnings, ValidationErrors
+from hed.errors.error_types import SchemaAttributeErrors, SchemaWarnings, ValidationErrors
 from hed.schema.hed_cache import get_hed_versions
 from hed.schema.hed_schema_constants import HedKey, HedSectionKey
 from hed.schema.hed_schema_entry import parse_conversion_factor
@@ -26,7 +26,10 @@ from hed.schema.schema_validation.validation_util import schema_version_for_libr
 
 
 def tag_is_placeholder_check(hed_schema, tag_entry, attribute_name) -> list:
-    """Check if comma separated list has valid HedTags.
+    """Check that an attribute that belongs on a # placeholder is on one.
+
+    Whether a placeholder is an only child with no children is checked once per placeholder by
+    ``SchemaValidator.check_placeholders``, not here.
 
     Parameters:
         hed_schema (HedSchema): The schema to use for validation
@@ -41,14 +44,6 @@ def tag_is_placeholder_check(hed_schema, tag_entry, attribute_name) -> list:
         issues += ErrorHandler.format_error(
             SchemaWarnings.SCHEMA_NON_PLACEHOLDER_HAS_CLASS, tag_entry.name, attribute_name
         )
-
-    if tag_entry.parent:
-        other_entries = [child for child in tag_entry.parent.children.values() if child is not tag_entry]
-        if len(other_entries) > 0:
-            issues += ErrorHandler.format_error(SchemaErrors.SCHEMA_INVALID_SIBLING, tag_entry.name, other_entries)
-
-    if tag_entry.children:
-        issues += ErrorHandler.format_error(SchemaErrors.SCHEMA_INVALID_CHILD, tag_entry.name, tag_entry.children)
 
     return issues
 
@@ -119,7 +114,7 @@ def item_exists_check(hed_schema, tag_entry, attribute_name, section_key) -> lis
         if not item_entry:
             # A rooted value that names no tag is SCHEMA_LIBRARY_INVALID, which the schema loader reports
             # (specification Appendix B, SCHEMA_LIBRARY_INVALID f); it is not reported a second time here.
-            if attribute_name == HedKey.Rooted:
+            if attribute_name.casefold() == HedKey.Rooted.casefold():
                 continue
             issues += ErrorHandler.format_error(
                 SchemaAttributeErrors.SCHEMA_GENERIC_ATTRIBUTE_VALUE_INVALID, tag_entry.name, item, attribute_name
@@ -201,7 +196,8 @@ def unit_class_requires_numeric_check(hed_schema, tag_entry, attribute_name) -> 
     if standard_version is None or Version(standard_version) < Version("8.5.0"):
         return []
     value_class = tag_entry.attributes.get(HedKey.ValueClass, "")
-    if value_class == "numericClass":
+    # Value class names are case-insensitive (specification 3.1.5).
+    if value_class.casefold() == "numericclass":
         return []
     return ErrorHandler.format_error(
         SchemaAttributeErrors.SCHEMA_UNIT_CLASS_NOT_NUMERIC,

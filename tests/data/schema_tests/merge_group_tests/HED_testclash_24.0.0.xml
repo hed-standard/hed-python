@@ -1,0 +1,33 @@
+<?xml version="1.0" ?>
+<HED version="24.0.0" library="testclash" withStandard="8.5.0" unmerged="True">
+   <prologue>testclash 24.0.0 partners with standard schema 8.5.0. Change from 23.0.0: replaces the Sources row with the Prefixes row tx: and gives it another namespace (major bump: row deleted). Probe difference vs testaux 1.2.0: the prefix tx: has the namespace https://example.org/other/# here and https://example.org/testaux/# there, so the rows conflict.</prologue>
+   <schema>
+      <node>
+         <name>Clash-tag</name>
+         <description>The constant testclash scaffold tag.</description>
+         <node>
+            <name>Clash-one</name>
+            <description>The first scaffold child of Clash-tag.</description>
+         </node>
+         <node>
+            <name>Clash-two</name>
+            <description>The second scaffold child of Clash-tag.</description>
+         </node>
+      </node>
+   </schema>
+   <unitClassDefinitions/>
+   <unitModifierDefinitions/>
+   <valueClassDefinitions/>
+   <schemaAttributeDefinitions/>
+   <propertyDefinitions/>
+   <epilogue>Part of the hed-tests test schema set. See json_test_data/test_schemas/README.md for the loading convention.</epilogue>
+   <schemaSources/>
+   <schemaPrefixes>
+      <schemaPrefix>
+         <name>tx:</name>
+         <namespace>https://example.org/other/#</namespace>
+         <description>The testaux test namespace.</description>
+      </schemaPrefix>
+   </schemaPrefixes>
+   <externalAnnotations/>
+</HED>

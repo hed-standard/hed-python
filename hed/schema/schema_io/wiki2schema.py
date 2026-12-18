@@ -17,7 +17,11 @@ from hed.schema.hed_schema_constants import (
     HedSectionKey,
 )
 from hed.schema.schema_io import df_constants, df_util, text_util, wiki_constants
-from hed.schema.schema_io.base2schema import SchemaLoader
+from hed.schema.schema_io.base2schema import (
+    SchemaLoader,
+    mark_unmerged_library_rows,
+    record_repeated_extras_keys,
+)
 from hed.schema.schema_io.wiki_constants import WIKI_EXTRA_DICT, HedWikiSection
 
 extend_here_line = "extend here"
@@ -180,8 +184,11 @@ class SchemaLoaderWiki(SchemaLoader):
             # Add in_library column only for unmerged loading (all entries are library-specific).
             # For merged format, in_library is already in the parsed data for library rows.
             if self.library and not df.empty and not self._loading_merged:
-                df[df_constants.in_library] = self.library
+                # Every row of an unmerged file is the library's: a mark written on a row is replaced, as the XML
+                # and JSON readers replace it, so the section has one in_library column.
+                df = mark_unmerged_library_rows(self._schema, stripped_key, df, self.library, ("inLibrary",))
 
+            record_repeated_extras_keys(self._schema, stripped_key, df, merged=self._loading_merged)
             # Merge with existing schema extras if present (from withStandard base schema)
             standard_df = self._schema.extras.get(stripped_key, None)
             self._schema.extras[stripped_key] = df_util.merge_extras_dataframes(df, standard_df)
@@ -214,7 +221,11 @@ class SchemaLoaderWiki(SchemaLoader):
                     attr = attr.strip()
                     if "=" in attr:
                         key, value = attr.split("=", 1)
-                        result[key.strip()] = value.strip()
+                        key = key.strip()
+                        # inLibrary is a schema attribute name, so it is matched in any case.
+                        if key.casefold() == "inlibrary":
+                            key = "inLibrary"
+                        result[key] = value.strip()
                     elif attr:
                         result[attr] = True
 

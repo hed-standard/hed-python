@@ -124,6 +124,22 @@ class TestSortingByOnset(unittest.TestCase):
         issues = opened_file.validate(schema)
         self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.ONSETS_UNORDERED])
 
+    def test_an_onset_that_is_not_a_numeric_class_value_has_no_time(self):
+        # 0x10 and Infinity are not numericClass values, so their rows take no part in the order of the rows.
+        schema = load_schema_version("8.4.0")
+        for value in ("0x10", "Infinity", "inf"):
+            df = pd.DataFrame(
+                {"onset": ["1.0", value, "2.0"], "duration": ["0", "0", "0"], "HED": ["Red", "Blue", "Green"]}
+            )
+            opened_file = TabularInput(df)
+            self.assertFalse(opened_file.needs_sorting, value)
+            self.assertEqual(opened_file.validate(schema), [], value)
+        # A number with spaces around it is a time.
+        df = pd.DataFrame({"onset": ["2.0", " 1.0 "], "duration": ["0", "0"], "HED": ["Red", "Blue"]})
+        opened_file = TabularInput(df)
+        self.assertTrue(opened_file.needs_sorting)
+        self.assertEqual([issue["code"] for issue in opened_file.validate(schema)], [ValidationErrors.ONSETS_UNORDERED])
+
     def test_sort(self):
         from hed.models.df_util import sort_dataframe_by_onsets
 

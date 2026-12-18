@@ -57,6 +57,22 @@ def schema_error_library_partner_too_old(library, with_standard):
     )
 
 
+@hed_error(SchemaErrors.SCHEMA_LIBRARY_UNMERGED_WITHOUT_PARTNER, actual_code=SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
+def schema_error_library_unmerged_without_partner(unmerged_value):
+    return (
+        f'The library schema header has unmerged="{unmerged_value}" but no withStandard attribute; only a '
+        f"partnered library schema has an unmerged form (specification 3.1.4.1, Appendix B SCHEMA_LIBRARY_INVALID o)."
+    )
+
+
+@hed_error(SchemaErrors.SCHEMA_STANDARD_UNMERGED, actual_code=SchemaErrors.SCHEMA_HEADER_INVALID)
+def schema_error_standard_unmerged(unmerged_value):
+    return (
+        f'The standard schema header has unmerged="{unmerged_value}"; only a partnered library schema has an '
+        f"unmerged form (specification 3.1.4.1, Appendix B SCHEMA_HEADER_INVALID c)."
+    )
+
+
 @hed_error(SchemaErrors.SCHEMA_LIBRARY_EXTRAS_DUPLICATE, actual_code=SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
 def schema_error_library_extras_duplicate(tag, library, with_standard, section):
     return (
@@ -131,20 +147,22 @@ def schema_error_reserved_has_child(tag, child):
     )
 
 
-@hed_error(SchemaErrors.SCHEMA_INVALID_SIBLING, actual_code=SchemaAttributeErrors.SCHEMA_ATTRIBUTE_INVALID)
+@hed_error(SchemaErrors.SCHEMA_INVALID_SIBLING, actual_code=SchemaErrors.SCHEMA_PLACEHOLDER_INVALID)
 def schema_error_SCHEMA_INVALID_SIBLING(tag, sibling_tag_list):
     tag_join_delimiter = ", "
     return (
-        f"Placeholder tag '{str(tag)}' has siblings. Placeholder tags must be an only child. Extra tags:"
+        f"Placeholder tag '{str(tag)}' has siblings. Placeholder tags must be an only child "
+        f"(specification 3.1.4.3, Appendix B SCHEMA_PLACEHOLDER_INVALID a). Extra tags:"
         + f"{tag_join_delimiter}{tag_join_delimiter.join(str(n) for n in sibling_tag_list)}"
     )
 
 
-@hed_error(SchemaErrors.SCHEMA_INVALID_CHILD, actual_code=SchemaAttributeErrors.SCHEMA_ATTRIBUTE_INVALID)
+@hed_error(SchemaErrors.SCHEMA_INVALID_CHILD, actual_code=SchemaErrors.SCHEMA_PLACEHOLDER_INVALID)
 def schema_error_SCHEMA_INVALID_CHILD(tag, child_tag_list):
     tag_join_delimiter = ", "
     return (
-        f"Placeholder tag '{str(tag)}' has children. Placeholder tags must have no children. Extra tags:"
+        f"Placeholder tag '{str(tag)}' has children. Placeholder tags must have no children "
+        f"(specification 3.1.4.3, Appendix B SCHEMA_PLACEHOLDER_INVALID b). Extra tags:"
         + f"{tag_join_delimiter}{tag_join_delimiter.join(str(n) for n in child_tag_list)}"
     )
 

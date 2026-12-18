@@ -13,7 +13,11 @@ from hed.errors import error_reporter
 from hed.errors.exceptions import HedExceptions, HedFileError
 from hed.schema.hed_schema_constants import HedKey, HedSectionKey
 from hed.schema.schema_io import df_util, load_dataframes, text_util
-from hed.schema.schema_io.base2schema import SchemaLoader
+from hed.schema.schema_io.base2schema import (
+    SchemaLoader,
+    mark_unmerged_library_rows,
+    record_repeated_extras_keys,
+)
 
 
 class SchemaLoaderDF(SchemaLoader):
@@ -147,8 +151,10 @@ class SchemaLoaderDF(SchemaLoader):
                         return ""
                     for part in attr_str.split(","):
                         part = part.strip()
-                        if part.startswith("inLibrary="):
-                            return part[len("inLibrary=") :]
+                        # inLibrary is a schema attribute name, so it is matched in any case.
+                        name, separator, value = part.partition("=")
+                        if separator and name.strip().casefold() == "inlibrary":
+                            return value.strip()
                     return ""
 
                 in_lib_vals = df[constants.attributes].apply(_extract_in_library)
@@ -158,10 +164,11 @@ class SchemaLoaderDF(SchemaLoader):
                 df = df.drop(columns=[constants.attributes])
             # If Attributes column is absent, that's fine – no in_library tracking yet.
 
-            # For unmerged loading, all entries are library-specific – mark them all.
-            # For merged loading, in_library may already be set from the Attributes column above.
-            if not self._loading_merged and self.library and not df.empty and constants.in_library not in df.columns:
-                df[constants.in_library] = self.library
+            # For unmerged loading, all entries are library-specific – mark them all, replacing a mark written on a
+            # row as the XML and JSON readers do. For merged loading, in_library comes from the Attributes column.
+            if not self._loading_merged and self.library and not df.empty:
+                df = mark_unmerged_library_rows(self._schema, key, df, self.library)
+            record_repeated_extras_keys(self._schema, key, df, merged=self._loading_merged)
             # Store library extras directly – do NOT merge with base schema extras here.
             # Base schema extras are always added on-the-fly by _get_merged_extras when saving merged.
             self._schema.extras[key] = df

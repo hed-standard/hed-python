@@ -19,7 +19,13 @@ from hed.schema.schema_header_util import validate_version_string
 from hed.schema.schema_io import schema_util
 from hed.schema.schema_io.df2schema import SchemaLoaderDF
 from hed.schema.schema_io.json2schema import SchemaLoaderJSON
-from hed.schema.schema_io.schema_merge import GroupSpec, merge_group, resolve_group
+from hed.schema.schema_io.schema_merge import (
+    GroupSpec,
+    merge_group,
+    resolve_group,
+    settle_merged_file_rows,
+    use_standard_spelling,
+)
 from hed.schema.schema_io.wiki2schema import SchemaLoaderWiki
 from hed.schema.schema_io.xml2schema import SchemaLoaderXML
 
@@ -271,10 +277,22 @@ def _finish_load(loader, xml_folder):
         HedFileError: SCHEMA_LIBRARY_INVALID if the partner cannot be loaded.
     """
     header = loader.schema
-    if loader.appending_to_schema or not header.with_standard or header.merged:
+    if loader.appending_to_schema or not header.with_standard:
         return loader._load()
+    if header.merged:
+        # A merged file holds its own copy of the standard; its standard tags take the partner's spelling, and a
+        # row of its own extra sections with the key of a partner row must have that row's contents.
+        schema = loader._load()
+        use_standard_spelling(schema, _local_partner(header.with_standard, xml_folder))
+        settle_merged_file_rows(schema)
+        schema.finalize_dictionaries()
+        return schema
     spec = GroupSpec(partner=header.with_standard, members=[loader], base=None, name=loader.name)
-    return merge_group(spec, functools.partial(_load_partner, xml_folder=xml_folder))
+    return merge_group(
+        spec,
+        functools.partial(_load_partner, xml_folder=xml_folder),
+        functools.partial(_local_partner, xml_folder=xml_folder),
+    )
 
 
 def _load_partner(with_standard, xml_folder=None):
@@ -304,6 +322,25 @@ def _load_partner(with_standard, xml_folder=None):
             message=f"Cannot load withStandard schema '{with_standard}'",
             filename=error.filename,
         ) from error
+
+
+def _local_partner(with_standard, xml_folder=None):
+    """Return a standard schema partner if its file is on this machine, else None; never downloads.
+
+    Parameters:
+        with_standard (str): The standard schema version.
+        xml_folder (str or None): Folder to search first; then the cache and the bundled schemas.
+
+    Returns:
+        HedSchema or None: The shared cached standard schema (callers must not modify it), or None.
+    """
+    for folder in dict.fromkeys((xml_folder, None)):
+        if hed_cache.get_local_hed_version_path(with_standard, local_hed_directory=folder):
+            try:
+                return _load_schema_version(xml_version=with_standard, xml_folder=folder)
+            except HedFileError:
+                return None
+    return None
 
 
 # If this is actually used, we could easily add other versions/update this one
@@ -404,7 +441,11 @@ def _load_schema_version(xml_version=None, xml_folder=None):
         for version in xml_versions
     ]
     spec = resolve_group(loaders, name=name)
-    hed_schema = merge_group(spec, functools.partial(_load_partner, xml_folder=xml_folder))
+    hed_schema = merge_group(
+        spec,
+        functools.partial(_load_partner, xml_folder=xml_folder),
+        functools.partial(_local_partner, xml_folder=xml_folder),
+    )
     if schema_namespace:
         hed_schema.set_schema_prefix(schema_namespace)
     return hed_schema
@@ -468,6 +509,8 @@ def _resolve_version_path(xml_version, xml_folder=None):
     version_to_validate = xml_version
     if "_" in xml_version:
         library_name, _, version_to_validate = xml_version.partition("_")
+        # A library name is written in lowercase but read in any case: Score_2.1.0 names the file of score_2.1.0.
+        library_name = library_name.lower()
 
     # Validate the version string format
     validation_error = validate_version_string(version_to_validate)

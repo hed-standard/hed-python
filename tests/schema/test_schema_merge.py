@@ -4,13 +4,17 @@ import os
 import shutil
 import tempfile
 import unittest
+from types import SimpleNamespace
+
+import pandas as pd
 
 from hed import schema
 from hed.errors import HedExceptions, HedFileError
-from hed.errors.error_types import SchemaErrors
+from hed.errors.error_types import SchemaAttributeErrors, SchemaErrors
 from hed.schema import HedKey, from_string, hed_cache, load_schema, load_schema_version
 from hed.schema.hed_schema_io import _load_schema_version
-from hed.schema.schema_io.schema_merge import resolve_group
+from hed.schema.schema_io import df_constants
+from hed.schema.schema_io.schema_merge import _extra_row_conflicts, _merge_extras, resolve_group
 from hed.schema.schema_io.xml2schema import SchemaLoaderXML
 from tests.schema.schema_test_helpers import bundled_standard_path, make_xml_folder
 
@@ -285,6 +289,293 @@ class TestMergeGroups(unittest.TestCase):
         merged = self._load(["testaux_1.0.0", "testclash_13.0.0"])
         self.assertIn("bigauxunit", merged.unit_classes["auxUnits"].units)
 
+    def test_identical_extra_rows_are_kept_once(self):
+        # Rows of the extra sections with the same key and contents in two libraries are kept once; inLibrary is
+        # not compared (spec 3.1.2.4).
+        for versions in (["testaux_1.2.0", "testclash_22.0.0"], ["testclash_22.0.0", "testaux_1.2.0"]):
+            merged = self._load(versions)
+            sources = merged.extras[df_constants.SOURCES_KEY]
+            self.assertEqual(list(sources[df_constants.source]).count("Testaux-source"), 1)
+            prefixes = merged.extras[df_constants.PREFIXES_KEY]
+            self.assertEqual(list(prefixes[df_constants.prefix]).count("tx:"), 1)
+
+    def test_extra_rows_with_the_same_key_and_other_contents_fail(self):
+        # Spec 3.1.2.4 and Appendix B SCHEMA_LOAD_FAILED e: a Sources, Prefixes or External annotations row with
+        # the key of another library's row must have the same contents.
+        for version, section, column in (
+            ("testclash_23.0.0", "Sources", "link"),
+            ("testclash_24.0.0", "Prefixes", "namespace"),
+            ("testclash_25.0.0", "External annotations", "iri"),
+        ):
+            with self.subTest(version=version):
+                error = self._assert_fails(["testaux_1.2.0", version])
+                self.assertEqual(len(error.issues), 1)
+                self.assertIn(f"The {section} row", error.issues[0]["message"])
+                self.assertIn(f"different {column}", error.issues[0]["message"])
+                self._assert_fails([version, "testaux_1.2.0"])
+                self._load(["testaux_1.2.0", f"cl:{version}"])
+
+    def test_libraries_that_repeat_partner_rows_with_the_same_contents_load(self):
+        # lang 1.1.0 and score 2.1.0 repeat rows of their partner with the partner's contents (a compliance error,
+        # SCHEMA_LIBRARY_INVALID) and still load, alone and together.
+        bundled = os.path.dirname(bundled_standard_path("8.3.0"))
+        for versions in (["lang_1.1.0"], ["score_2.1.0"], ["lang_1.1.0", "score_2.1.0"], ["score_2.1.0", "lang_1.1.0"]):
+            merged = load_schema_version(versions, xml_folder=bundled)
+            self.assertTrue(merged.extras[df_constants.SOURCES_KEY] is not None, versions)
+
+    def test_identical_extra_rows_name_every_library(self):
+        # A row kept once names each library that contributes it (spec 3.1.2.4), in either file form.
+        folder = make_xml_folder(["8.5.0"], [(os.path.join(FIXTURE_DIR, "HED_testclash_22.0.0.xml"), "")])
+        try:
+            testaux = load_schema(os.path.join(FIXTURE_DIR, "HED_testaux_1.2.0.xml"), xml_folder=folder)
+            for testaux_text in (None, testaux.get_as_xml_string(save_merged=True)):
+                if testaux_text is None:
+                    shutil.copy(os.path.join(FIXTURE_DIR, "HED_testaux_1.2.0.xml"), folder)
+                else:
+                    with open(os.path.join(folder, "HED_testaux_1.2.0.xml"), "w", encoding="utf-8") as f:
+                        f.write(testaux_text)
+                for versions in (["testaux_1.2.0", "testclash_22.0.0"], ["testclash_22.0.0", "testaux_1.2.0"]):
+                    _load_schema_version.cache_clear()
+                    merged = load_schema_version(versions, xml_folder=folder)
+                    sources = merged.extras[df_constants.SOURCES_KEY]
+                    marks = list(sources[sources[df_constants.source] == "Testaux-source"][df_constants.in_library])
+                    self.assertEqual(len(marks), 1, versions)
+                    self.assertEqual(set(marks[0].split(",")), {"testaux", "testclash"}, versions)
+        finally:
+            _load_schema_version.cache_clear()
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def test_rows_of_one_library_with_one_key_are_all_kept_and_compared(self):
+        # A key repeated within one file is that file's compliance error; the file still loads with all its rows.
+        # In a merge group every row with the key is compared with every row of another library with it, so the
+        # order of the rows and of the libraries does not matter.
+        def library_text(library, links):
+            rows = "".join(
+                f"<schemaSource><name>Dup-source</name><link>{link}</link><description>Probe.</description></schemaSource>"
+                for link in links
+            )
+            return (
+                f'<?xml version="1.0" ?>\n<HED version="1.0.0" library="{library}" withStandard="8.5.0" '
+                f'unmerged="True"><prologue>Probe.</prologue><schema><node><name>Probe-{library}</name>'
+                "<description>Probe.</description></node></schema><unitClassDefinitions/><unitModifierDefinitions/>"
+                "<valueClassDefinitions/><schemaAttributeDefinitions/><propertyDefinitions/><epilogue>Probe.</epilogue>"
+                f"<schemaSources>{rows}</schemaSources></HED>\n"
+            )
+
+        def write_library(folder, library, links):
+            with open(os.path.join(folder, f"HED_{library}_1.0.0.xml"), "w", encoding="utf-8") as f:
+                f.write(library_text(library, links))
+
+        one, two = "https://one.example", "https://two.example"
+        folder = make_xml_folder(["8.5.0"])
+        try:
+            write_library(folder, "probea", [one, two])
+            _load_schema_version.cache_clear()
+            sources = load_schema_version(["probea_1.0.0"], xml_folder=folder).extras[df_constants.SOURCES_KEY]
+            kept = sources[sources[df_constants.source] == "Dup-source"]
+            self.assertEqual(
+                sorted(zip(kept[df_constants.link], kept[df_constants.in_library], strict=True)),
+                [(one, "probea"), (two, "probea")],
+            )
+            # A row of probeb differs from a row of probea with the key: a conflict, whichever comes first.
+            for probeb_links in ([one], [two], [one, two], [two, one]):
+                write_library(folder, "probeb", probeb_links)
+                for versions in (["probea_1.0.0", "probeb_1.0.0"], ["probeb_1.0.0", "probea_1.0.0"]):
+                    _load_schema_version.cache_clear()
+                    with self.assertRaises(HedFileError, msg=(probeb_links, versions)) as context:
+                        load_schema_version(versions, xml_folder=folder)
+                    self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
+            # A library without the key does not conflict.
+            write_library(folder, "probeb", [])
+            for versions in (["probea_1.0.0", "probeb_1.0.0"], ["probeb_1.0.0", "probea_1.0.0"]):
+                _load_schema_version.cache_clear()
+                load_schema_version(versions, xml_folder=folder)
+        finally:
+            _load_schema_version.cache_clear()
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def test_a_key_repeated_in_one_file_is_a_compliance_error(self):
+        # SCHEMA_DUPLICATE_NODE: a key appears at most once in its section of a file, compared without regard to case.
+        # The file loads with all of its rows, in every format, and the error survives saving and reloading.
+        def library_text(rows):
+            sources = "".join(
+                f"<schemaSource><name>{name}</name><link>{link}</link><description>Probe.</description>"
+                f"{mark}</schemaSource>"
+                for name, link, mark in rows
+            )
+            return (
+                '<?xml version="1.0" ?>\n<HED version="1.0.0" library="probea" withStandard="8.5.0" unmerged="True">'
+                "<prologue>Probe.</prologue><schema><node><name>Probe-node</name><description>Probe.</description>"
+                "</node></schema><unitClassDefinitions/><unitModifierDefinitions/><valueClassDefinitions/>"
+                "<schemaAttributeDefinitions/><propertyDefinitions/><epilogue>Probe.</epilogue>"
+                f"<schemaSources>{sources}</schemaSources></HED>\n"
+            )
+
+        def duplicate_issues(schema):
+            return [
+                issue
+                for issue in schema.check_compliance(check_for_warnings=False)
+                if issue["code"] == SchemaErrors.SCHEMA_DUPLICATE_NODE and "Sources" in issue["message"]
+            ]
+
+        folder = make_xml_folder(["8.5.0"])
+        try:
+            path = os.path.join(folder, "HED_probea_1.0.0.xml")
+            cases = (
+                ("two links", [("Dup", "https://one.example", ""), ("Dup", "https://two.example", "")], 1),
+                ("identical rows", [("Dup", "https://one.example", ""), ("Dup", "https://one.example", "")], 1),
+                ("names differ in case", [("Dup", "https://one.example", ""), ("DUP", "https://one.example", "")], 1),
+                ("no repeat", [("Dup", "https://one.example", "")], 0),
+            )
+            for label, rows, expected in cases:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(library_text(rows))
+                library = load_schema(path, xml_folder=folder)
+                self.assertEqual(len(duplicate_issues(library)), expected, label)
+            # Every format, unmerged and merged, alone and in a group: the repeated key of the first case is reported.
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(library_text(cases[0][1]))
+            library = load_schema(path, xml_folder=folder)
+            for merged in (False, True):
+                for suffix, text in (
+                    ("mediawiki", library.get_as_mediawiki_string(save_merged=merged)),
+                    ("json", library.get_as_json_string(save_merged=merged)),
+                ):
+                    saved = os.path.join(folder, f"saved_{merged}.{suffix}")
+                    with open(saved, "w", encoding="utf-8") as f:
+                        f.write(text)
+                    self.assertEqual(len(duplicate_issues(load_schema(saved, xml_folder=folder))), 1, (suffix, merged))
+                tsv = os.path.join(folder, f"tsv_{merged}")
+                library.save_as_dataframes(tsv, save_merged=merged)
+                self.assertEqual(len(duplicate_issues(load_schema(tsv, xml_folder=folder))), 1, ("tsv", merged))
+            _load_schema_version.cache_clear()
+            self.assertEqual(len(duplicate_issues(load_schema_version(["probea_1.0.0"], xml_folder=folder))), 1)
+            # A standard schema repeats no key.
+            self.assertEqual(duplicate_issues(load_schema_version("8.5.0")), [])
+        finally:
+            _load_schema_version.cache_clear()
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def test_a_marked_row_of_an_unmerged_file_loads_as_a_row_of_its_library(self):
+        # An unmerged file's rows are all its library's: a mark written on one of them is replaced on loading, in
+        # MediaWiki and TSV as in XML and JSON, and a key that a marked and an unmarked row share is a repeated key.
+        text = (
+            '<?xml version="1.0" ?>\n<HED version="1.0.0" library="probea" withStandard="8.5.0" unmerged="True">'
+            "<prologue>P.</prologue><schema><node><name>Probe-node</name><description>P.</description></node>"
+            "</schema><unitClassDefinitions/><unitModifierDefinitions/><valueClassDefinitions/>"
+            "<schemaAttributeDefinitions/><propertyDefinitions/><epilogue>P.</epilogue><schemaSources>"
+            "<schemaSource><name>A</name><link>https://a.example</link><description>P.</description></schemaSource>"
+            "<schemaSource><name>B</name><link>https://b.example</link><description>P.</description></schemaSource>"
+            "<schemaSource><name>Dup</name><link>https://c.example</link><description>P.</description></schemaSource>"
+            "</schemaSources></HED>\n"
+        )
+
+        def repeated(schema):
+            issues = schema.check_compliance(check_for_warnings=False)
+            return [issue for issue in issues if issue["code"] == SchemaErrors.SCHEMA_DUPLICATE_NODE]
+
+        folder = make_xml_folder(["8.5.0"])
+        try:
+            path = os.path.join(folder, "HED_probea_1.0.0.xml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            library = load_schema(path, xml_folder=folder)
+            wiki = library.get_as_mediawiki_string()
+            marked = wiki.replace("* <nowiki>source=A,", "* <nowiki>{inLibrary=probea} source=A,", 1)
+            doubled = wiki.replace(
+                "* <nowiki>source=Dup,",
+                "* <nowiki>{inLibrary=probea} source=Dup,link=https://d.example,description=P.</nowiki>\n"
+                "* <nowiki>source=Dup,",
+                1,
+            )
+            self.assertNotEqual(marked, wiki)
+            self.assertNotEqual(doubled, wiki)
+            loaded = from_string(marked, ".mediawiki")
+            sources = loaded.extras[df_constants.SOURCES_KEY]
+            self.assertEqual(list(sources.columns).count(df_constants.in_library), 1)
+            own = sources[sources[df_constants.source].isin(["A", "B", "Dup"])]
+            self.assertEqual(list(own[df_constants.in_library]), ["probea"] * 3)
+            self.assertEqual(repeated(loaded), [])
+            self.assertEqual(len(repeated(from_string(doubled, ".mediawiki"))), 1)
+            tsv = os.path.join(folder, "tsv")
+            library.save_as_dataframes(tsv, save_merged=False)
+            source_file = next(
+                os.path.join(root, name) for root, _, names in os.walk(tsv) for name in names if "Sources" in name
+            )
+            with open(source_file, encoding="utf-8") as f:
+                lines = f.read().rstrip("\n").split("\n")
+            header = lines[0].split("\t")
+            self.assertIn("Attributes", header)
+            row = next(line for line in lines[1:] if line.split("\t")[0] == "Dup").split("\t")
+            row[header.index("link")] = "https://d.example"
+            row[header.index("Attributes")] = "inLibrary=probea"
+            with open(source_file, "w", encoding="utf-8") as f:
+                f.write("\n".join([*lines, "\t".join(row)]) + "\n")
+            self.assertEqual(len(repeated(load_schema(tsv, xml_folder=folder))), 1)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def test_an_absent_extra_column_counts_as_empty(self):
+        # Two libraries hold the same Sources row; one file also has an extra column, empty on that row. The rows
+        # agree, as an absent column counts as empty, so there is no conflict and the row is kept once.
+        def member(library, row):
+            frame = pd.DataFrame([row])
+            return SimpleNamespace(library=library, merged=False, extras={df_constants.SOURCES_KEY: frame})
+
+        row = {df_constants.source: "Probe-source", df_constants.link: "https://probe.example", "description": "Probe."}
+        first = member("probea", row)
+        second = member("probeb", {**row, "extra": ""})
+        for loaded in ([first, second], [second, first]):
+            self.assertEqual(_extra_row_conflicts(loaded, {}), [])
+        gathered = _merge_extras(second, _merge_extras(first, {}, {}), {})
+        kept = gathered[df_constants.SOURCES_KEY]
+        self.assertEqual(list(kept[df_constants.in_library]), ["probea,probeb"])
+
+    def test_library_rows_with_a_partner_key(self):
+        # Libraries that repeat the key of a partner row with other contents do not load, alone or together, in
+        # either file form. With the partner's contents they load, the partner's row is kept, and the repeat is a
+        # compliance error of an unmerged library (SCHEMA_LIBRARY_INVALID).
+        folder = make_xml_folder(["8.5.0"])
+        partner = load_schema(bundled_standard_path("8.5.0")).extras[df_constants.SOURCES_KEY]
+        original = partner[partner[df_constants.source] == "Original"].iloc[0]
+        same = [("Original", original[df_constants.link], original[df_constants.description])]
+        try:
+            for contents in ("other", "same"):
+                for forms in (
+                    ("unmerged", "unmerged"),
+                    ("merged", "merged"),
+                    ("unmerged", "merged"),
+                    ("merged", "unmerged"),
+                ):
+                    for library, form in zip(("probea", "probeb"), forms, strict=True):
+                        rows = same if contents == "same" else [("Original", f"https://{library}.example", "Probe.")]
+                        text = (
+                            _unmerged_library_text(library, sources=rows)
+                            if form == "unmerged"
+                            else _merged_library_text(folder, library, sources=rows)
+                        )
+                        with open(os.path.join(folder, f"HED_{library}_1.0.0.xml"), "w", encoding="utf-8") as f:
+                            f.write(text)
+                    for versions in (["probea_1.0.0"], ["probea_1.0.0", "probeb_1.0.0"]):
+                        _load_schema_version.cache_clear()
+                        if contents == "other":
+                            with self.assertRaises(HedFileError, msg=(forms, versions)) as context:
+                                load_schema_version(versions, xml_folder=folder)
+                            self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
+                            continue
+                        loaded = load_schema_version(versions, xml_folder=folder)
+                        sources = loaded.extras[df_constants.SOURCES_KEY]
+                        kept = sources[sources[df_constants.source] == "Original"]
+                        self.assertEqual(list(kept[df_constants.link]), [original[df_constants.link]], forms)
+                        marks = kept[df_constants.in_library].fillna("") if df_constants.in_library in kept else [""]
+                        self.assertEqual(list(marks), [""], forms)
+                        if forms[0] == "unmerged":
+                            codes = [issue["code"] for issue in loaded.check_compliance()]
+                            self.assertIn(SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY, codes, forms)
+        finally:
+            _load_schema_version.cache_clear()
+            shutil.rmtree(folder, ignore_errors=True)
+
     def test_shared_hierarchy_with_different_children(self):
         merged = self._load(["testconflict_2.0.0", "testclash_8.0.0"])
         rooted = merged.get_tag_entry("Event/Rooted-tag")
@@ -321,27 +612,48 @@ class TestMergeGroups(unittest.TestCase):
             _load_schema_version.cache_clear()
             shutil.rmtree(folder, ignore_errors=True)
 
+    def test_in_library_lists_contributors_in_listing_order_with_merged_and_unmerged_files(self):
+        # The merged file is the base and is merged first wherever it is listed; inLibrary still follows the listing.
+        folder = tempfile.mkdtemp()
+        try:
+            self._load(["testclash_21.0.0"]).save_as_xml(
+                os.path.join(folder, "HED_testclash_21.0.0.xml"), save_merged=True
+            )
+            shutil.copy(os.path.join(FIXTURE_DIR, "HED_testconflict_2.0.0.xml"), folder)
+            shutil.copy(bundled_standard_path("8.5.0"), folder)
+            for versions in (["testconflict_2.0.0", "testclash_21.0.0"], ["testclash_21.0.0", "testconflict_2.0.0"]):
+                _load_schema_version.cache_clear()
+                loaded = load_schema_version(versions, xml_folder=folder)
+                expected = ",".join(version.partition("_")[0] for version in versions)
+                self.assertEqual(loaded.get_tag_entry("Shared-item").attributes[HedKey.InLibrary], expected, versions)
+        finally:
+            _load_schema_version.cache_clear()
+            shutil.rmtree(folder, ignore_errors=True)
+
     # Load order
     def test_merged_member_is_the_base(self):
-        # Save one library in merged form; a group containing it must build on that file rather
-        # than on a separate copy of the standard.
+        # Save one library in merged form; a group that lists it builds on that file rather than on a separate
+        # copy of the standard, wherever it is listed. The members stay in listing order, which decides the
+        # spelling of a name written with different capitalization (spec 3.1.2.4).
         folder = tempfile.mkdtemp()
         try:
             merged_path = os.path.join(folder, "HED_testconflict_2.0.0.xml")
             self._load(["testconflict_2.0.0"]).save_as_xml(merged_path, save_merged=True)
             shutil.copy(os.path.join(FIXTURE_DIR, "HED_testclash_8.0.0.xml"), folder)
-            loaders = [
-                SchemaLoaderXML(os.path.join(folder, "HED_testclash_8.0.0.xml")),
-                SchemaLoaderXML(merged_path),
-            ]
-            spec = resolve_group(loaders)
+            unmerged_loader = SchemaLoaderXML(os.path.join(folder, "HED_testclash_8.0.0.xml"))
+            merged_loader = SchemaLoaderXML(merged_path)
+            spec = resolve_group([merged_loader, unmerged_loader])
             self.assertEqual(spec.partner, "8.5.0")
-            self.assertIs(spec.base, loaders[1])
+            self.assertIs(spec.base, merged_loader)
+            self.assertEqual([m.schema.library for m in spec.members], ["testconflict", "testclash"])
+            spec = resolve_group([unmerged_loader, merged_loader])
+            self.assertIs(spec.base, merged_loader)
             self.assertEqual([m.schema.library for m in spec.members], ["testclash", "testconflict"])
-            _load_schema_version.cache_clear()
-            from_folder = load_schema_version(["testclash_8.0.0", "testconflict_2.0.0"], xml_folder=folder)
-            from_fixtures = self._load(["testclash_8.0.0", "testconflict_2.0.0"])
-            self.assertEqual(from_folder, from_fixtures)
+            for versions in (["testclash_8.0.0", "testconflict_2.0.0"], ["testconflict_2.0.0", "testclash_8.0.0"]):
+                _load_schema_version.cache_clear()
+                from_folder = load_schema_version(versions, xml_folder=folder)
+                from_fixtures = self._load(versions)
+                self.assertEqual(from_folder, from_fixtures, versions)
             # The standard was never needed from the cache or the folder: no HED8.5.0.xml exists in either.
             self.assertFalse(os.path.exists(os.path.join(folder, "HED8.5.0.xml")))
         finally:
@@ -397,6 +709,366 @@ class TestMergeGroups(unittest.TestCase):
         # Nothing was parsed: the loaders still hold only their headers.
         for loader in loaders:
             self.assertEqual(len(loader.schema.tags.all_entries), 0)
+
+
+_PARTNER_ORIGINAL = (
+    "Original",
+    "https://www.hedtags.org",
+    "The definition was written by the schema authors and has no external source.",
+)
+
+
+def _extras_xml(sources=(), prefixes=(), externals=(), mark=""):
+    """XML rows of the three extra sections, each row a tuple of its fields; ``mark`` adds inLibrary to every row."""
+    attribute = f"<attribute><name>inLibrary</name><value>{mark}</value></attribute>" if mark else ""
+    return {
+        "schemaSources": "".join(
+            f"<schemaSource><name>{s}</name><link>{link}</link><description>{d}</description>{attribute}</schemaSource>"
+            for s, link, d in sources
+        ),
+        "schemaPrefixes": "".join(
+            f"<schemaPrefix><name>{p}</name><namespace>{n}</namespace><description>{d}</description>{attribute}"
+            "</schemaPrefix>"
+            for p, n, d in prefixes
+        ),
+        "externalAnnotations": "".join(
+            f"<externalAnnotation><name>{p}</name><id>{i}</id><iri>{iri}</iri><description>{d}</description>"
+            f"{attribute}</externalAnnotation>"
+            for p, i, iri, d in externals
+        ),
+    }
+
+
+def _unmerged_library_text(library, sources=(), prefixes=(), externals=(), tags=""):
+    """An unmerged probe library partnered with 8.5.0, with the given rows of the extra sections."""
+    rows = _extras_xml(sources, prefixes, externals)
+    sections = "".join(f"<{name}>{text}</{name}>" for name, text in rows.items())
+    return (
+        f'<?xml version="1.0" ?>\n<HED version="1.0.0" library="{library}" withStandard="8.5.0" unmerged="True">'
+        f"<prologue>Probe.</prologue><schema><node><name>Probe-{library}</name><description>Probe.</description>"
+        f"{tags}</node></schema><unitClassDefinitions/><unitModifierDefinitions/><valueClassDefinitions/>"
+        f"<schemaAttributeDefinitions/><propertyDefinitions/><epilogue>Probe.</epilogue>{sections}</HED>\n"
+    )
+
+
+def _merged_library_text(folder, library, sources=(), prefixes=(), externals=()):
+    """The merged form of a probe library whose own rows are written with inLibrary after the partner's rows.
+
+    A merged save drops a library row with the key of a partner row, so the rows are added to the saved text.
+    """
+    path = os.path.join(folder, f"plain_{library}.xml")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(_unmerged_library_text(library))
+    text = load_schema(path, xml_folder=folder).get_as_xml_string(save_merged=True)
+    for name, rows in _extras_xml(sources, prefixes, externals, mark=library).items():
+        if rows:
+            assert text.count(f"</{name}>") == 1, name
+            text = text.replace(f"</{name}>", rows + f"</{name}>")
+    return text
+
+
+class TestExtraSectionKeys(unittest.TestCase):
+    """Keys of Sources, Prefixes and External annotations items are compared without regard to case.
+
+    Loading: items with one key must have the same contents, in two libraries of a group or in a library and its
+    standard schema partner; if they do, the item is kept once. Compliance: a key appears once in its section of a
+    file, and a partnered library does not repeat a key of its partner.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.saved_cache_folder = hed_cache.HED_CACHE_DIRECTORY
+        cls.empty_cache = tempfile.mkdtemp()
+        schema.set_cache_directory(cls.empty_cache)
+
+    @classmethod
+    def tearDownClass(cls):
+        schema.set_cache_directory(cls.saved_cache_folder)
+        _load_schema_version.cache_clear()
+        shutil.rmtree(cls.empty_cache, ignore_errors=True)
+
+    def setUp(self):
+        _load_schema_version.cache_clear()
+        self.folder = make_xml_folder(["8.5.0"])
+
+    def tearDown(self):
+        _load_schema_version.cache_clear()
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def _write(self, library, form="unmerged", **rows):
+        text = (
+            _unmerged_library_text(library, **rows)
+            if form == "unmerged"
+            else _merged_library_text(self.folder, library, **rows)
+        )
+        with open(os.path.join(self.folder, f"HED_{library}_1.0.0.xml"), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def _load(self, versions):
+        _load_schema_version.cache_clear()
+        return load_schema_version(versions, xml_folder=self.folder)
+
+    def _load_file(self, library):
+        return load_schema(os.path.join(self.folder, f"HED_{library}_1.0.0.xml"), xml_folder=self.folder)
+
+    def _assert_load_fails(self, versions):
+        with self.assertRaises(HedFileError, msg=versions) as context:
+            self._load(versions)
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED, context.exception.message)
+        return context.exception
+
+    @staticmethod
+    def _rows(schema, section, column, folded):
+        df = schema.extras[section]
+        return df[df[column].astype(str).str.casefold() == folded]
+
+    def _codes(self, schema, code):
+        return [issue for issue in schema.check_compliance(check_for_warnings=True) if issue["code"] == code]
+
+    # Loading
+    def test_a_key_in_two_spellings_in_one_file_loads(self):
+        self._write("probea", sources=[("Dup", "https://one.example", "P."), ("DUP", "https://two.example", "P.")])
+        loaded = self._load(["probea_1.0.0"])
+        self.assertEqual(len(self._rows(loaded, df_constants.SOURCES_KEY, df_constants.source, "dup")), 2)
+
+    def test_two_libraries_spelling_a_key_differently_with_other_contents_fail(self):
+        for form in ("unmerged", "merged"):
+            for section, a_rows, b_rows in (
+                (
+                    "Sources",
+                    {"sources": [("Dup", "https://one.example", "P.")]},
+                    {"sources": [("DUP", "https://two.example", "P.")]},
+                ),
+                (
+                    "Prefixes",
+                    {"prefixes": [("px:", "https://one.example/", "P.")]},
+                    {"prefixes": [("PX:", "https://two.example/", "P.")]},
+                ),
+                (
+                    "External annotations",
+                    {"externals": [("px:", "thing", "https://one.example/thing", "P.")]},
+                    {"externals": [("PX:", "thing", "https://two.example/thing", "P.")]},
+                ),
+                (
+                    "External annotations",
+                    {"externals": [("px:", "thing", "https://one.example/thing", "P.")]},
+                    {"externals": [("px:", "THING", "https://two.example/thing", "P.")]},
+                ),
+            ):
+                with self.subTest(form=form, section=section, b_rows=b_rows):
+                    self._write("probea", form, **a_rows)
+                    self._write("probeb", form, **b_rows)
+                    for versions in (["probea_1.0.0", "probeb_1.0.0"], ["probeb_1.0.0", "probea_1.0.0"]):
+                        error = self._assert_load_fails(versions)
+                        self.assertEqual(len(error.issues), 1, error.message)
+                        self.assertIn(f"The {section} row", error.issues[0]["message"])
+                        # The key columns, which differ only in case, are not reported as a difference.
+                        self.assertNotIn("different id", error.issues[0]["message"])
+                        self.assertNotIn("prefix,", error.issues[0]["message"])
+                        self.assertNotIn("source,", error.issues[0]["message"])
+
+    def test_two_libraries_spelling_a_key_differently_with_the_same_contents_keep_one_row(self):
+        for form in ("unmerged", "merged"):
+            with self.subTest(form=form):
+                self._write("probea", form, sources=[("Dup", "https://one.example", "P.")])
+                self._write("probeb", form, sources=[("DUP", "https://one.example", "P.")])
+                for versions, spelling in (
+                    (["probea_1.0.0", "probeb_1.0.0"], "Dup"),
+                    (["probeb_1.0.0", "probea_1.0.0"], "DUP"),
+                ):
+                    loaded = self._load(versions)
+                    kept = self._rows(loaded, df_constants.SOURCES_KEY, df_constants.source, "dup")
+                    self.assertEqual(list(kept[df_constants.source]), [spelling], versions)
+                    self.assertEqual(set(kept[df_constants.in_library].iloc[0].split(",")), {"probea", "probeb"})
+
+    def test_a_library_row_with_a_partner_key_and_other_contents_fails(self):
+        # Whatever the case of the key, in either file form, alone and in a group, in either order.
+        for form in ("unmerged", "merged"):
+            for key in ("Original", "ORIGINAL"):
+                with self.subTest(form=form, key=key):
+                    self._write("probea", form, sources=[(key, "https://probea.example", "Probe source.")])
+                    self._write("probeb", form, sources=[("Probe-b", "https://probeb.example", "P.")])
+                    for versions in (
+                        ["probea_1.0.0"],
+                        ["probea_1.0.0", "probeb_1.0.0"],
+                        ["probeb_1.0.0", "probea_1.0.0"],
+                        ["8.5.0", "probea_1.0.0"],
+                    ):
+                        error = self._assert_load_fails(versions)
+                        self.assertIn("standard schema", error.issues[0]["message"])
+                    with self.assertRaises(HedFileError) as context:
+                        self._load_file("probea")
+                    self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
+
+    def test_a_partner_key_with_other_contents_fails_for_prefixes_and_external_annotations(self):
+        for form in ("unmerged", "merged"):
+            for rows in (
+                {"prefixes": [("DC:", "https://other.example/", "Another namespace.")]},
+                {"externals": [("DC:", "creator", "https://other.example/creator", "Another meaning.")]},
+                {"externals": [("dc:", "CREATOR", "https://other.example/creator", "Another meaning.")]},
+            ):
+                with self.subTest(form=form, rows=rows):
+                    self._write("probea", form, **rows)
+                    self._assert_load_fails(["probea_1.0.0"])
+
+    def test_a_library_row_with_a_partner_key_and_the_same_contents_keeps_the_partner_row(self):
+        for form in ("unmerged", "merged"):
+            for key in ("Original", "ORIGINAL"):
+                with self.subTest(form=form, key=key):
+                    self._write("probea", form, sources=[(key, *_PARTNER_ORIGINAL[1:])])
+                    self._write("probeb", form, sources=[(key, *_PARTNER_ORIGINAL[1:])])
+                    for loaded in (
+                        self._load(["probea_1.0.0"]),
+                        self._load(["probea_1.0.0", "probeb_1.0.0"]),
+                        self._load(["probeb_1.0.0", "probea_1.0.0"]),
+                        self._load_file("probea"),
+                    ):
+                        kept = self._rows(loaded, df_constants.SOURCES_KEY, df_constants.source, "original")
+                        self.assertEqual(list(kept[df_constants.source]), ["Original"])
+                        self.assertEqual(list(kept[df_constants.link]), [_PARTNER_ORIGINAL[1]])
+                        marks = kept[df_constants.in_library] if df_constants.in_library in kept else [""]
+                        self.assertEqual([str(mark) if pd.notna(mark) else "" for mark in marks], [""])
+
+    # Compliance
+    def test_a_key_in_two_spellings_in_one_file_is_a_repeated_key(self):
+        for section, rows in (
+            ("Sources", {"sources": [("Dup", "https://one.example", "P."), ("DUP", "https://one.example", "P.")]}),
+            ("Prefixes", {"prefixes": [("px:", "https://one.example/", "P."), ("PX:", "https://one.example/", "P.")]}),
+            (
+                "External annotations",
+                {
+                    "prefixes": [("px:", "https://one.example/", "P.")],
+                    "externals": [
+                        ("px:", "thing", "https://one.example/t", "P."),
+                        ("PX:", "THING", "https://one.example/t", "P."),
+                    ],
+                },
+            ),
+        ):
+            with self.subTest(section=section):
+                self._write("probea", **rows)
+                issues = self._codes(self._load_file("probea"), SchemaErrors.SCHEMA_DUPLICATE_NODE)
+                self.assertEqual(len(issues), 1, issues)
+                self.assertIn(section, issues[0]["message"])
+
+    def test_a_library_row_with_a_partner_key_is_library_invalid_in_either_form(self):
+        # Provisional for the merged form: its rows with inLibrary are the library's, and a library does not repeat
+        # a key of its partner, even with the partner's contents.
+        for form in ("unmerged", "merged"):
+            for key in ("Original", "ORIGINAL"):
+                with self.subTest(form=form, key=key):
+                    self._write("probea", form, sources=[(key, *_PARTNER_ORIGINAL[1:])])
+                    issues = self._codes(self._load_file("probea"), SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
+                    issues = [issue for issue in issues if "Sources" in issue["message"]]
+                    self.assertEqual(len(issues), 1, issues)
+                    self.assertIn(key, issues[0]["message"])
+            with self.subTest(form=form, key=None):
+                self._write("probea", form, sources=[("Mine", "https://mine.example", "P.")])
+                issues = self._codes(self._load_file("probea"), SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
+                self.assertEqual([issue for issue in issues if "Sources" in issue["message"]], [])
+
+    def test_a_library_row_with_a_partner_key_is_library_invalid_in_a_group(self):
+        # As for a file loaded alone, in a group with another library, merged or unmerged, listed in either order.
+        for form in ("unmerged", "merged"):
+            for other_form in ("unmerged", "merged"):
+                self._write("probea", form, sources=[("ORIGINAL", *_PARTNER_ORIGINAL[1:])])
+                self._write("probeb", other_form, sources=[("Mine", "https://mine.example", "P.")])
+                for versions in (["probea_1.0.0", "probeb_1.0.0"], ["probeb_1.0.0", "probea_1.0.0"]):
+                    with self.subTest(form=form, other_form=other_form, versions=versions):
+                        issues = self._codes(self._load(versions), SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
+                        issues = [issue for issue in issues if "Sources" in issue["message"]]
+                        self.assertEqual(len(issues), 1, issues)
+                        self.assertIn("ORIGINAL", issues[0]["message"])
+                        self.assertIn("probea", issues[0]["message"])
+
+    def test_an_in_library_mark_on_a_row_of_an_unmerged_file_is_library_invalid(self):
+        # Every row of an unmerged file is its library's; a row that says so with inLibrary is not compliant. The
+        # file loads, in every format.
+        self._write("probea", sources=[("Mine", "https://mine.example", "P.")])
+        path = os.path.join(self.folder, "HED_probea_1.0.0.xml")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        marked = text.replace(
+            "</description></schemaSource>",
+            "</description><attribute><name>inLibrary</name><value>probea</value></attribute></schemaSource>",
+        )
+        self.assertNotEqual(marked, text)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(marked)
+
+        def marked_issues(schema):
+            return [
+                issue
+                for issue in self._codes(schema, SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
+                if "inLibrary" in issue["message"]
+            ]
+
+        loaded = self._load_file("probea")
+        self.assertEqual(len(marked_issues(loaded)), 1)
+        wiki = loaded.get_as_mediawiki_string().replace(
+            "* <nowiki>source=Mine,", "* <nowiki>{inLibrary=probea} source=Mine,"
+        )
+        self.assertIn("{inLibrary=probea} source=Mine", wiki)
+        self.assertEqual(len(marked_issues(from_string(wiki, ".mediawiki"))), 1)
+        self._write("probea", sources=[("Mine", "https://mine.example", "P.")])
+        self.assertEqual(marked_issues(self._load_file("probea")), [])
+
+    def test_a_standard_schema_repeating_a_key_on_a_marked_row_is_a_repeated_key(self):
+        # Rows with and without inLibrary are counted apart only in a merged partnered library file.
+        with open(bundled_standard_path("8.5.0"), encoding="utf-8") as f:
+            text = f.read()
+        row = (
+            "<schemaSource><name>WIKIPEDIA</name><link>https://en.wikipedia.org</link><description>Again."
+            "</description><attribute><name>inLibrary</name><value>probea</value></attribute></schemaSource>"
+        )
+        self.assertEqual(text.count("</schemaSources>"), 1)
+        standard = from_string(text.replace("</schemaSources>", row + "</schemaSources>"), ".xml")
+        issues = [i for i in self._codes(standard, SchemaErrors.SCHEMA_DUPLICATE_NODE) if "Sources" in i["message"]]
+        self.assertEqual(len(issues), 1, issues)
+
+    def test_blank_tsv_rows_are_not_a_repeated_key(self):
+        self._write("probea", sources=[("Mine", "https://mine.example", "P.")])
+        tsv = os.path.join(self.folder, "tsv")
+        self._load_file("probea").save_as_dataframes(tsv, save_merged=False)
+        source_file = next(
+            os.path.join(root, name) for root, _, names in os.walk(tsv) for name in names if "Sources" in name
+        )
+        with open(source_file, encoding="utf-8") as f:
+            columns = f.readline().count("\t") + 1
+        with open(source_file, "a", encoding="utf-8") as f:
+            f.write("\t" * (columns - 1) + "\n" + "\t" * (columns - 1) + "\n")
+        self.assertEqual(self._codes(load_schema(tsv, xml_folder=self.folder), SchemaErrors.SCHEMA_DUPLICATE_NODE), [])
+
+    def test_every_in_library_value_of_a_repeated_tag_is_lowercase(self):
+        # A tag written twice in a merged file is two entries; both have their inLibrary value in lowercase.
+        tags = "<node><name>Twice-tag</name><description>One.</description></node>" * 2
+        self._write("probea", tags=tags)
+        text = self._load_file("probea").get_as_xml_string(save_merged=True)
+        self.assertEqual(text.count("<name>Twice-tag</name>"), 2)
+        text = text.replace("<value>probea</value>", "<value>Probea</value>")
+        loaded = from_string(text, ".xml")
+        marks = [
+            entry.attributes.get(HedKey.InLibrary)
+            for entry in loaded.tags.all_entries
+            if entry.short_tag_name.casefold() == "twice-tag"
+        ]
+        self.assertEqual(marks, ["probea", "probea"])
+
+    def test_references_to_a_key_match_it_in_any_case(self):
+        # Provisional: a reference to an extra section key matches the key without regard to case.
+        tags = (
+            "<node><name>Probe-referring</name><description>Probe.</description><attribute><name>annotation</name>"
+            "<value>DC:source PROBEDB table 2</value><value>PX:THING value</value></attribute></node>"
+        )
+        self._write(
+            "probea",
+            sources=[("ProbeDB", "https://probedb.example", "P.")],
+            prefixes=[("px:", "https://px.example/", "P.")],
+            externals=[("PX:", "thing", "https://px.example/thing", "P.")],
+            tags=tags,
+        )
+        issues = self._codes(self._load_file("probea"), SchemaAttributeErrors.SCHEMA_ANNOTATION_INVALID)
+        self.assertEqual(issues, [])
 
 
 class TestPartnerUnitClassRedeclaration(unittest.TestCase):

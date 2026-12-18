@@ -1,0 +1,46 @@
+<?xml version="1.0" ?>
+<HED version="22.0.0" library="testclash" withStandard="8.5.0" unmerged="True">
+   <prologue>testclash 22.0.0 partners with standard schema 8.5.0. Change from 21.0.0: deletes the Shared-item probe and adds identical copies of the three extra-section rows of testaux 1.2.0 - the source Testaux-source, the prefix tx:, and the external annotation tx: auxThing (major bump: tag deleted). Probe difference vs testaux 1.2.0: none (rows with the same key and the same contents are kept once).</prologue>
+   <schema>
+      <node>
+         <name>Clash-tag</name>
+         <description>The constant testclash scaffold tag.</description>
+         <node>
+            <name>Clash-one</name>
+            <description>The first scaffold child of Clash-tag.</description>
+         </node>
+         <node>
+            <name>Clash-two</name>
+            <description>The second scaffold child of Clash-tag.</description>
+         </node>
+      </node>
+   </schema>
+   <unitClassDefinitions/>
+   <unitModifierDefinitions/>
+   <valueClassDefinitions/>
+   <schemaAttributeDefinitions/>
+   <propertyDefinitions/>
+   <epilogue>Part of the hed-tests test schema set. See json_test_data/test_schemas/README.md for the loading convention.</epilogue>
+   <schemaSources>
+      <schemaSource>
+         <name>Testaux-source</name>
+         <link>https://example.org/testaux</link>
+         <description>The source of the testaux test vocabulary.</description>
+      </schemaSource>
+   </schemaSources>
+   <schemaPrefixes>
+      <schemaPrefix>
+         <name>tx:</name>
+         <namespace>https://example.org/testaux/#</namespace>
+         <description>The testaux test namespace.</description>
+      </schemaPrefix>
+   </schemaPrefixes>
+   <externalAnnotations>
+      <externalAnnotation>
+         <name>tx:</name>
+         <id>auxThing</id>
+         <iri>https://example.org/testaux/auxThing</iri>
+         <description>A testaux test annotation.</description>
+      </externalAnnotation>
+   </externalAnnotations>
+</HED>

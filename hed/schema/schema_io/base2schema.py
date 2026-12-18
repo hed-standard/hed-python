@@ -3,12 +3,12 @@
 import copy
 from abc import ABC, abstractmethod
 
-from hed.errors.error_types import ErrorSeverity
+from hed.errors.error_types import ErrorSeverity, SchemaAttributeErrors, SchemaErrors
 from hed.errors.exceptions import HedExceptions, HedFileError
 from hed.schema import hed_schema_constants, hed_schema_constants as constants, schema_header_util
 from hed.schema.hed_schema import HedSchema
 from hed.schema.hed_schema_constants import HedKey
-from hed.schema.schema_io import df_constants, schema_util
+from hed.schema.schema_io import df_constants, df_util, schema_util
 
 
 class SchemaLoader(ABC):
@@ -52,6 +52,11 @@ class SchemaLoader(ABC):
         # self._schema.filename = filename
         hed_attributes = self._get_header_attributes(self.input_data)
         self._pending_load_issues += schema_header_util.validate_attributes(hed_attributes, name=self.name)
+        # A library name must be written in lowercase (reported above), but it loads in any case: the loaded schema
+        # holds it in lowercase, so lookups, merge groups and saved files all see one spelling.
+        if hed_attributes.get(hed_schema_constants.LIBRARY_ATTRIBUTE):
+            library_name = hed_attributes[hed_schema_constants.LIBRARY_ATTRIBUTE]
+            hed_attributes[hed_schema_constants.LIBRARY_ATTRIBUTE] = library_name.lower()
 
         with_standard = hed_attributes.get(hed_schema_constants.WITH_STANDARD_ATTRIBUTE, "")
         self.library = hed_attributes.get(hed_schema_constants.LIBRARY_ATTRIBUTE, "")
@@ -126,8 +131,46 @@ class SchemaLoader(ABC):
         self._loading_merged = True if self.appending_to_schema else self._schema.merged
         self._parse_data()
         self._schema.finalize_dictionaries()
+        if not self.appending_to_schema and not self._schema.library:
+            # Imported here: schema_merge imports this module.
+            from hed.schema.schema_io.schema_merge import use_reserved_spelling
+
+            use_reserved_spelling(self._schema)
+            self._schema.finalize_dictionaries()
         self.fix_extras()
+        self._lowercase_in_library_marks()
         return self._schema
+
+    def _lowercase_in_library_marks(self):
+        """Hold every ``inLibrary`` value in lowercase, recording each value the file did not write in lowercase.
+
+        The value of ``inLibrary`` is a library name, which must be written in lowercase but loads in any case,
+        like the library name of the header. Elements, schema attributes and properties, and the rows of the
+        Sources, Prefixes and External annotations sections are all covered.
+        """
+        not_lowercase = set()
+        for section in self._schema._sections.values():
+            # Every entry, including the second of two with one name, which only all_entries holds.
+            for entry in section.all_entries:
+                value = entry.attributes.get(HedKey.InLibrary)
+                if isinstance(value, str) and value != value.lower():
+                    not_lowercase.add(value)
+                    entry.attributes[HedKey.InLibrary] = value.lower()
+        for key, df in (self._schema.extras or {}).items():
+            if df is None or df_constants.in_library not in df.columns:
+                continue
+            marks = df[df_constants.in_library].fillna("").astype(str)
+            if (marks != marks.str.lower()).any():
+                not_lowercase.update(mark for mark in marks if mark != mark.lower())
+                df = df.copy()
+                df[df_constants.in_library] = marks.str.lower()
+                self._schema.extras[key] = df
+        for value in sorted(not_lowercase):
+            record_load_issue(
+                self._schema,
+                SchemaAttributeErrors.SCHEMA_ATTRIBUTE_VALUE_INVALID,
+                f"The inLibrary value '{value}' is not in lowercase; it is read as '{value.lower()}'.",
+            )
 
     @abstractmethod
     def _open_file(self):
@@ -294,6 +337,86 @@ class SchemaLoader(ABC):
         df = df[priority_cols + other_cols + in_library_col]
         df = df.sort_values(by=priority_cols + other_cols)
         return df
+
+
+_EXTRA_SECTION_NAMES = {
+    df_constants.SOURCES_KEY: "Sources",
+    df_constants.PREFIXES_KEY: "Prefixes",
+    df_constants.EXTERNAL_ANNOTATION_KEY: "External annotations",
+}
+
+
+def record_repeated_extras_keys(schema, section_key, rows, merged=False):
+    """Record each key that one file gives two rows of the Sources, Prefixes or External annotations section.
+
+    A key (``source``; ``prefix``; ``prefix`` and ``id``) appears at most once in its section of a file, compared
+    without regard to case (``df_util.extras_key``). The file still loads with all of its rows; check_compliance
+    reports SCHEMA_DUPLICATE_NODE. A reader calls this with the rows exactly as the file wrote them, before
+    identical rows are combined. A row whose key is empty, such as a blank line of a TSV file, is not counted. In a
+    merged partnered library file the rows with ``inLibrary`` (the library's) and those without (the partner's)
+    are counted apart: a library row with the key of a partner row is a different error, SCHEMA_LIBRARY_INVALID.
+    In any other file all rows are counted together.
+
+    Parameters:
+        schema (HedSchema): The schema being loaded; its header attributes are already read.
+        section_key (str): The section's key in ``HedSchema.extras``.
+        rows (pd.DataFrame or None): The rows of the section as written in the file.
+        merged (bool): True if the file is in merged form.
+    """
+    key_columns = df_constants.UNIQUE_EXTRAS_KEYS.get(section_key)
+    if rows is None or rows.empty or key_columns is None:
+        return
+    rows = rows.rename(columns=df_constants.EXTRAS_CONVERSIONS)
+    rows = rows.loc[:, ~rows.columns.duplicated()]
+    if not set(key_columns) <= set(rows.columns):
+        return
+    apart = merged and schema.library and schema.with_standard and df_constants.in_library in rows.columns
+    marks = rows[df_constants.in_library].fillna("").astype(str) != "" if apart else [False] * len(rows)
+    counts = {}  # (marked, comparison key) -> [number of rows, key as first written]
+    for marked, key in zip(marks, rows[key_columns].fillna("").astype(str).itertuples(index=False), strict=True):
+        folded = df_util.extras_key(key)
+        if not any(folded):
+            continue
+        entry = counts.setdefault((bool(marked), folded), [0, list(key)])
+        entry[0] += 1
+    for count, written in counts.values():
+        if count > 1:
+            record_load_issue(
+                schema,
+                SchemaErrors.SCHEMA_DUPLICATE_NODE,
+                f"The key {written} appears in {count} rows of the {_EXTRA_SECTION_NAMES[section_key]} section; a key "
+                f"appears at most once in its section of a schema file, compared without regard to case.",
+            )
+
+
+def mark_unmerged_library_rows(schema, section_key, rows, library, mark_columns=()):
+    """Mark every row of an extra section of an unmerged library file as a row of that library.
+
+    Every row of an unmerged file is the library's, so the file writes no ``inLibrary`` on a row. A mark written
+    there is not compliant (SCHEMA_LIBRARY_INVALID), recorded for check_compliance; the file still loads, and the
+    mark is replaced by the library's name, as for schema elements.
+
+    Parameters:
+        schema (HedSchema): The schema being loaded.
+        section_key (str): The section's key in ``HedSchema.extras``.
+        rows (pd.DataFrame): The rows of the section as read; not changed.
+        library (str): The library's name.
+        mark_columns (Collection[str]): Other columns in which a reader keeps a mark written on a row.
+
+    Returns:
+        pd.DataFrame: The rows with one ``in_library`` column naming the library.
+    """
+    columns = [column for column in (df_constants.in_library, *mark_columns) if column in rows.columns]
+    if any((rows[column].fillna("").astype(str) != "").any() for column in columns):
+        record_load_issue(
+            schema,
+            HedExceptions.SCHEMA_LIBRARY_INVALID,
+            f"A row of the {_EXTRA_SECTION_NAMES[section_key]} section of unmerged library '{library}' has the "
+            f"inLibrary attribute; every row of an unmerged file is the library's and carries no inLibrary.",
+        )
+    rows = rows.drop(columns=columns)
+    rows[df_constants.in_library] = library
+    return rows
 
 
 def record_load_issue(schema, error_code, message, line_number=None, line=None):

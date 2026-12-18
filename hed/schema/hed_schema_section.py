@@ -1,6 +1,6 @@
 """Ordered collections of schema entries representing a single section of the HED vocabulary."""
 
-from hed.schema.hed_schema_constants import HedKey, HedKeyOld, HedSectionKey
+from hed.schema.hed_schema_constants import HedKey, HedKeyOld, HedSectionKey, code_spelling
 from hed.schema.hed_schema_entry import HedSchemaEntry, HedTagEntry, UnitClassEntry, UnitEntry
 
 entries_by_section = {
@@ -43,7 +43,8 @@ class HedSchemaSection:
       a given section.
 
     Attributes:
-        all_names (dict[str, HedSchemaEntry]): Map from lower-cased name to entry.
+        all_names (dict[str, HedSchemaEntry]): Map from name, as first written, to entry. In a case-insensitive
+            section, lookups and duplicate checks ignore case (specification 3.1.5).
         all_entries (list[HedSchemaEntry]): Entries in insertion order.
         valid_attributes (dict[str, HedSchemaEntry]): Attribute entries that are
             declared valid for this section.
@@ -57,10 +58,14 @@ class HedSchemaSection:
             case_sensitive (bool): If True, names are case-sensitive.
 
         """
-        # {lower_case_name: HedSchemaEntry}
+        # {name as written: HedSchemaEntry}
         self.all_names = {}
+        # {lookup key: HedSchemaEntry}; the key is the casefolded name in a case-insensitive section.
+        self._name_index = {}
         self._section_key = section_key
         self.case_sensitive = case_sensitive
+        # {name as stored: name as the file wrote it}, for the names given the code's spelling on loading.
+        self.file_spellings = {}
 
         # Points to the entries in attributes
         self.valid_attributes = {}
@@ -92,27 +97,34 @@ class HedSchemaSection:
         return self._duplicate_names
 
     def _create_tag_entry(self, name):
+        # A name the code knows is stored in the code's spelling, so that every later lookup of it, exact or
+        # not, finds it: case-insensitive names written in another case are the same name (specification 3.1.5).
+        if not self.case_sensitive:
+            stored = code_spelling(name, self._section_key)
+            if stored != name:
+                self.file_spellings[stored] = name
+            name = stored
         new_entry = self._section_entry(name, self)
         return new_entry
 
+    def _lookup_key(self, name):
+        return name if self.case_sensitive else name.casefold()
+
     def _check_if_duplicate(self, name_key, new_entry):
-        return_entry = new_entry
-        if name_key in self.all_names:
-            if name_key not in self._duplicate_names:
-                self._duplicate_names[name_key] = [self.all_names[name_key]]
-            self._duplicate_names[name_key].append(new_entry)
+        existing = self._name_index.get(self._lookup_key(name_key))
+        if existing is not None:
+            if existing.name not in self._duplicate_names:
+                self._duplicate_names[existing.name] = [existing]
+            self._duplicate_names[existing.name].append(new_entry)
         else:
             self.all_names[name_key] = new_entry
+            self._name_index[self._lookup_key(name_key)] = new_entry
 
-        return return_entry
+        return new_entry
 
     def _add_to_dict(self, name, new_entry):
         """Add a name to the dictionary for this section."""
-        name_key = name
-        if not self.case_sensitive:
-            name_key = name.casefold()
-
-        return_entry = self._check_if_duplicate(name_key, new_entry)
+        return_entry = self._check_if_duplicate(name, new_entry)
 
         self.all_entries.append(new_entry)
         return return_entry
@@ -162,9 +174,10 @@ class HedSchemaSection:
         return self.all_names.keys()
 
     def __getitem__(self, key):
-        if not self.case_sensitive:
-            key = key.casefold()
-        return self.all_names[key]
+        return self._name_index[self._lookup_key(key)]
+
+    def __contains__(self, key):
+        return self._lookup_key(key) in self._name_index
 
     def get(self, key):
         """Return the name associated with key.
@@ -191,6 +204,26 @@ class HedSchemaSection:
 
     def __bool__(self):
         return bool(self.all_names)
+
+    def _respell(self, spellings):
+        """Rename entries of a case-insensitive section to the spellings given for their names.
+
+        Parameters:
+            spellings (dict): Casefolded name -> spelling; an entry whose name is not in it keeps its name.
+        """
+        if self.case_sensitive or not spellings:
+            return
+        renamed = {}
+        for entry in self.all_entries:
+            spelling = spellings.get(entry.name.casefold())
+            if spelling is not None and spelling != entry.name:
+                renamed[entry.name] = spelling
+                entry.name = spelling
+        if not renamed:
+            return
+        self.all_names = {renamed.get(name, name): entry for name, entry in self.all_names.items()}
+        self._duplicate_names = {renamed.get(name, name): dups for name, dups in self._duplicate_names.items()}
+        self._attribute_cache = {}
 
     def _finalize_section(self, hed_schema):
         for entry in self.all_entries:
@@ -223,7 +256,7 @@ class HedSchemaUnitClassSection(HedSchemaSection):
             and HedKey.InLibrary in new_entry.attributes
             and not new_entry.description
         ):
-            return self.all_names[name_key]
+            return self[name_key]
         return super()._check_if_duplicate(name_key, new_entry)
 
 
@@ -272,6 +305,8 @@ class HedSchemaTagSection(HedSchemaSection):
         return new_entry
 
     def _check_if_duplicate(self, name, new_entry):
+        if not self.case_sensitive:
+            name = name.casefold()
         name_key, tag_forms = self._get_tag_forms(name)
         if name_key in self:
             if name_key not in self._duplicate_names:
@@ -327,7 +362,8 @@ class HedSchemaTagSection(HedSchemaSection):
             self.inheritable_attributes = [
                 name
                 for name, value in attribute_section.items()
-                if not value.has_attribute(HedKey.AnnotationProperty) and name != HedKey.InLibrary
+                # Schema attribute names are case-insensitive (specification 3.1.5).
+                if not value.has_attribute(HedKey.AnnotationProperty) and name.casefold() != HedKey.InLibrary.casefold()
             ]
         else:
             self.inheritable_attributes = [

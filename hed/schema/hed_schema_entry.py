@@ -6,7 +6,7 @@ import itertools
 import math
 from typing import Any
 
-from hed.schema.hed_schema_constants import ANY_UNITS_CLASS, HedKey, HedSectionKey
+from hed.schema.hed_schema_constants import ANY_UNITS_CLASS, HedKey, HedSectionKey, code_spelling, is_code_spelling
 from hed.schema.unit_plurals import unit_name_forms
 
 
@@ -70,7 +70,8 @@ class HedSchemaEntry:
 
         """
         self.name = name
-        # key: property/attribute name, value = property value. Will often be a bool
+        # key: property/attribute name, value = property value. Will often be a bool. A name the code knows is
+        # stored in the code's spelling, any other in the spelling of its definition (specification 3.1.5).
         self.attributes = {}
         self.description = None
         self._section = section
@@ -86,6 +87,7 @@ class HedSchemaEntry:
             schema (HedSchema): The schema that holds the rules.
 
         """
+        self._use_defined_attribute_names(schema)
         # Clear out any known attributes from the unknown section
         to_remove = []
         if self._unknown_attributes:
@@ -95,6 +97,55 @@ class HedSchemaEntry:
 
             for item in to_remove:
                 self._unknown_attributes.pop(item)
+
+    def _use_defined_attribute_names(self, schema):
+        """Rename each attribute written in another case than its definition to the defined name.
+
+        Schema attribute and schema property names are case-insensitive (specification 3.1.5), so `TakesValue`
+        on a placeholder is the attribute `takesValue`. An attribute that matches no definition keeps its name and
+        stays unknown.
+
+        Parameters:
+            schema (HedSchema): The schema that defines the attributes and properties.
+        """
+        if not self.attributes:
+            return
+        valid = self._section.valid_attributes
+        # The attributes of a schema attribute are schema properties; every other entry carries schema attributes.
+        if self._section.section_key == HedSectionKey.Attributes:
+            defining = (HedSectionKey.Properties, HedSectionKey.Attributes)
+        else:
+            defining = (HedSectionKey.Attributes, HedSectionKey.Properties)
+        renamed = {}
+        for name, value in self.attributes.items():
+            if name not in valid:
+                defined = None
+                for key in defining:
+                    defined = schema[key].get(name)
+                    if defined is not None:
+                        break
+                if defined is not None and defined.name != name:
+                    if self._unknown_attributes and name in self._unknown_attributes:
+                        self._unknown_attributes[defined.name] = self._unknown_attributes.pop(name)
+                    name = defined.name
+            existing = renamed.get(name)
+            if isinstance(existing, str) and isinstance(value, str):
+                # The same attribute written in two cases: both values are kept.
+                value = f"{existing},{value}"
+            renamed[name] = value
+        self.attributes = renamed
+
+    @staticmethod
+    def _stored_name(attributes, attribute):
+        """Return the key under which ``attributes`` stores ``attribute``, matched without regard to case.
+
+        Known names are stored in the code's spelling, so a lookup in that spelling is exact. Any other name may
+        be asked for in any case (specification 3.1.5).
+        """
+        if attribute in attributes or not isinstance(attribute, str) or is_code_spelling(attribute):
+            return attribute
+        folded = attribute.casefold()
+        return next((name for name in attributes if name.casefold() == folded), attribute)
 
     def has_attribute(self, attribute, return_value=False) -> bool | Any:
         """Checks for the existence of an attribute in this entry.
@@ -111,6 +162,7 @@ class HedSchemaEntry:
         Notes:
             - The existence of an attribute does not guarantee its validity.
         """
+        attribute = self._stored_name(self.attributes, attribute)
         if return_value:
             return self.attributes.get(attribute, None)
         else:
@@ -145,6 +197,10 @@ class HedSchemaEntry:
         """
         if not attribute_value:
             return
+
+        # Attribute and property names are case-insensitive (specification 3.1.5): a name the code knows is stored
+        # in the code's spelling, whatever case the file wrote it in. HedKey holds both kinds of name.
+        attribute = code_spelling(attribute, HedSectionKey.Attributes)
 
         # todo: remove this patch and redo the code
         # This check doesn't need to be done if the schema is valid.
@@ -484,7 +540,7 @@ class HedTagEntry(HedSchemaEntry):
         Notes:
             - The existence of an attribute does not guarantee its validity.
         """
-        val = self.inherited_attributes.get(attribute)
+        val = self.inherited_attributes.get(self._stored_name(self.inherited_attributes, attribute))
         if not return_value:
             val = val is not None
         return val
@@ -513,8 +569,10 @@ class HedTagEntry(HedSchemaEntry):
         while iter_entry is not None:
             if iter_entry.takes_value_child_entry and not past_value_nodes:
                 break
-            if attribute in iter_entry.attributes:
-                attribute_values.append(iter_entry.attributes[attribute])
+            # An ancestor finalized after this entry may still hold the attribute in the case its file wrote.
+            stored = HedSchemaEntry._stored_name(iter_entry.attributes, attribute)
+            if stored in iter_entry.attributes:
+                attribute_values.append(iter_entry.attributes[stored])
             iter_entry = iter_entry._parent_tag
 
         return attribute_values
@@ -580,23 +638,49 @@ class HedTagEntry(HedSchemaEntry):
         parent_name, _, child_name = self.name.rpartition("/")
         return parent_name
 
+    def _use_defined_class_names(self, schema):
+        """Write the unitClass and valueClass values in the spelling of the classes they name.
+
+        Unit class and value class names are case-insensitive (specification 3.1.5), so unitClass=TimeUnits names
+        the class defined as timeUnits; the value is stored as timeUnits. A name that matches no class is kept.
+
+        Parameters:
+            schema (HedSchema): The schema that defines the classes.
+        """
+        for attribute_key, section_key in (
+            (HedKey.UnitClass, HedSectionKey.UnitClasses),
+            (HedKey.ValueClass, HedSectionKey.ValueClasses),
+        ):
+            value = self.attributes.get(attribute_key)
+            if not isinstance(value, str):
+                continue
+            names = []
+            for name in value.split(","):
+                entry = schema._get_tag_entry(name, section_key)
+                names.append(entry.name if entry else name)
+            self.attributes[attribute_key] = ",".join(names)
+
     def _finalize_classes(self, schema, attribute_key, section_key):
         result = {}
         if attribute_key in self.attributes:
             for attribute_name in self.attributes[attribute_key].split(","):
                 entry = schema._get_tag_entry(attribute_name, section_key)
                 if entry:
-                    result[attribute_name] = entry
+                    # Keyed by the defined name: unit class and value class names are case-insensitive
+                    # (specification 3.1.5), so unitClass=TimeUnits names timeUnits.
+                    result[entry.name] = entry
         return result
 
     def _finalize_takes_value_tag(self, schema):
         if self.name.endswith("/#"):
             self.unit_classes = self._finalize_classes(schema, HedKey.UnitClass, HedSectionKey.UnitClasses)
-            if ANY_UNITS_CLASS in self.unit_classes:
+            # Unit class names are case-insensitive (specification 3.1.5), so anyUnits may be defined as AnyUnits.
+            any_units = ANY_UNITS_CLASS.casefold()
+            if any(name.casefold() == any_units for name in self.unit_classes):
                 # unitClass=anyUnits (specification 4.0.0): the placeholder accepts a unit from every unit class
                 # of the schema, so it resolves units against all of them. The attribute itself is unchanged.
                 self.unit_classes = {
-                    name: entry for name, entry in schema.unit_classes.items() if name != ANY_UNITS_CLASS
+                    name: entry for name, entry in schema.unit_classes.items() if name.casefold() != any_units
                 }
             self.value_classes = self._finalize_classes(schema, HedKey.ValueClass, HedSectionKey.ValueClasses)
 
@@ -628,5 +712,6 @@ class HedTagEntry(HedSchemaEntry):
         self.takes_value_child_entry = schema._get_tag_entry(self.name + "/#")
         self.tag_terms = tuple(self.long_tag_name.casefold().split("/"))
 
+        self._use_defined_class_names(schema)
         self._finalize_inherited_attributes()
         self._finalize_takes_value_tag(schema)

@@ -146,6 +146,9 @@ class SidecarErrors:
 class SchemaErrors:
     SCHEMA_DUPLICATE_NODE = "SCHEMA_DUPLICATE_NODE"
     SCHEMA_DUPLICATE_FROM_LIBRARY = "SCHEMA_LIBRARY_INVALID"
+    # A # placeholder that is not the only child of its parent, or that has children (specification 3.1.4.3).
+    SCHEMA_PLACEHOLDER_INVALID = "SCHEMA_PLACEHOLDER_INVALID"
+    # Reported as SCHEMA_PLACEHOLDER_INVALID (reasons a and b).
     SCHEMA_INVALID_SIBLING = "SCHEMA_INVALID_SIBLING"
     SCHEMA_INVALID_CHILD = "SCHEMA_INVALID_CHILD"
     # Reported as SCHEMA_DUPLICATE_NODE: a unit derivable as modifier + another unit of its class (HED 8.5.0+)
@@ -160,6 +163,10 @@ class SchemaErrors:
     SCHEMA_LIBRARY_EXTRAS_DUPLICATE = "SCHEMA_LIBRARY_EXTRAS_DUPLICATE"
     # Reported as SCHEMA_LIBRARY_INVALID (reason c): a partnered library whose withStandard is earlier than 8.2.0.
     SCHEMA_LIBRARY_PARTNER_TOO_OLD = "SCHEMA_LIBRARY_PARTNER_TOO_OLD"
+    # Reported as SCHEMA_LIBRARY_INVALID (reason o): unmerged is true in a library header without withStandard.
+    SCHEMA_LIBRARY_UNMERGED_WITHOUT_PARTNER = "SCHEMA_LIBRARY_UNMERGED_WITHOUT_PARTNER"
+    # Reported as SCHEMA_HEADER_INVALID (reason c): unmerged is true in a standard schema header.
+    SCHEMA_STANDARD_UNMERGED = "SCHEMA_STANDARD_UNMERGED"
     # Reported as SCHEMA_LIBRARY_INVALID (reasons m and n): a library tag with a reserved name, and a library node
     # placed under a reserved tag.
     SCHEMA_LIBRARY_RESERVED_NAME = "SCHEMA_LIBRARY_RESERVED_NAME"

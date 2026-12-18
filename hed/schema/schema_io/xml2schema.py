@@ -10,8 +10,12 @@ from defusedxml import ElementTree
 
 from hed.errors.exceptions import HedExceptions, HedFileError
 from hed.schema.hed_schema_constants import NO_LOC_ATTRIB, NS_ATTRIB, HedKey, HedSectionKey
-from hed.schema.schema_io import df_constants, df_util, xml_constants
-from hed.schema.schema_io.base2schema import SchemaLoader
+from hed.schema.schema_io import df_constants, df_util, text_util, xml_constants
+from hed.schema.schema_io.base2schema import (
+    SchemaLoader,
+    mark_unmerged_library_rows,
+    record_repeated_extras_keys,
+)
 
 
 class SchemaLoaderXML(SchemaLoader):
@@ -125,7 +129,8 @@ class SchemaLoaderXML(SchemaLoader):
         """
         for attr_el in element.findall(xml_constants.ATTRIBUTE_ELEMENT):
             name_el = attr_el.find(xml_constants.NAME_ELEMENT)
-            if name_el is not None and name_el.text == xml_constants.IN_LIBRARY_ELEMENT:
+            # Schema attribute names are case-insensitive (specification 3.1.5).
+            if name_el is not None and (name_el.text or "").casefold() == xml_constants.IN_LIBRARY_ELEMENT.casefold():
                 val_el = attr_el.find(xml_constants.VALUE_ELEMENT)
                 return val_el.text if val_el is not None and val_el.text else ""
         return ""
@@ -155,9 +160,10 @@ class SchemaLoaderXML(SchemaLoader):
 
         # For unmerged loading, all entries are library-specific – mark them all
         if self.library and not library_df.empty and not self._loading_merged:
-            library_df[df_constants.in_library] = self.library
+            library_df = mark_unmerged_library_rows(self._schema, df_constants.SOURCES_KEY, library_df, self.library)
 
         # Merge with existing schema extras if present (from withStandard base schema)
+        record_repeated_extras_keys(self._schema, df_constants.SOURCES_KEY, library_df, merged=self._loading_merged)
         standard_df = self._schema.extras.get(df_constants.SOURCES_KEY, None)
         self._schema.extras[df_constants.SOURCES_KEY] = df_util.merge_extras_dataframes(library_df, standard_df)
 
@@ -186,9 +192,10 @@ class SchemaLoaderXML(SchemaLoader):
 
         # For unmerged loading, all entries are library-specific – mark them all
         if self.library and not library_df.empty and not self._loading_merged:
-            library_df[df_constants.in_library] = self.library
+            library_df = mark_unmerged_library_rows(self._schema, df_constants.PREFIXES_KEY, library_df, self.library)
 
         # Merge with existing schema extras if present (from withStandard base schema)
+        record_repeated_extras_keys(self._schema, df_constants.PREFIXES_KEY, library_df, merged=self._loading_merged)
         standard_df = self._schema.extras.get(df_constants.PREFIXES_KEY, None)
         self._schema.extras[df_constants.PREFIXES_KEY] = df_util.merge_extras_dataframes(library_df, standard_df)
 
@@ -219,9 +226,14 @@ class SchemaLoaderXML(SchemaLoader):
 
         # For unmerged loading, all entries are library-specific – mark them all
         if self.library and not library_df.empty and not self._loading_merged:
-            library_df[df_constants.in_library] = self.library
+            library_df = mark_unmerged_library_rows(
+                self._schema, df_constants.EXTERNAL_ANNOTATION_KEY, library_df, self.library
+            )
 
         # Merge with existing schema extras if present (from withStandard base schema)
+        record_repeated_extras_keys(
+            self._schema, df_constants.EXTERNAL_ANNOTATION_KEY, library_df, merged=self._loading_merged
+        )
         standard_df = self._schema.extras.get(df_constants.EXTERNAL_ANNOTATION_KEY, None)
         self._schema.extras[df_constants.EXTERNAL_ANNOTATION_KEY] = df_util.merge_extras_dataframes(
             library_df, standard_df
@@ -331,6 +343,8 @@ class SchemaLoaderXML(SchemaLoader):
         if attribute_desc:
             tag_entry.description = attribute_desc
 
+        # An element may hold several <attribute> elements with one name; their values are combined.
+        attributes = {}
         for attribute_element in node_element:
             if attribute_element.tag != xml_constants.ATTRIBUTE_PROPERTY_ELEMENTS[key_class]:
                 continue
@@ -340,6 +354,8 @@ class SchemaLoaderXML(SchemaLoader):
             # Todo: do we need to validate this here?
             if not attribute_value:
                 attribute_value = True
+            text_util.add_attribute_value(attributes, attribute_name, attribute_value)
+        for attribute_name, attribute_value in attributes.items():
             tag_entry._set_attribute_value(attribute_name, attribute_value)
 
         return tag_entry
