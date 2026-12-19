@@ -107,9 +107,9 @@ class TestHedSchema(unittest.TestCase):
 
     def test_schema_compliance(self):
         warnings = self.hed_schema_group.check_compliance(True)
-        # The comma is allowed in the prologue and epilogue from specification 4.0.0 (issue #1505), which removes
-        # four issues per schema from this fixture. Angle is not a # placeholder, so the only-child rule of
-        # specification 3.1.4.3 no longer reports it; that removes two issues per schema.
+        # The comma is allowed in the prologue and epilogue (issue #1505), which removes
+        # four issues per schema from this fixture. Angle is not a # placeholder, so the placeholder
+        # only-child rule no longer reports it; that removes two issues per schema.
         self.assertEqual(len(warnings), 12)
 
     def test_bad_prefixes(self):

@@ -3,7 +3,7 @@
 Tag, unit class, value class, schema attribute and schema property names are case-insensitive. A name written
 with different capitalization in two schemas of a namespace group names one element, and the
 merged result keeps the spelling of the first schema listed. The unmerged header attribute
-is a case-insensitive boolean (specification 3.1.2.2).
+is a case-insensitive boolean.
 """
 
 import json
@@ -462,8 +462,9 @@ class TestNameCase(unittest.TestCase):
     # The unmerged header attribute
 
     def test_standard_names_respelled_in_a_merged_copy_take_the_partner_spelling(self):
-        # Spec 3.1.1.2: the elements of a merged file's copy of the partner have the partner's spelling; a copy that
-        # writes one otherwise loads and is reported (SCHEMA_LIBRARY_INVALID p), except a property (reason k's area).
+        # The elements of a merged file's copy of the partner have the partner's spelling; a copy that
+        # writes one otherwise loads and is reported (SCHEMA_LIBRARY_INVALID), except a property, which
+        # the Properties check covers.
         for name, section, reported in (
             ("timeUnits", HedSectionKey.UnitClasses, True),
             ("takesValue", HedSectionKey.Attributes, True),

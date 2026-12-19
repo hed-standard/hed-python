@@ -71,7 +71,7 @@ class HedSchemaEntry:
         """
         self.name = name
         # key: property/attribute name, value = property value. Will often be a bool. A name the code knows is
-        # stored in the code's spelling, any other in the spelling of its definition (specification 3.1.5).
+        # stored in the code's spelling, any other in the spelling of its definition.
         self.attributes = {}
         self.description = None
         self._section = section
@@ -101,7 +101,7 @@ class HedSchemaEntry:
     def _use_defined_attribute_names(self, schema):
         """Rename each attribute written in another case than its definition to the defined name.
 
-        Schema attribute and schema property names are case-insensitive (specification 3.1.5), so `TakesValue`
+        Schema attribute and schema property names are case-insensitive, so `TakesValue`
         on a placeholder is the attribute `takesValue`. An attribute that matches no definition keeps its name and
         stays unknown.
 
@@ -140,7 +140,7 @@ class HedSchemaEntry:
         """Return the key under which ``attributes`` stores ``attribute``, matched without regard to case.
 
         Known names are stored in the code's spelling, so a lookup in that spelling is exact. Any other name may
-        be asked for in any case (specification 3.1.5).
+        be asked for in any case.
         """
         if attribute in attributes or not isinstance(attribute, str) or is_code_spelling(attribute):
             return attribute
@@ -198,7 +198,7 @@ class HedSchemaEntry:
         if not attribute_value:
             return
 
-        # Attribute and property names are case-insensitive (specification 3.1.5): a name the code knows is stored
+        # Attribute and property names are case-insensitive: a name the code knows is stored
         # in the code's spelling, whatever case the file wrote it in. HedKey holds both kinds of name.
         attribute = code_spelling(attribute, HedSectionKey.Attributes)
 
@@ -347,7 +347,7 @@ class UnitEntry(HedSchemaEntry):
         derivative_units (dict[str, float]): Map from every accepted surface
             form to its numeric conversion factor relative to the SI base unit.
         derivative_modifiers (dict[str, tuple[HedSchemaEntry, ...]]): Map from every accepted surface form
-            to the unit modifier entries it uses (empty for an unmodified form), for ELEMENT_DEPRECATED b.
+            to the unit modifier entries it uses (empty for an unmodified form), for ELEMENT_DEPRECATED.
         unit_class_entry (UnitClassEntry): The parent unit class.
     """
 
@@ -367,7 +367,7 @@ class UnitEntry(HedSchemaEntry):
         Notes:
             Unit strings are case-sensitive, so every key is built from the name exactly as listed.
             A unit name takes the one plural that the specification's plurals file lists for it, if any;
-            unit symbols never take one (specification 3.1.4.4 and A.8). A compound SI unit (one whose name
+            unit symbols never take one. A compound SI unit (one whose name
             contains ``-per-`` or ``^``, such as ``m-per-s^2``) is expanded component-wise: each
             component may carry one SI modifier, so ``cm-per-us`` and ``mm^3`` are accepted while
             ``kmm-per-s`` is not. Every other unit accepts one modifier in front of the whole name.
@@ -546,8 +546,8 @@ class HedTagEntry(HedSchemaEntry):
         return val
 
     # Inherited tag attributes that pass through a node with a # child, so that a value tag (Grp-valued/abc) and
-    # the node it is written with have them as any other descendant does (specification 3.2.7.2). Not
-    # extensionAllowed: a # and its direct parent cannot be extended (specification 3.2.5).
+    # the node it is written with have them as any other descendant does. Not
+    # extensionAllowed: a # and its direct parent cannot be extended.
     _INHERITED_PAST_VALUE_NODES = frozenset(
         {
             HedKey.TagGroup,
@@ -641,7 +641,7 @@ class HedTagEntry(HedSchemaEntry):
     def _use_defined_class_names(self, schema):
         """Write the unitClass and valueClass values in the spelling of the classes they name.
 
-        Unit class and value class names are case-insensitive (specification 3.1.5), so unitClass=TimeUnits names
+        Unit class and value class names are case-insensitive, so unitClass=TimeUnits names
         the class defined as timeUnits; the value is stored as timeUnits. A name that matches no class is kept.
 
         Parameters:
@@ -666,18 +666,18 @@ class HedTagEntry(HedSchemaEntry):
             for attribute_name in self.attributes[attribute_key].split(","):
                 entry = schema._get_tag_entry(attribute_name, section_key)
                 if entry:
-                    # Keyed by the defined name: unit class and value class names are case-insensitive
-                    # (specification 3.1.5), so unitClass=TimeUnits names timeUnits.
+                    # Keyed by the defined name: unit class and value class names are case-insensitive,
+                    # so unitClass=TimeUnits names timeUnits.
                     result[entry.name] = entry
         return result
 
     def _finalize_takes_value_tag(self, schema):
         if self.name.endswith("/#"):
             self.unit_classes = self._finalize_classes(schema, HedKey.UnitClass, HedSectionKey.UnitClasses)
-            # Unit class names are case-insensitive (specification 3.1.5), so anyUnits may be defined as AnyUnits.
+            # Unit class names are case-insensitive, so anyUnits may be defined as AnyUnits.
             any_units = ANY_UNITS_CLASS.casefold()
             if any(name.casefold() == any_units for name in self.unit_classes):
-                # unitClass=anyUnits (specification 4.0.0): the placeholder accepts a unit from every unit class
+                # unitClass=anyUnits: the placeholder accepts a unit from every unit class
                 # of the schema, so it resolves units against all of them. The attribute itself is unchanged.
                 self.unit_classes = {
                     name: entry for name, entry in schema.unit_classes.items() if name.casefold() != any_units

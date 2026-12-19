@@ -179,7 +179,7 @@ class TestSchemaUtilityFunctions(TestHedBase):
         self.assertEqual(None, tag5.value_as_default_unit())
 
     def test_value_as_default_unit_no_conversion_factor(self):
-        # month and year are the factor-less units of timeUnits in 8.4.0 (spec item 1: no factor, no conversion).
+        # month and year are the factor-less units of timeUnits in 8.4.0: no factor, no conversion.
         self.assertIsNone(HedTag("Duration/3 month", hed_schema=self.hed_schema).value_as_default_unit())
         self.assertIsNone(HedTag("Duration/1 year", hed_schema=self.hed_schema).value_as_default_unit())
         self.assertAlmostEqual(180, HedTag("Duration/3 minutes", hed_schema=self.hed_schema).value_as_default_unit())
@@ -334,7 +334,7 @@ class TestSchemaUtilityFunctions(TestHedBase):
 
     def test_compound_unit_conversion_factors(self):
         # A compound SI unit takes one modifier per component; the exponent applies to the prefixed component
-        # and denominator exponents are negative (spec item 4). Exact values here use only modifiers whose
+        # and denominator exponents are negative. Exact values here use only modifiers whose
         # factor 8.4.0 spells exactly (k, c, m); mega and up, micro and down are written 10e6 / 10e-6 there.
         self.assertAlmostEqual(3000.0, HedTag("Speed/3 km-per-s", hed_schema=self.hed_schema).value_as_default_unit())
         self.assertAlmostEqual(3000.0, HedTag("Speed/3 m-per-ms", hed_schema=self.hed_schema).value_as_default_unit())

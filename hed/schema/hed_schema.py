@@ -56,10 +56,10 @@ class HedSchema(HedSchemaBase):
         self.source_format = None  # The type of file this was loaded from(MEDIAWIKI, XML, or JSON - None if mixed)
         # The libraries of this schema whose source file had the unmerged header attribute. A loaded unmerged
         # file is combined with its partner, and its header then reads as merged; the rules that depend on the
-        # file form (specification Appendix B SCHEMA_LIBRARY_INVALID j and l) read this instead.
+        # file form (SCHEMA_LIBRARY_INVALID) read this instead.
         self._unmerged_libraries = frozenset()
-        # Set by loading (schema_merge.merge_group), for the duplicate-row rule (Appendix B SCHEMA_LIBRARY_INVALID
-        # h, issue #1504) and the unmerged save. The rows of each unmerged library file, recorded before they are
+        # Set by loading (schema_merge.merge_group), for the duplicate-row rule (SCHEMA_LIBRARY_INVALID,
+        # issue #1504) and the unmerged save. The rows of each unmerged library file, recorded before they are
         # combined with other rows, since combining keeps one copy of a row and may drop the library's marker.
         self._unmerged_extras_keys = {}
         # The partner's row keys, or a function returning the partner this load used (through xml_folder when
@@ -72,12 +72,12 @@ class HedSchema(HedSchemaBase):
         self._merged_rows_with_partner_keys = {}
         # The required sections absent from the source file, in file order (``"epilogue"``, ``"units"``, ...).
         # A loader records an absent section here and loads it as empty; check_compliance reports each one as
-        # SCHEMA_SECTION_MISSING (specification 3.1.4.10, Appendix B SCHEMA_SECTION_MISSING a, issue #1466).
+        # SCHEMA_SECTION_MISSING (issue #1466).
         # Not saved and not compared by __eq__. Only the JSON loader records absences; the MediaWiki and XML
         # loaders raise for a missing core section.
         self.missing_sections = []
         # Single-schema errors a loader met and loaded past, as issue dicts. Loading assumes a schema is compliant
-        # and loads it even if it is not (specification 3.1.2.4); check_compliance reports these. Not saved and
+        # and loads it even if it is not; check_compliance reports these. Not saved and
         # not compared by __eq__.
         self.load_issues = []
 
@@ -185,7 +185,7 @@ class HedSchema(HedSchemaBase):
     def merged(self) -> bool:
         """Returns if this schema was loaded from a merged file.
 
-        The unmerged header attribute is a boolean whose value is case-insensitive (specification 3.1.2.2):
+        The unmerged header attribute is a boolean whose value is case-insensitive:
         only ``true`` in any capitalization marks an unmerged file, so ``unmerged="false"`` is a merged one.
 
         Returns:
@@ -312,7 +312,7 @@ class HedSchema(HedSchemaBase):
         return self
 
     def _same_namespace(self, namespace) -> bool:
-        """Return True if namespace names this schema's namespace; names are case-insensitive (specification 3.1.1)."""
+        """Return True if namespace names this schema's namespace; names are case-insensitive."""
         return isinstance(namespace, str) and namespace.casefold() == self._namespace.casefold()
 
     @property
@@ -488,7 +488,7 @@ class HedSchema(HedSchemaBase):
         if schema_namespace and schema_namespace[-1] != ":":
             schema_namespace += ":"
 
-        # A namespace name is one or more ASCII letters (specification 3.1.1, SCHEMA_LOAD_FAILED h; issue #1522).
+        # A namespace name is one or more ASCII letters (SCHEMA_LOAD_FAILED; issue #1522).
         if schema_namespace and not re.fullmatch(r"[A-Za-z]+", schema_namespace[:-1]):
             raise HedFileError(
                 HedExceptions.SCHEMA_LOAD_FAILED,
@@ -605,8 +605,8 @@ class HedSchema(HedSchemaBase):
         """
         if not self._same_namespace(schema_namespace):
             if schema_namespace and not schema_namespace[:-1].isalpha():
-                # A prefix with invalid characters has no schema; report the characters, once (Appendix B,
-                # TAG_NAMESPACE_PREFIX_INVALID a).
+                # A prefix with invalid characters has no schema; report the characters, once
+                # (TAG_NAMESPACE_PREFIX_INVALID).
                 validation_issues = ErrorHandler.format_error(
                     ValidationErrors.TAG_NAMESPACE_PREFIX_INVALID, tag=tag, tag_namespace=schema_namespace
                 )
@@ -803,7 +803,7 @@ class HedSchema(HedSchemaBase):
         dictionaries = {}
         # Add main sections
         # Unit class, value class, schema attribute and schema property names are case-insensitive; unit and unit
-        # modifier names are case-sensitive (specification 3.1.5).
+        # modifier names are case-sensitive.
         dictionaries[HedSectionKey.Properties] = HedSchemaSection(HedSectionKey.Properties, case_sensitive=False)
         dictionaries[HedSectionKey.Attributes] = HedSchemaSection(HedSectionKey.Attributes, case_sensitive=False)
         dictionaries[HedSectionKey.UnitModifiers] = HedSchemaSection(HedSectionKey.UnitModifiers)
@@ -862,10 +862,10 @@ class HedSchema(HedSchemaBase):
         """
         element_prop_key = HedKey.ElementDomain if self.schema_83_props else HedKeyOld.ElementProperty
 
-        # A schema property carries no schema attribute other than hedId (specification 3.1.4.8), so any other
+        # A schema property carries no schema attribute other than hedId, so any other
         # attribute on a property is unknown and reported as SCHEMA_ATTRIBUTE_INVALID. inLibrary is the mark a
         # merged file, or the loader of an unmerged one, puts on a library's own rows; a library property is
-        # reported by the library rules (SCHEMA_LIBRARY_INVALID j and k), not a second time here.
+        # reported by the library rules (SCHEMA_LIBRARY_INVALID), not a second time here.
         if key_class == HedSectionKey.Properties:
             attributes = self._sections[HedSectionKey.Attributes]
             allowed = {name: attributes.get(name) for name in (HedKey.HedID, HedKey.InLibrary)}

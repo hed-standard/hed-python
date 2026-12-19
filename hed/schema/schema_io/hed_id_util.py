@@ -80,7 +80,7 @@ def _get_retired_ids(schema_name):
     (for example "HED_0011644"). A retired id is never assigned again, so callers that hand out new
     ids subtract this set from the free range. Existing spreadsheets may still carry a retired id for
     an element that has since been removed. Schema compliance reports an entry that carries a retired id
-    (SCHEMA_HED_ID_INVALID e) from the version that retired it; see HedIDValidator.
+    (SCHEMA_HED_ID_INVALID) from the version that retired it; see HedIDValidator.
 
     Parameters:
         schema_name(str): The known schema name with an assigned id range.

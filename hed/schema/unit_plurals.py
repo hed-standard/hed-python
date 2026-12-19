@@ -1,10 +1,10 @@
-"""The plurals of HED unit names, loaded from the specification's own file (specification 3.1.4.4 and A.8).
+"""The plurals of HED unit names, loaded from the specification's own file.
 
 ``hed/validator/data/unit_plurals.json`` is a verbatim copy of ``unit_plurals.json`` as published by
 hed-specification (``docs/source/_static/unit_plurals.json``). No plural is derived by a rule: a unit name that is
 not a key of the file has no plural, a unit symbol never takes one, and a value equal to its key (``hertz``) is the
 name's own plural. Update the copy; never edit it. The loader refuses a file whose file version major number it
-does not support (specification Appendix A.6.1).
+does not support.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ def unit_name_forms(unit_name) -> set[str]:
     """Return a unit name and, if the plurals file lists one, its plural.
 
     Call this only for a unit of the schema in use that has no ``unitSymbol`` attribute; a unit symbol is written
-    exactly as listed (specification A.8.1).
+    exactly as listed.
 
     Parameters:
         unit_name (str): The unit name exactly as the schema lists it (``Volt`` and ``volt`` differ).

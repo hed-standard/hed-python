@@ -1,12 +1,12 @@
 """Schema files with missing parts or unknown header attributes.
 
 - A TSV schema with a missing file of its layout, or a last row cut short, fails to load (issue #1513;
-  specification Appendix A.5.1, Appendix B SCHEMA_LOAD_FAILED f). Standard schema 8.3.0 and its partnered libraries
-  have no Sources, Prefixes, or AnnotationPropertyExternal files (Appendix B.3).
+  SCHEMA_LOAD_FAILED). Standard schema 8.3.0 and its partnered libraries
+  have no Sources, Prefixes, or AnnotationPropertyExternal files.
 - A JSON schema with an absent section loads it as empty, records it in ``missing_sections``, and fails
-  compliance with SCHEMA_SECTION_MISSING (issue #1466; specification 3.1.4.10, Appendix A.4.1).
+  compliance with SCHEMA_SECTION_MISSING (issue #1466).
 - An unrecognized header attribute loads, is written back by every writer, and fails compliance with
-  SCHEMA_HEADER_INVALID (issue #1510; specification 3.1.4.1, Appendix B SCHEMA_HEADER_INVALID b).
+  SCHEMA_HEADER_INVALID (issue #1510).
 """
 
 import json
@@ -204,7 +204,7 @@ class TestUnknownHeaderAttribute(unittest.TestCase):
 
     def test_malformed_header_loads_unless_it_hides_the_identity(self):
         # A header problem that leaves version, library and withStandard readable is a single-schema error:
-        # the schema loads and check_compliance reports it (spec 3.1.2.4). No version stops the load.
+        # the schema loads and check_compliance reports it. No version stops the load.
         wiki = self.schema.get_as_mediawiki_string()
         header = wiki.split("\n", 1)[0]
         for bad_header, code in (
@@ -225,7 +225,7 @@ class TestUnknownHeaderAttribute(unittest.TestCase):
 
 
 class TestSingleSchemaErrorsLoad(unittest.TestCase):
-    """Loading assumes a schema is compliant and loads it even if it is not (specification 3.1.2.4).
+    """Loading assumes a schema is compliant and loads it even if it is not.
 
     Each case is a single-schema error that the loader records and loads past; check_compliance reports it.
     """

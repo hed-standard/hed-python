@@ -122,8 +122,7 @@ class IndividualHedTagsShort(TestHed):
             "notRequiredNumber": "Age/0.5",
             "notRequiredScientific": "Age/5.2e-1",
             # Clock-face takes no value before 8.3.0 (this score library is partnered with 8.2.0), so 08:30 is an
-            # extension term with no letter (specification 3.2.5 rule 6) and a colon, which is not a name character
-            # (rule 2).
+            # extension term with no letter and a colon, which is not a name character.
             "timeValue": "Clock-face/08:30",
             "invalidTimeValue": "Clock-face/8:30",
         }
@@ -353,7 +352,7 @@ class IndividualHedTagsShort(TestHed):
         self.validator_semantic(test_strings, expected_results, expected_issues, False)
 
     def test_extension_term_without_letter(self):
-        # Specification 3.2.5 rule 6: an extension term must contain at least one letter.
+        # An extension term must contain at least one letter.
         test_strings = {
             "digitsOnly": "Item/Blech/3",
             "digitsAndHyphen": "Item/1-2",
@@ -385,8 +384,8 @@ class IndividualHedTagsShort(TestHed):
         self.validator_semantic(test_strings, expected_results, expected_issues, False)
 
     def test_extension_characters_outside_name(self):
-        # Specification 3.2.5 rule 2: an extension term contains only name characters; any other character is
-        # TAG_EXTENSION_INVALID (Appendix B, reason b), reported at the character (hed-python issue #1471).
+        # An extension term contains only name characters; any other character is
+        # TAG_EXTENSION_INVALID, reported at the character (hed-python issue #1471).
         test_strings = {
             "period": "Item/my.ext",
             "plus": "Item/a+b",
@@ -1314,7 +1313,7 @@ class TestReleased850Units(unittest.TestCase):
 
 
 class TestSlashesAndBlanksInValues(unittest.TestCase):
-    """HED specification 3.2.2 and TAG_INVALID b and c (issue #1532): only the tag path and the slash that begins a
+    """TAG_INVALID (issue #1532): only the tag path and the slash that begins a
     value are checked for blanks and extra slashes; inside a value the value class decides."""
 
     TAG_INVALID = [ValidationErrors.TAG_INVALID]

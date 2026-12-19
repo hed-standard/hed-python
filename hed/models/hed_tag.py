@@ -391,8 +391,7 @@ class HedTag:
         Notes:
             - In a unit class where no unit has a conversionFactor (timeUnits in HED 8.0.0), a value in the
               class's default unit, under any spelling (s, second, seconds), converts with factor 1; a
-              modified form (ms) or any other unit does not convert (specification 3.2.8.4 and
-              TEMPORAL_TAG_ERROR n).
+              modified form (ms) or any other unit does not convert (TEMPORAL_TAG_ERROR).
 
         """
         tag_unit_classes = self.unit_classes
@@ -591,9 +590,9 @@ class HedTag:
         """
         # todo: Make this cached
         unit_class_value = self._schema_entry.attributes.get(HedKey.UnitClass) if self._schema_entry else None
-        # Unit class names are case-insensitive (specification 3.1.5).
+        # Unit class names are case-insensitive.
         if isinstance(unit_class_value, str) and unit_class_value.casefold() == ANY_UNITS_CLASS.casefold():
-            # unitClass=anyUnits: a value without a unit is valid but has no default unit (specification 4.0.0).
+            # unitClass=anyUnits: a value without a unit is valid but has no default unit.
             return None
         unit_classes = self.unit_classes.values()
         if len(unit_classes) == 1:
@@ -666,7 +665,7 @@ class HedTag:
 
             A placeholder normally has one unit class. With unitClass=anyUnits it has every class of the schema,
             and a string that resolves in more than one class is taken from the class that lists it outright
-            rather than one that only derives it: 'dB' is the listed decibel, not 'd' + 'B' (specification 4.0.0).
+            rather than one that only derives it: 'dB' is the listed decibel, not 'd' + 'B'.
 
         """
         value, _, units = extension_text.partition(" ")
@@ -731,7 +730,7 @@ class HedTag:
 
         Node names, a tag extension and a definition name compare without regard to case; the value that
         replaces ``#`` compares exactly as written, units included, also after a definition name
-        (``Def/MyDef/abc``) (specification 3.2.3). ``__eq__`` and ``__hash__`` casefold the value as well and
+        (``Def/MyDef/abc``). ``__eq__`` and ``__hash__`` casefold the value as well and
         are left as they are, since search and analysis rely on them.
 
         Returns:

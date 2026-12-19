@@ -250,7 +250,7 @@ class Schema2Base:
         return False
 
     def _attribute_disallowed(self, attribute):
-        # Schema attribute names are case-insensitive (specification 3.1.5).
+        # Schema attribute names are case-insensitive.
         return self._strip_out_in_library and attribute.casefold() == HedKey.InLibrary.casefold()
 
     def _get_merged_extras(self, extras_key):
@@ -278,7 +278,7 @@ class Schema2Base:
             if df_constants.in_library in lib_extras.columns:
                 library_name = self._schema.library
                 if library_name:
-                    # A row that several libraries contribute names each of them (spec 3.1.2.4).
+                    # A row that several libraries contribute names each of them.
                     marks = lib_extras[df_constants.in_library].fillna("").astype(str)
                     filtered = lib_extras[marks.apply(lambda mark: library_name in mark.split(","))]
                 else:
@@ -314,8 +314,8 @@ class Schema2Base:
     def _drop_partner_rows(self, extras_key, extras):
         """Remove the rows whose key is also the key of a row of the standard schema partner.
 
-        An unmerged partnered library lists only rows of its own (specification 3.1.2.2, Appendix B
-        SCHEMA_LIBRARY_INVALID h, issue #1504). A merged load cannot always tell the library's rows from the
+        An unmerged partnered library lists only rows of its own (SCHEMA_LIBRARY_INVALID,
+        issue #1504). A merged load cannot always tell the library's rows from the
         partner's: a section with no row of the library's own carries no ``in_library`` marker, and a library
         file may repeat partner rows. A row is identified by its key (``source``; ``prefix``; ``prefix`` and
         ``id``). The partner is the one the schema was loaded with (``HedSchema._get_partner_extras_keys``);

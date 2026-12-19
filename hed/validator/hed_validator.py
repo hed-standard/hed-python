@@ -186,7 +186,7 @@ class HedValidator:
     def check_prefix_without_tag(self, original_tag) -> list[dict]:
         """Report a namespace prefix with no tag after it (Ex: ``ts:`` in ``Red, ts:`` or ``(ts:)``).
 
-        Such a prefix is an empty tag: TAG_EMPTY (HED specification 3.2.7.3, TAG_EMPTY d).
+        Such a prefix is an empty tag: TAG_EMPTY.
 
         Parameters:
             original_tag (HedTag): The original tag that is used to report the error.
@@ -206,8 +206,7 @@ class HedValidator:
 
         A blank before or after a slash of the tag path, of a tag extension, or of the slash that begins a value is
         TAG_INVALID, as are leading, trailing and consecutive slashes in the tag path. A slash inside a value is part
-        of the value, and blanks inside a value are judged by the value class, not here (HED specification 3.2.2,
-        TAG_INVALID b and c). For ``Definition``, ``Def`` and ``Def-expand`` the slash before the second part of
+        of the value, and blanks inside a value are judged by the value class, not here. For ``Definition``, ``Def`` and ``Def-expand`` the slash before the second part of
         the value is treated like the slash that begins the value.
 
         Parameters:
@@ -305,8 +304,7 @@ class HedValidator:
                 check_deprecated=check_deprecated,
             )
         elif original_tag.is_value_class_tag() or original_tag.is_takes_value_tag():
-            # A placeholder without a valueClass takes textClass values, whose character set is value-text
-            # (specification 3.1.4.6 and 2.2).
+            # A placeholder without a valueClass takes textClass values, whose character set is value-text.
             issues += self._unit_validator.report_errors_as(
                 self._unit_validator.check_tag_value_class_valid(
                     original_tag, validate_text, report_as=report_as, index_offset=index_offset
@@ -362,7 +360,7 @@ class HedValidator:
                     or hed_tag.short_base_tag == DefTagNames.DEF_EXPAND_KEY
                 ):
                     # A Def or Def-expand inside a definition is DEFINITION_INVALID whatever its value, and is
-                    # reported when the definition's contents are checked (Appendix B, DEFINITION_INVALID c).
+                    # reported when the definition's contents are checked.
                     if not is_definition:
                         validation_issues += self._def_validator.validate_def_value_units(
                             hed_tag, self, allow_placeholders=allow_placeholders
@@ -415,8 +413,8 @@ class HedValidator:
                 value without ``#``.
 
         Notes:
-            - PLACEHOLDER_INVALID reason f of the specification (Appendix B). Units after one blank are not part
-              of the value.
+            - A value with more than one blank before its units is PLACEHOLDER_INVALID. Units after one blank are not
+              part of the value.
         """
         extension = hed_tag.extension
         if "#" not in extension or extension == "#" or not hed_tag.is_takes_value_tag():
@@ -451,12 +449,12 @@ class HedValidator:
             allow_placeholders (bool): Whether placeholders are allowed.
 
         Returns:
-            list[dict]: DEFINITION_INVALID (reason l) if anything other than a single ``#`` follows the name,
+            list[dict]: DEFINITION_INVALID if anything other than a single ``#`` follows the name,
                 otherwise the issues of the name as a value of its placeholder.
 
         Notes:
-            - The second part is the ``placeholder`` form of ``valueForms`` in reserved_tags.json (specification
-              3.2.8.1); it is reported before the name's characters are checked, so ``Definition/MyDef/3`` is
+            - The second part is the ``placeholder`` form of ``valueForms`` in reserved_tags.json;
+              it is reported before the name's characters are checked, so ``Definition/MyDef/3`` is
               DEFINITION_INVALID rather than CHARACTER_INVALID.
         """
         name, separator, second_part = definition_tag.extension.partition("/")

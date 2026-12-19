@@ -1,4 +1,4 @@
-"""Tests of the reserved-tag rules of reserved_tags.json (specification 3.2.8, Appendix A.6)."""
+"""Tests of the reserved-tag rules of reserved_tags.json."""
 
 import io
 import json
@@ -104,7 +104,7 @@ class TestReservedCheckerData(unittest.TestCase):
 
 
 class TestGoverningRow(ReservedTestBase):
-    """Delay is secondary beside Onset, Offset, Inset or Duration, whose row then governs (rule 3)."""
+    """Delay is secondary beside Onset, Offset, Inset or Duration, whose row then governs."""
 
     def test_onset_with_delay_takes_zero_or_one_inner_group(self):
         self.assertEqual(self.string_codes("(Onset, Def/MyDef, Delay/2 s)"), [])
@@ -147,7 +147,7 @@ class TestGoverningRow(ReservedTestBase):
 
 
 class TestContentErrorCodes(ReservedTestBase):
-    """A content error carries the governing row's ERROR_CODE (rule 6); placement may be TAG_GROUP_ERROR."""
+    """A content error carries the governing row's ERROR_CODE; placement may be TAG_GROUP_ERROR."""
 
     def test_inner_group_count_uses_the_row_code(self):
         self.assertEqual(self.string_codes("(Onset, Def/MyDef, (Red), (Blue))"), [ValidationErrors.TEMPORAL_TAG_ERROR])
@@ -163,7 +163,7 @@ class TestContentErrorCodes(ReservedTestBase):
         self.assertEqual(self.string_codes("(Event-context, Def/MyDef)"), [ValidationErrors.TAG_GROUP_ERROR])
 
     def test_anchor_forms_are_equivalent(self):
-        # Rule 2 and 3.2.8.2: a Def tag and a Def-expand group stand in the same places.
+        # A Def tag and a Def-expand group stand in the same places.
         self.assertEqual(self.string_codes("(Onset, (Def-expand/MyDef, (Red)))"), [])
         self.assertEqual(self.string_codes("(Duration/3 s, Def/MyDef)"), [ValidationErrors.TEMPORAL_TAG_ERROR])
         self.assertEqual(
@@ -182,7 +182,7 @@ class TestContentErrorCodes(ReservedTestBase):
 
 
 class TestRulesInEveryVersion(ReservedTestBase):
-    """Schema 8.1.0 has no tagGroup or topLevelTagGroup on Delay and Duration; the file supplies them (rule 1)."""
+    """Schema 8.1.0 has no tagGroup or topLevelTagGroup on Delay and Duration; the file supplies them."""
 
     version = "8.1.0"
 
@@ -214,7 +214,7 @@ class TestTagLevelRules(ReservedTestBase):
         )
 
     def test_placeholder_as_an_extension(self):
-        # Red allows extension, but '#' may not be used as one (specification 3.2.5 rule 5).
+        # Red allows extension, but '#' may not be used as one.
         self.assertEqual(self.sidecar_codes({"ev": {"HED": "Red/#"}}), [ValidationErrors.PLACEHOLDER_INVALID])
         self.assertEqual(self.sidecar_codes({"ev": {"HED": "Label/#"}}), [])
 
@@ -258,7 +258,7 @@ class TestRequiredValue820(ReservedTestBase):
 
 
 class TestDefaultUnit800(ReservedTestBase):
-    """Schema 8.0.0 timeUnits has no conversionFactor: the default unit converts as 1 in every spelling (3.2.8.4)."""
+    """Schema 8.0.0 timeUnits has no conversionFactor: the default unit converts as 1 in every spelling."""
 
     version = "8.0.0"
 
@@ -341,7 +341,7 @@ class TestDefaultUnit800(ReservedTestBase):
 
 
 class TestTimelineBan(ReservedTestBase):
-    """A requiresTimeline tag may not appear in a table without an onset column (rule 4)."""
+    """A requiresTimeline tag may not appear in a table without an onset column."""
 
     def descriptor_codes(self, hed_cell):
         text = f"participant_id\tHED\nsub-01\t{hed_cell}\n"
@@ -355,7 +355,7 @@ class TestTimelineBan(ReservedTestBase):
         self.assertEqual(self.descriptor_codes("(Duration/3 s, (Red))"), [])
 
     def test_event_context_banned_with_its_row_code(self):
-        # Event-context is timeline only, reported with its row's code (specification 3.2.8.5).
+        # Event-context is timeline only, reported with its row's code.
         text = "participant_id\tHED\nsub-01\tBlue, (Event-context, ((Red)))\n"
         tabular = TabularInput(io.BytesIO(text.encode("utf-8")))
         issues = tabular.validate(self.schema, extra_def_dicts=self.def_dict)
@@ -384,13 +384,13 @@ class TestOnsetNotAvailable(ReservedTestBase):
 
 
 class TestValueLimits(ReservedTestBase):
-    """minValue and maxValue of a row limit the number as written (specification Appendix A.3)."""
+    """minValue and maxValue of a row limit the number as written."""
 
     def test_only_delay_and_duration_have_a_limit(self):
         self.assertEqual(ReservedChecker.get_instance().value_limits, {"Delay": (0, None), "Duration": (0, None)})
 
     def test_a_negative_duration_or_delay_is_a_temporal_error(self):
-        # TEMPORAL_TAG_ERROR p. The number is compared before any unit conversion, with or without a unit.
+        # TEMPORAL_TAG_ERROR. The number is compared before any unit conversion, with or without a unit.
         for text in (
             "(Duration/-3 s, (Red))",
             "(Duration/-3, (Red))",
@@ -444,7 +444,7 @@ class TestValueLimits(ReservedTestBase):
 
 
 class TestEventContextDefExpand(ReservedTestBase):
-    """An Event-context group refers to a definition by Def, never by a Def-expand group (specification 3.2.8.5)."""
+    """An Event-context group refers to a definition by Def, never by a Def-expand group."""
 
     def test_def_expand_inside_an_entry_fails(self):
         for text in (

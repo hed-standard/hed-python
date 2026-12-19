@@ -129,7 +129,7 @@ class Test(unittest.TestCase):
             self.assertIn(f"invalid defaultUnit '{bad_default}'", issues[0]["message"], bad_default)
 
     def test_single_unit_class_check(self):
-        # A placeholder has at most one unit class (spec 4.0.0, 3.1.4.4).
+        # A placeholder has at most one unit class.
         tag_entry = self.hed_schema.tags["Duration/#"]
         self.assertEqual(tag_entry.attributes["unitClass"], "timeUnits")
         self.assertEqual(
@@ -168,7 +168,7 @@ class Test(unittest.TestCase):
         self.assertNotIn("SCHEMA_ATTRIBUTE_VALUE_INVALID", codes)
 
     def test_unit_class_requires_numeric_check(self):
-        # Spec 4.0.0, 3.1.4.4: a placeholder with a unit class must have valueClass=numericClass. The check is
+        # A placeholder with a unit class must have valueClass=numericClass. The check is
         # gated to standard schemas >= 8.5.0 (8.3.0 has Sampling-rate/# with a unit class and no value class).
         lines = [
             'HED version="1.0.0" library="score" withStandard="%s" unmerged="True"',
@@ -306,7 +306,7 @@ class Test(unittest.TestCase):
             "!# end hed",
         ]
         schema = from_string("\n".join(lines), schema_format=".mediawiki")
-        # The one issue is SCHEMA_ATTRIBUTE_INVALID: the attribute is on the wrong kind of node (Appendix B).
+        # The one issue is SCHEMA_ATTRIBUTE_INVALID: the attribute is on the wrong kind of node.
         issues = schema.check_compliance()
         self.assertEqual([issue["code"] for issue in issues], ["SCHEMA_ATTRIBUTE_INVALID"], issues)
         self.assertIn("Only placeholder nodes", issues[0]["message"])
@@ -314,7 +314,7 @@ class Test(unittest.TestCase):
             self.assertNotIn(own_message, issues[0]["message"])
 
     def test_braces_in_a_description_are_not_attributes(self):
-        # node-name {attributes}[description]: braces after the [ belong to the description (Appendix A.2).
+        # node-name {attributes}[description]: braces after the [ belong to the description.
         def issues_of(node_line):
             lines = [
                 'HED version="1.0.0" library="score" withStandard="8.5.0" unmerged="True"',
@@ -346,7 +346,7 @@ class Test(unittest.TestCase):
         schema, issues = issues_of("'''Base-tag''' {relatedTag=Event}[A description]")
         self.assertEqual(schema.tags["Base-tag"].attributes.get("relatedTag"), "Event")
         self.assertEqual(issues, [])
-        # Unmatched or repeated braces on a line are still WIKI_DELIMITERS_INVALID (Appendix B, reason c).
+        # Unmatched or repeated braces on a line are still WIKI_DELIMITERS_INVALID.
         for node_line in [
             "'''Base-tag''' [A description with { one brace]",
             "'''Base-tag''' {relatedTag=Event}[A description with { braces }]",

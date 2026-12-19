@@ -1,8 +1,8 @@
-"""Tag expressions compare values with case (specification 3.2.3, #1507) and identical definitions (#1520).
+"""Tag expressions compare values with case (#1507) and identical definitions (#1520).
 
 Node names, a tag extension and a definition name compare without regard to case; the value that replaces ``#``
 compares exactly as written. Identical definitions of one name are one definition; definitions that differ in the
-case of a value are different (specification 3.2.8.1, DEFINITION_INVALID i).
+case of a value are different (DEFINITION_INVALID).
 """
 
 import io

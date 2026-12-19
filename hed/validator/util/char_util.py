@@ -9,16 +9,16 @@ from hed.errors.error_types import ValidationErrors
 from hed.schema.schema_io.schema_util import schema_version_greater_equal
 from hed.validator.util.character_sets import CharacterSets, code_point
 
-# The character sets a tag extension may use: ``name`` characters (specification 3.2.5 rule 2) and the forward
-# slash that separates extension terms. Any other character is TAG_EXTENSION_INVALID (Appendix B, reason b),
+# The character sets a tag extension may use: ``name`` characters and the forward
+# slash that separates extension terms. Any other character is TAG_EXTENSION_INVALID,
 # except ``#``, which TagValidator.check_for_placeholder reports as PLACEHOLDER_INVALID.
 EXTENSION_SETS = ("name", "forward-slash")
 # The value class used for a value whose placeholder declares no valueClass: such a placeholder takes textClass
-# values (specification 3.1.4.6), and value-text is the textClass character set (specification 2.2).
+# values, and value-text is the textClass character set.
 UNCLASSED_VALUE_SETS = ("value-text",)
 # The version from which pre-8.3.0 schemas' ASCII-only rule no longer applies, for the message.
 ASCII_ONLY_BEFORE = "8.3.0"
-# Message clauses for the string-level checks (specification Appendix B CHARACTER_INVALID b).
+# Message clauses for the string-level checks (CHARACTER_INVALID).
 COLUMN_BRACES_RULE = "curly braces may appear only in a sidecar column reference"
 # The value class whose whole-value rule is a date-time. After the shape regex the date must exist in the
 # Gregorian calendar, as the BIDS text requires (the BIDS validator itself checks only the regex). The leap
@@ -71,10 +71,9 @@ class CharValidator:
         Notes:
             - Only the first character is reported: a string with several is not parsed further, and the two
               braces of ``Label/{x}`` are one defect.
-            - The forbidden characters come from ``character_sets.json`` ``hed_string.forbidden``
-              (specification Appendix B CHARACTER_INVALID a): ``[ ] ~ "`` and the control code ranges
+            - The forbidden characters come from ``character_sets.json`` ``hed_string.forbidden``: ``[ ] ~ "`` and the control code ranges
               (0-31 and 127-159), whatever the schema version. Curly braces are forbidden where placeholders
-              are not allowed (CHARACTER_INVALID b). Schemas before 8.3.0 also reject every non-ASCII character.
+              are not allowed (CHARACTER_INVALID). Schemas before 8.3.0 also reject every non-ASCII character.
         """
         column_braces = self._sets.column_braces
         for index, character in enumerate(hed_string):
@@ -104,8 +103,7 @@ class CharValidator:
         Notes:
             - The characters of the tag name are not reported here. No schema tag has a character outside the
               tag path sets in its name, so a tag with one (``Sensory- event``, ``Red Blue``, ``Sensory$event``,
-              ``Red#``) is reported once, as TAG_INVALID, when the tag is looked up in the schema
-              (specification 3.2.2; Appendix B TAG_INVALID a and d).
+              ``Red#``) is reported once, as TAG_INVALID, when the tag is looked up in the schema.
         """
         return self._check_invalid_prefix_issues(original_tag)
 
@@ -117,7 +115,7 @@ class CharValidator:
         Parameters:
             original_tag (HedTag): The original tag that is used to report the error.
             validate_text (str): the text we want to validate, if not the full extension.
-            error_code (str): The code to report instead of TAG_EXTENSION_INVALID (Appendix B, reason b).
+            error_code (str): The code to report instead of TAG_EXTENSION_INVALID.
             index_offset (int): Offset into the extension validate_text starts at.
 
         Returns:
@@ -278,7 +276,7 @@ class CharRexValidator(CharValidator):
         """Return the character-set names that define the characters of value class *cname*.
 
         From standard schema 8.5.0, and in libraries partnered with 8.5.0 or later, the schema's own
-        ``allowedCharacter`` declaration defines the class (specification Appendix A.7.3), provided every name is a
+        ``allowedCharacter`` declaration defines the class, provided every name is a
         known set, an alias, or a single literal character; an unknown name is a schema compliance error and
         the defaults apply instead. On earlier standard versions the specification's ``value_class_defaults``
         define the five standard classes, because their released declarations are incomplete (nameClass

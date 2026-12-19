@@ -181,8 +181,8 @@ class Test(unittest.TestCase):
         var_manager = HedType(EventManager(self.tab_input, self.schema), "run-01")
         var_key = var_manager.get_type_value_factors("key-assignment")
         sum_key = var_key.get_summary()
-        # 200 rows, but rows 195 and 196 of the file have the same onset and form one event marker
-        # (HED specification 3.2.10.4); the row joined into the one before it has no context (3.2.8.5).
+        # 200 rows, but rows 195 and 196 of the file have the same onset and form one event marker;
+        # the row joined into the one before it has no context.
         self.assertEqual(sum_key["events"], 199, "get_summary has right number of events")
         self.assertEqual(sum_key["max_refs_per_event"], 1, "Get_summary has right multiple maximum")
         self.assertIsInstance(sum_key["level_counts"], dict, "get_summary level counts is a dictionary")

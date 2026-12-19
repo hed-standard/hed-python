@@ -36,8 +36,8 @@ class SpreadsheetValidator:
 
     0. **Column names and lines**: a table with a padded, blank or repeated column name gets one TABULAR_INVALID
        per such name, and a text file with an empty line or a line with the wrong number of cells one per such
-       line, and nothing else: neither the sidecar nor any row is checked or assembled (specification
-       3.2.10). Names are compared exactly. A :class:`~hed.models.base_input.BaseInput` supplies the names it
+       line, and nothing else: neither the sidecar nor any row is checked or assembled.
+       Names are compared exactly. A :class:`~hed.models.base_input.BaseInput` supplies the names it
        recorded from its header (``padded_columns``, ``blank_columns``, ``duplicate_columns``) and the lines
        (``line_problems``); for any other column source the names are found in ``column_names()`` and there
        are no lines to check.
@@ -67,11 +67,11 @@ class SpreadsheetValidator:
     SIDECAR_KEY_MISSING warning per column naming every unknown value, with no row, as before.
     """
 
-    # The rows of reserved_tags.json with requiresTimeline (specification 3.2.8 rule 4): banned in a table without
+    # The rows of reserved_tags.json with requiresTimeline: banned in a table without
     # an onset column.
     TIMELINE_TAGS = frozenset(ReservedChecker.get_instance().timeline_tags)
     # Those of them whose row code is TEMPORAL_TAG_ERROR (Onset, Offset, Inset, Delay): they need a time of their
-    # own, so they are banned in a row whose onset is n/a. Event-context is not (specification 3.2.8.5).
+    # own, so they are banned in a row whose onset is n/a. Event-context is not.
     ONSET_NA_BANNED_TAGS = frozenset(ReservedChecker.get_instance().temporal_timeline_tags)
     TEMPORAL_ANCHORS = re.compile(r"|".join(map(re.escape, sorted(tag.casefold() for tag in ONSET_NA_BANNED_TAGS))))
 
@@ -223,8 +223,7 @@ class SpreadsheetValidator:
         """Report each definition in a sidecar entry whose key is a column of the table, as DEFINITION_INVALID.
 
         A definition belongs in a dummy entry, whose key is not a column name and whose "HED" value, a dictionary
-        of annotations or a single HED string, holds only definitions (specification 3.2.8.1, Appendix B
-        DEFINITION_INVALID). A sidecar validated alone cannot tell a dummy entry from a categorical or value entry
+        of annotations or a single HED string, holds only definitions (DEFINITION_INVALID). A sidecar validated alone cannot tell a dummy entry from a categorical or value entry
         that holds only definitions; the table can. The entry is reported whatever the rows hold, once for each
         definition.
 
@@ -433,8 +432,8 @@ class SpreadsheetValidator:
     def validate_padded_values(column_name, distinct, error_handler, row_offset=0) -> list[dict]:
         """Report each distinct value of a value or categorical column that begins or ends with whitespace.
 
-        Values are used exactly as written (specification 3.2.9.1), so a padded value would match no
-        annotation key or be substituted with its whitespace; it is TABULAR_INVALID (specification 3.2.10.2).
+        Values are used exactly as written, so a padded value would match no
+        annotation key or be substituted with its whitespace; it is TABULAR_INVALID.
         Whitespace is blank, tab, line feed and carriage return; a value made only of whitespace and ``n/a ``
         count, while the missing values ``""`` and ``n/a`` are not in ``distinct`` at all.
 
@@ -491,7 +490,7 @@ class SpreadsheetValidator:
             from_prefix (bool): True if the template was built from a ``column_prefix_dictionary`` prefix
                 ending in ``/``. Its ``#`` was not written by the user but stands for the cell, so under an
                 extension-allowed tag it is the TAG_EXTENDED warning it always was, not the PLACEHOLDER_INVALID
-                that a ``#`` written as an extension is (specification 3.2.5 rule 5).
+                that a ``#`` written as an extension is.
 
         Returns:
             list[dict]: The issues found, one per distinct bad value, each with ``row_count``.
@@ -527,7 +526,7 @@ class SpreadsheetValidator:
                 substituted_string = HedString(substituted, self._schema, def_dict=self._def_dict)
                 if not tag_issues:
                     # A deprecated element written in the template or the definition is reported there, once
-                    # (Appendix B ELEMENT_DEPRECATED), not again for each value.
+                    # (ELEMENT_DEPRECATED), not again for each value.
                     tag_issues = [
                         issue
                         for issue in self._hed_validator.run_basic_checks(substituted_string, allow_placeholders=False)
@@ -728,7 +727,7 @@ class SpreadsheetValidator:
             error_handler.push_error_context(ErrorContext.ROW, label + row_offset)
             error_handler.push_error_context(ErrorContext.HED_STRING, row_string)
             row_issues = self._hed_validator.run_full_string_checks(row_string)
-            # A row whose onset is n/a in a timeline file may hold Event-context (specification 3.2.8.5).
+            # A row whose onset is n/a in a timeline file may hold Event-context.
             banned = None if has_onset is None else self.ONSET_NA_BANNED_TAGS
             row_issues += OnsetValidator.check_for_banned_tags(row_string, banned)
             error_handler.add_context_and_filter(row_issues)
@@ -740,7 +739,7 @@ class SpreadsheetValidator:
     def _delay_group_is_well_formed(self, group_text) -> bool:
         """Return True if a Delay group, checked on its own as written, has no issues.
 
-        Only such a group is placed at its delayed time without Delay (specification 3.2.8.4); any other group
+        Only such a group is placed at its delayed time without Delay; any other group
         is placed as written, so the issues of its form are reported once, by the onset checks.
 
         The required-tag check is not run: the group is a fragment of its row, and a required tag may be
@@ -783,8 +782,8 @@ class SpreadsheetValidator:
         In a timeline file (one with an onset column) a Delay is added to the row's onset and a Duration gives
         the end time of its group, so both must convert to the default unit of their unit class. A value that
         cannot be converted (non-numeric value, invalid unit, or a unit with no conversionFactor, such as
-        'Delay/3 month' or 'Duration/3 year' in HED 8.4.0) is reported as TEMPORAL_TAG_ERROR (spec Appendix B
-        cause n). Non-timeline files never reach this check: Duration may use any valid unit there, and Delay
+        'Delay/3 month' or 'Duration/3 year' in HED 8.4.0) is reported as TEMPORAL_TAG_ERROR.
+        Non-timeline files never reach this check: Duration may use any valid unit there, and Delay
         is banned by OnsetValidator.check_for_banned_tags.
 
         Unconvertible Delay groups are also removed from the copy of the assembled strings that feeds the onset

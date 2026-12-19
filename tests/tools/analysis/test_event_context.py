@@ -52,7 +52,7 @@ class TestEventContext(unittest.TestCase):
         return list(manager.onsets), [str(obj) if obj else None for obj in hed_objs]
 
     def test_annotator_event_context_is_replaced(self):
-        # A tool that generates Event-context groups first removes every Event-context group at the marker (3.2.8.5).
+        # A tool that generates Event-context groups first removes every Event-context group at the marker.
         rows = [(1.0, "movie", "n/a"), (2.0, "blink", "(Event-context, (Label/Mine))"), (3.0, "movie_end", "n/a")]
         _, results = self.get_results(rows)
         self.assertEqual(results[1], f"Agent-action,Blink,(Event-context,({MOVIE}))")
@@ -82,7 +82,7 @@ class TestEventContext(unittest.TestCase):
         self.assertEqual(results[2], f"Agent-action,Blink,(Event-context,({MOVIE},{tone}))")
 
     def test_def_expand_becomes_def_in_entry(self):
-        # An entry must not contain a Def-expand group (3.2.8.5).
+        # An entry must not contain a Def-expand group.
         _, results = self.get_results([(1.0, "movie_expanded", "n/a"), (2.0, "blink", "n/a")])
         self.assertEqual(
             results[1],
@@ -128,8 +128,8 @@ class TestEventContext(unittest.TestCase):
         self.assertEqual(HedString(str(results[2]), self.schema).validate(), [])
 
     def test_same_onset_rows_have_no_context_of_a_process_starting_there(self):
-        # Rows at the same time form one event marker (3.2.10.4); a process is not in the context of the marker
-        # at which it starts (3.2.8.5).
+        # Rows at the same time form one event marker; a process is not in the context of the marker
+        # at which it starts.
         rows = [(1.0, "movie", "n/a"), (1.0, "blink", "n/a"), (2.0, "blink", "n/a")]
         onsets, results = self.get_results(rows)
         self.assertEqual(onsets, [1.0, 1.0, 2.0])

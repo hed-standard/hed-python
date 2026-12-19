@@ -55,10 +55,10 @@ class TagValidator:
 
         Notes:
             - A reserved tag whose row in reserved_tags.json has noExtension may not be extended, although it
-              inherits extensionAllowed (specification 3.2.5): TAG_EXTENSION_INVALID, also for ``Onset/#``.
+              inherits extensionAllowed: TAG_EXTENSION_INVALID, also for ``Onset/#``.
             - ``#`` used as an extension of any other tag is PLACEHOLDER_INVALID, whether or not the parent
-              allows extension (specification 3.2.5 rule 5).
-            - An extension term must contain at least one letter (specification 3.2.5 rule 6), for every schema
+              allows extension.
+            - An extension term must contain at least one letter, for every schema
               version: ``Item/Blech/3`` and ``Item/1-2`` are TAG_EXTENSION_INVALID. A letter is any character for
               which ``str.isalpha`` is true. The specification limits letters to A-Z and a-z before 8.3.0, and that
               needs no separate test: before 8.3.0 every non-ASCII character is already CHARACTER_INVALID.
@@ -125,10 +125,10 @@ class TagValidator:
             list: Validation issues. Each issue is a dictionary.
 
         Notes:
-            - A value, a descendant or a tag extension satisfies requireChild (specification 3.2.4), so only a tag
+            - A value, a descendant or a tag extension satisfies requireChild, so only a tag
               with no value and no extension is reported: ``Language-item-property/My-thing`` is not.
             - A reserved tag whose row in reserved_tags.json has requireValue also needs a value: Delay and
-              Duration carry requireChild only from schema 8.3.0 (TAG_REQUIRES_CHILD b).
+              Duration carry requireChild only from schema 8.3.0 (TAG_REQUIRES_CHILD).
         """
         validation_issues = []
         if original_tag.is_basic_tag() and (
@@ -150,8 +150,8 @@ class TagValidator:
 
         Notes:
             - ``minValue`` and ``maxValue`` apply to the number as written, before any unit conversion, and the
-              error is the row's ERROR_CODE (specification Appendix A.3): ``Delay/-2 s`` and ``Duration/-3`` are
-              TEMPORAL_TAG_ERROR p. Zero is allowed.
+              error is the row's ERROR_CODE: ``Delay/-2 s`` and ``Duration/-3`` are
+              TEMPORAL_TAG_ERROR. Zero is allowed.
             - A placeholder and a value that is not a finite number are not checked here: the value class
               check reports what is wrong with them.
         """

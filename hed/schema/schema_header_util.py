@@ -77,7 +77,7 @@ def validate_attributes(attrib_dict, name):
 
     Returns:
         list: The issues a loader loads past (an invalid library name), each a dictionary with ``code`` and
-            ``message``. check_compliance reports them (specification 3.1.2.4: loading assumes a schema is
+            ``message``. check_compliance reports them (loading assumes a schema is
             compliant).
 
     Raises:
@@ -86,7 +86,7 @@ def validate_attributes(attrib_dict, name):
         - Invalid combinations of attributes in header
 
     An attribute the specification does not define is kept, not raised: check_compliance reports it as
-    SCHEMA_HEADER_INVALID (specification 3.1.4.1, Appendix B SCHEMA_HEADER_INVALID b, issue #1510).
+    SCHEMA_HEADER_INVALID (issue #1510).
     """
     validate_present_attributes(attrib_dict, name)
 

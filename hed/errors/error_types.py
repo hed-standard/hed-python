@@ -69,18 +69,18 @@ class ValidationErrors:
     HED_RESERVED_TAG_REPEATED = "HED_RESERVED_TAG_REPEATED"
     HED_RESERVED_TAG_GROUP_ERROR = "HED_RESERVED_TAG_GROUP_ERROR"
     # A timeline-only tag whose row's code is TAG_GROUP_ERROR (Event-context) in a table without an onset column
-    # (spec 3.2.8.5; Appendix B TAG_GROUP_ERROR g).
+    # (TAG_GROUP_ERROR).
     RESERVED_TAG_NO_TIMELINE = "RESERVED_TAG_NO_TIMELINE"
     RESERVED_TAG_VALUE_LIMIT = "RESERVED_TAG_VALUE_LIMIT"
-    # A Def-expand group at any level of an Event-context group (spec 3.2.8.5; Appendix B TAG_GROUP_ERROR f).
+    # A Def-expand group at any level of an Event-context group (TAG_GROUP_ERROR).
     EVENT_CONTEXT_DEF_EXPAND = "EVENT_CONTEXT_DEF_EXPAND"
-    # A {column} reference in a group whose reserved tag does not allow one (spec 3.2.8 rule 5); the row's code.
+    # A {column} reference in a group whose reserved tag does not allow one; the row's code.
     HED_RESERVED_TAG_SPLICE = "HED_RESERVED_TAG_SPLICE"
     HED_TAG_REPEATED = "HED_TAG_REPEATED"
     HED_TAG_REPEATED_GROUP = "HED_TAG_REPEATED_GROUP"
 
     INVALID_PARENT_NODE = "invalidParent"
-    # An extension term with no letter (spec 3.2.5 rule 6); reported as TAG_EXTENSION_INVALID.
+    # An extension term with no letter; reported as TAG_EXTENSION_INVALID.
     EXTENSION_TERM_NO_LETTER = "EXTENSION_TERM_NO_LETTER"
     NO_VALID_TAG_FOUND = "invalidTag"
     NODE_NAME_EMPTY = "NODE_NAME_EMPTY"
@@ -94,12 +94,12 @@ class ValidationErrors:
     HED_GROUP_EMPTY = "HED_GROUP_EMPTY"
     HED_PREFIX_WITHOUT_TAG = "HED_PREFIX_WITHOUT_TAG"
 
-    # Reported as TABULAR_INVALID (specification Appendix B reasons b and c).
+    # Reported as TABULAR_INVALID: a column name with leading or trailing whitespace, or a blank one.
     TABULAR_COLUMN_NAME_PADDED = "TABULAR_COLUMN_NAME_PADDED"
     TABULAR_COLUMN_NAME_BLANK = "TABULAR_COLUMN_NAME_BLANK"
-    # Reported as TABULAR_INVALID (reason d): a value with leading or trailing whitespace in an annotated column.
+    # Reported as TABULAR_INVALID: a value with leading or trailing whitespace in an annotated column.
     TABULAR_VALUE_PADDED = "TABULAR_VALUE_PADDED"
-    # Reported as TABULAR_INVALID (reasons e and f): a text file's empty line, or a line with the wrong cell count.
+    # Reported as TABULAR_INVALID: a text file's empty line, or a line with the wrong cell count.
     TABULAR_LINE_EMPTY = "TABULAR_LINE_EMPTY"
     TABULAR_LINE_CELL_COUNT = "TABULAR_LINE_CELL_COUNT"
     # end internal codes
@@ -134,52 +134,52 @@ class SidecarErrors:
     SIDECAR_HED_USED = "SIDECAR_HED_USED"
     SIDECAR_NA_USED = "SIDECAR_NA_USED"
     SIDECAR_BRACES_INVALID = "SIDECAR_BRACES_INVALID"
-    # Reported as SIDECAR_INVALID (specification Appendix B reason d).
+    # Reported as SIDECAR_INVALID: a top-level sidecar key with leading or trailing whitespace.
     SIDECAR_KEY_PADDED = "SIDECAR_KEY_PADDED"
-    # Reported as SIDECAR_INVALID (reason e): a key under "HED" in a categorical entry with leading or trailing
+    # Reported as SIDECAR_INVALID: a key under "HED" in a categorical entry with leading or trailing
     # whitespace.
     SIDECAR_CATEGORY_KEY_PADDED = "SIDECAR_CATEGORY_KEY_PADDED"
-    # Reported as SIDECAR_INVALID (reason f): an annotation in a categorical entry that is empty or only blanks.
+    # Reported as SIDECAR_INVALID: an annotation in a categorical entry that is empty or only blanks.
     SIDECAR_ANNOTATION_EMPTY = "SIDECAR_ANNOTATION_EMPTY"
 
 
 class SchemaErrors:
     SCHEMA_DUPLICATE_NODE = "SCHEMA_DUPLICATE_NODE"
     SCHEMA_DUPLICATE_FROM_LIBRARY = "SCHEMA_LIBRARY_INVALID"
-    # A # placeholder that is not the only child of its parent, or that has children (specification 3.1.4.3).
+    # A # placeholder that is not the only child of its parent, or that has children.
     SCHEMA_PLACEHOLDER_INVALID = "SCHEMA_PLACEHOLDER_INVALID"
-    # Reported as SCHEMA_PLACEHOLDER_INVALID (reasons a and b).
+    # Reported as SCHEMA_PLACEHOLDER_INVALID: a # with siblings, and a # with children.
     SCHEMA_INVALID_SIBLING = "SCHEMA_INVALID_SIBLING"
     SCHEMA_INVALID_CHILD = "SCHEMA_INVALID_CHILD"
     # Reported as SCHEMA_DUPLICATE_NODE: a unit derivable as modifier + another unit of its class (HED 8.5.0+)
     SCHEMA_REDUNDANT_UNIT = "SCHEMA_REDUNDANT_UNIT"
-    # Reported as SCHEMA_LIBRARY_INVALID (specification Appendix B reasons j, k, l): a partnered library's
+    # Reported as SCHEMA_LIBRARY_INVALID: a partnered library's
     # Properties section and any library's use of the reserved attribute.
     SCHEMA_LIBRARY_PROPERTIES_DECLARED = "SCHEMA_LIBRARY_PROPERTIES_DECLARED"
     SCHEMA_LIBRARY_PROPERTIES_MISMATCH = "SCHEMA_LIBRARY_PROPERTIES_MISMATCH"
     SCHEMA_LIBRARY_RESERVED = "SCHEMA_LIBRARY_RESERVED"
-    # Reported as SCHEMA_LIBRARY_INVALID (reason h): an unmerged partnered library has a Sources, Prefixes or
+    # Reported as SCHEMA_LIBRARY_INVALID: an unmerged partnered library has a Sources, Prefixes or
     # External annotations row with the same key as a row of its partner.
     SCHEMA_LIBRARY_EXTRAS_DUPLICATE = "SCHEMA_LIBRARY_EXTRAS_DUPLICATE"
-    # Reported as SCHEMA_LIBRARY_INVALID (reason c): a partnered library whose withStandard is earlier than 8.2.0.
+    # Reported as SCHEMA_LIBRARY_INVALID: a partnered library whose withStandard is earlier than 8.2.0.
     SCHEMA_LIBRARY_PARTNER_TOO_OLD = "SCHEMA_LIBRARY_PARTNER_TOO_OLD"
-    # Reported as SCHEMA_LIBRARY_INVALID (reason o): unmerged is true in a library header without withStandard.
+    # Reported as SCHEMA_LIBRARY_INVALID: unmerged is true in a library header without withStandard.
     SCHEMA_LIBRARY_UNMERGED_WITHOUT_PARTNER = "SCHEMA_LIBRARY_UNMERGED_WITHOUT_PARTNER"
-    # Reported as SCHEMA_HEADER_INVALID (reason c): unmerged is true in a standard schema header.
+    # Reported as SCHEMA_HEADER_INVALID: unmerged is true in a standard schema header.
     SCHEMA_STANDARD_UNMERGED = "SCHEMA_STANDARD_UNMERGED"
-    # Reported as SCHEMA_LIBRARY_INVALID (reasons m and n): a library tag with a reserved name, and a library node
+    # Reported as SCHEMA_LIBRARY_INVALID: a library tag with a reserved name, and a library node
     # placed under a reserved tag.
     SCHEMA_LIBRARY_RESERVED_NAME = "SCHEMA_LIBRARY_RESERVED_NAME"
     SCHEMA_LIBRARY_UNDER_RESERVED = "SCHEMA_LIBRARY_UNDER_RESERVED"
-    # A standard schema disagrees with reserved_tags.json (specification Appendix B SCHEMA_RESERVED_INVALID).
+    # A standard schema disagrees with reserved_tags.json (SCHEMA_RESERVED_INVALID).
     SCHEMA_RESERVED_INVALID = "SCHEMA_RESERVED_INVALID"
-    # Reported as SCHEMA_RESERVED_INVALID (reasons a and b).
+    # Reported as SCHEMA_RESERVED_INVALID: a reserved tag or attribute missing, and a reserved tag with a child.
     SCHEMA_RESERVED_TAG_MISSING = "SCHEMA_RESERVED_TAG_MISSING"
     SCHEMA_RESERVED_ATTRIBUTE_MISSING = "SCHEMA_RESERVED_ATTRIBUTE_MISSING"
     SCHEMA_RESERVED_HAS_CHILD = "SCHEMA_RESERVED_HAS_CHILD"
-    # Compliance issues for a schema that loaded: an unrecognized header attribute (Appendix B
-    # SCHEMA_HEADER_INVALID b, issue #1510) and a required section absent from the file (SCHEMA_SECTION_MISSING a,
-    # issue #1466). The same codes are also raised as HedFileError for a header or section a loader cannot read.
+    # Compliance issues for a schema that loaded: an unrecognized header attribute (SCHEMA_HEADER_INVALID,
+    # issue #1510) and a required section absent from the file (SCHEMA_SECTION_MISSING, issue #1466). The same
+    # codes are also raised as HedFileError for a header or section a loader cannot read.
     SCHEMA_HEADER_INVALID = "SCHEMA_HEADER_INVALID"
     SCHEMA_SECTION_MISSING = "SCHEMA_SECTION_MISSING"
 

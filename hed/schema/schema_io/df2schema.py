@@ -92,7 +92,7 @@ class SchemaLoaderDF(SchemaLoader):
         raise HedFileError(
             HedExceptions.SCHEMA_LOAD_FAILED,
             f"TSV schema is missing {len(names)} file(s) of its layout: {names}. Every file of the layout is "
-            f"written for every schema (specification Appendix A.5.1).",
+            f"written for every schema.",
             self.name,
         )
 
@@ -100,7 +100,7 @@ class SchemaLoaderDF(SchemaLoader):
         """Raise if a file of the TSV layout is missing (issue #1513).
 
         The TSV files of standard schema 8.3.0 and its partnered libraries have no Sources, Prefixes, or
-        AnnotationPropertyExternal files (specification Appendix B.3), so those three are optional before 8.4.0.
+        AnnotationPropertyExternal files, so those three are optional before 8.4.0.
         """
         missing = getattr(self, "_missing_files", [])
         if missing and self._extras_files_optional():
@@ -347,7 +347,7 @@ class SchemaLoaderDF(SchemaLoader):
 
     def _add_to_dict(self, row_number, row, entry, key_class):
         if entry.has_attribute(HedKey.InLibrary) and not self._loading_merged and not self.appending_to_schema:
-            # The merge sets inLibrary anyway, so the schema loads; check_compliance reports it (spec 3.1.2.4).
+            # The merge sets inLibrary anyway, so the schema loads; check_compliance reports it.
             self._add_load_issue(
                 HedExceptions.SCHEMA_LIBRARY_INVALID,
                 "Library tag in unmerged schema has InLibrary attribute",

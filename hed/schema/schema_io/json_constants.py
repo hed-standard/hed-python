@@ -23,7 +23,7 @@ PREFIXES_KEY = "prefixes"
 EXTERNAL_ANNOTATIONS_KEY = "external_annotations"
 IN_LIBRARY_KEY = "inLibrary"
 
-# Every one of these keys is present in every JSON schema file (specification Appendix A.4.1), in this order;
+# Every one of these keys is present in every JSON schema file, in this order;
 # the value is the name of the section reported when the key is absent.
 REQUIRED_SECTION_KEYS = {
     PROLOGUE_KEY: "prologue",

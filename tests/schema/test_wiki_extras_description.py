@@ -1,8 +1,8 @@
 """A comma in the description of a MediaWiki Sources, Prefixes, or External annotations row (issue #1516).
 
 The value of ``description`` runs from ``description=`` to the end of the row and may contain commas; the row is
-split at commas only before the description pair (HED specification Appendix A.2.5.7). A piece before the
-description pair that is not a ``name=value`` pair is WIKI_DELIMITERS_INVALID e.
+split at commas only before the description pair. A piece before the
+description pair that is not a ``name=value`` pair is WIKI_DELIMITERS_INVALID.
 """
 
 import unittest

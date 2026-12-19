@@ -44,7 +44,7 @@ class HedSchemaSection:
 
     Attributes:
         all_names (dict[str, HedSchemaEntry]): Map from name, as first written, to entry. In a case-insensitive
-            section, lookups and duplicate checks ignore case (specification 3.1.5).
+            section, lookups and duplicate checks ignore case.
         all_entries (list[HedSchemaEntry]): Entries in insertion order.
         valid_attributes (dict[str, HedSchemaEntry]): Attribute entries that are
             declared valid for this section.
@@ -98,7 +98,7 @@ class HedSchemaSection:
 
     def _create_tag_entry(self, name):
         # A name the code knows is stored in the code's spelling, so that every later lookup of it, exact or
-        # not, finds it: case-insensitive names written in another case are the same name (specification 3.1.5).
+        # not, finds it: case-insensitive names written in another case are the same name.
         if not self.case_sensitive:
             stored = code_spelling(name, self._section_key)
             if stored != name:
@@ -233,7 +233,7 @@ class HedSchemaSection:
 class HedSchemaUnitSection(HedSchemaSection):
     """The schema section containing units.
 
-    Unit names and unit symbols are case-sensitive (specification 3.1.4.4): ``volt`` and ``Volt`` are different
+    Unit names and unit symbols are case-sensitive: ``volt`` and ``Volt`` are different
     units, so names are stored and looked up exactly as written, and only an exact repeat is a duplicate.
     """
 
@@ -248,7 +248,7 @@ class HedSchemaUnitClassSection(HedSchemaSection):
     def _check_if_duplicate(self, name_key, new_entry):
         """Allow adding units to existing unit classes, using a placeholder with no attributes or description.
 
-        A redeclaration with a description is a duplicate, as one with attributes is (spec SCHEMA_LIBRARY_INVALID i).
+        A redeclaration with a description is a duplicate, as one with attributes is (SCHEMA_LIBRARY_INVALID).
         """
         if (
             name_key in self
@@ -362,7 +362,7 @@ class HedSchemaTagSection(HedSchemaSection):
             self.inheritable_attributes = [
                 name
                 for name, value in attribute_section.items()
-                # Schema attribute names are case-insensitive (specification 3.1.5).
+                # Schema attribute names are case-insensitive.
                 if not value.has_attribute(HedKey.AnnotationProperty) and name.casefold() != HedKey.InLibrary.casefold()
             ]
         else:

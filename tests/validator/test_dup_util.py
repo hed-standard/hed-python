@@ -6,7 +6,7 @@ from hed.validator.util.dup_util import DuplicateChecker
 
 
 class TestDuplicateCheckerPlaceholders(unittest.TestCase):
-    """A tag with an unfilled # repeats no other tag; a filled one compares by its value (3.2.9.3 rule 10)."""
+    """A tag with an unfilled # repeats no other tag; a filled one compares by its value."""
 
     @classmethod
     def setUpClass(cls):

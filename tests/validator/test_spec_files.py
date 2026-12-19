@@ -1,4 +1,4 @@
-"""The file-version gate for the specification's JSON files (specification Appendix A.6.1)."""
+"""The file-version gate for the specification's JSON files."""
 
 import copy
 import json

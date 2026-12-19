@@ -36,7 +36,7 @@ def schema_error_library_properties_declared(tag, library, with_standard):
     return (
         f"Property '{tag}' is declared by library '{library}', which is partnered with HED {with_standard} and "
         f"unmerged: an unmerged partnered library has an empty Properties section, since its properties are its "
-        f"partner's (specification Appendix B SCHEMA_LIBRARY_INVALID j)."
+        f"partner's."
     )
 
 
@@ -44,8 +44,7 @@ def schema_error_library_properties_declared(tag, library, with_standard):
 def schema_error_library_properties_mismatch(tag, library, with_standard, difference):
     return (
         f"Property '{tag}' of library '{library}', merged with HED {with_standard}, {difference}: a merged partnered "
-        f"library's Properties section is identical to its partner's (specification Appendix B "
-        f"SCHEMA_LIBRARY_INVALID k)."
+        f"library's Properties section is identical to its partner's."
     )
 
 
@@ -53,7 +52,7 @@ def schema_error_library_properties_mismatch(tag, library, with_standard, differ
 def schema_error_library_partner_too_old(library, with_standard):
     return (
         f"Library '{library}' is partnered with HED {with_standard}, which is earlier than 8.2.0; a partner must be a "
-        f"standard schema version 8.2.0 or later (specification 3.1.2.1, Appendix B SCHEMA_LIBRARY_INVALID c)."
+        f"standard schema version 8.2.0 or later."
     )
 
 
@@ -61,7 +60,7 @@ def schema_error_library_partner_too_old(library, with_standard):
 def schema_error_library_unmerged_without_partner(unmerged_value):
     return (
         f'The library schema header has unmerged="{unmerged_value}" but no withStandard attribute; only a '
-        f"partnered library schema has an unmerged form (specification 3.1.4.1, Appendix B SCHEMA_LIBRARY_INVALID o)."
+        f"partnered library schema has an unmerged form."
     )
 
 
@@ -69,7 +68,7 @@ def schema_error_library_unmerged_without_partner(unmerged_value):
 def schema_error_standard_unmerged(unmerged_value):
     return (
         f'The standard schema header has unmerged="{unmerged_value}"; only a partnered library schema has an '
-        f"unmerged form (specification 3.1.4.1, Appendix B SCHEMA_HEADER_INVALID c)."
+        f"unmerged form."
     )
 
 
@@ -77,8 +76,7 @@ def schema_error_standard_unmerged(unmerged_value):
 def schema_error_library_extras_duplicate(tag, library, with_standard, section):
     return (
         f"The {section} row '{tag}' of library '{library}', which is partnered with HED {with_standard} and "
-        f"unmerged, has the same key as a row of its partner; an unmerged library lists only rows of its own "
-        f"(specification 3.1.2.2, Appendix B SCHEMA_LIBRARY_INVALID h)."
+        f"unmerged, has the same key as a row of its partner; an unmerged library lists only rows of its own."
     )
 
 
@@ -86,74 +84,56 @@ def schema_error_library_extras_duplicate(tag, library, with_standard, section):
 def schema_error_library_reserved(tag, library, section):
     return (
         f"'{tag}' in the {section} section of library '{library}' uses the reserved attribute; no library schema "
-        f"may carry it on its own elements, only a standard schema (specification Appendix B "
-        f"SCHEMA_LIBRARY_INVALID l)."
+        f"may carry it on its own elements, only a standard schema."
     )
 
 
 @hed_error(SchemaErrors.SCHEMA_LIBRARY_RESERVED_NAME, actual_code=SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
 def schema_error_library_reserved_name(tag, library):
-    return (
-        f"Library '{library}' defines the tag '{tag}', whose name is a reserved tag of a standard schema "
-        f"(specification Appendix B SCHEMA_LIBRARY_INVALID m)."
-    )
+    return f"Library '{library}' defines the tag '{tag}', whose name is a reserved tag of a standard schema."
 
 
 @hed_error(SchemaErrors.SCHEMA_LIBRARY_UNDER_RESERVED, actual_code=SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
 def schema_error_library_under_reserved(tag, library, reserved_tag):
     return (
         f"Library '{library}' places '{tag}' under the reserved tag '{reserved_tag}'; a reserved tag has no "
-        f"child other than '#' (specification Appendix B SCHEMA_LIBRARY_INVALID n)."
+        f"child other than '#'."
     )
 
 
 @hed_error(SchemaErrors.SCHEMA_HEADER_INVALID)
 def schema_error_header_invalid(attribute_name, attribute_value):
-    return (
-        f'The schema header has the unrecognized attribute {attribute_name}="{attribute_value}" '
-        f"(specification 3.1.4.1, Appendix B SCHEMA_HEADER_INVALID b)."
-    )
+    return f'The schema header has the unrecognized attribute {attribute_name}="{attribute_value}".'
 
 
 @hed_error(SchemaErrors.SCHEMA_SECTION_MISSING)
 def schema_error_section_missing(section):
-    return (
-        f"The required '{section}' section is missing from the schema file; it was loaded as empty "
-        f"(specification 3.1.4.10, Appendix B SCHEMA_SECTION_MISSING a)."
-    )
+    return f"The required '{section}' section is missing from the schema file; it was loaded as empty."
 
 
 @hed_error(SchemaErrors.SCHEMA_RESERVED_TAG_MISSING, actual_code=SchemaErrors.SCHEMA_RESERVED_INVALID)
 def schema_error_reserved_tag_missing(tag, version):
-    return (
-        f"Standard schema {version} does not define '{tag}', which reserved_tags.json names for this version "
-        f"(specification Appendix B SCHEMA_RESERVED_INVALID a)."
-    )
+    return f"Standard schema {version} does not define '{tag}', which reserved_tags.json names for this version."
 
 
 @hed_error(SchemaErrors.SCHEMA_RESERVED_ATTRIBUTE_MISSING, actual_code=SchemaErrors.SCHEMA_RESERVED_INVALID)
 def schema_error_reserved_attribute_missing(tag, attribute, version):
     return (
-        f"'{tag}' lacks the {attribute} attribute, which the reserved-tag rules rely on in standard schema "
-        f"{version} (specification Appendix B SCHEMA_RESERVED_INVALID a)."
+        f"'{tag}' lacks the {attribute} attribute, which the reserved-tag rules rely on in standard schema {version}."
     )
 
 
 @hed_error(SchemaErrors.SCHEMA_RESERVED_HAS_CHILD, actual_code=SchemaErrors.SCHEMA_RESERVED_INVALID)
 def schema_error_reserved_has_child(tag, child):
-    return (
-        f"The reserved tag '{tag}' has the child '{child}'; a reserved tag has no child other than '#' "
-        f"(specification Appendix B SCHEMA_RESERVED_INVALID b)."
-    )
+    return f"The reserved tag '{tag}' has the child '{child}'; a reserved tag has no child other than '#'."
 
 
 @hed_error(SchemaErrors.SCHEMA_INVALID_SIBLING, actual_code=SchemaErrors.SCHEMA_PLACEHOLDER_INVALID)
 def schema_error_SCHEMA_INVALID_SIBLING(tag, sibling_tag_list):
     tag_join_delimiter = ", "
     return (
-        f"Placeholder tag '{str(tag)}' has siblings. Placeholder tags must be an only child "
-        f"(specification 3.1.4.3, Appendix B SCHEMA_PLACEHOLDER_INVALID a). Extra tags:"
-        + f"{tag_join_delimiter}{tag_join_delimiter.join(str(n) for n in sibling_tag_list)}"
+        f"Placeholder tag '{str(tag)}' has siblings. Placeholder tags must be an only child. "
+        f"Extra tags:" + f"{tag_join_delimiter}{tag_join_delimiter.join(str(n) for n in sibling_tag_list)}"
     )
 
 
@@ -161,9 +141,8 @@ def schema_error_SCHEMA_INVALID_SIBLING(tag, sibling_tag_list):
 def schema_error_SCHEMA_INVALID_CHILD(tag, child_tag_list):
     tag_join_delimiter = ", "
     return (
-        f"Placeholder tag '{str(tag)}' has children. Placeholder tags must have no children "
-        f"(specification 3.1.4.3, Appendix B SCHEMA_PLACEHOLDER_INVALID b). Extra tags:"
-        + f"{tag_join_delimiter}{tag_join_delimiter.join(str(n) for n in child_tag_list)}"
+        f"Placeholder tag '{str(tag)}' has children. Placeholder tags must have no children. "
+        f"Extra tags:" + f"{tag_join_delimiter}{tag_join_delimiter.join(str(n) for n in child_tag_list)}"
     )
 
 
@@ -279,7 +258,7 @@ def schema_error_bool_attribute_has_value(tag, invalid_value, attribute_name):
 def schema_error_SCHEMA_UNIT_CLASS_MULTIPLE(tag, unit_classes):
     return (
         f"Placeholder '{tag}' lists more than one unit class: '{unit_classes}'. "
-        f"A placeholder has at most one unit class (specification 4.0.0)."
+        f"A placeholder has at most one unit class."
     )
 
 
@@ -291,7 +270,7 @@ def schema_error_SCHEMA_UNIT_CLASS_NOT_NUMERIC(tag, unit_class, value_class):
     value_class = value_class or "no valueClass"
     return (
         f"Placeholder '{tag}' has unitClass '{unit_class}' but {value_class}; "
-        f"a placeholder with a unit class must have valueClass=numericClass (specification 4.0.0)."
+        f"a placeholder with a unit class must have valueClass=numericClass."
     )
 
 
@@ -299,7 +278,7 @@ def schema_error_SCHEMA_UNIT_CLASS_NOT_NUMERIC(tag, unit_class, value_class):
 def schema_error_SCHEMA_ANY_UNITS_HAS_UNITS(unit_class, units):
     return (
         f"Pseudo unit class '{unit_class}' must not list units; it lists: '{units}'. "
-        f"It stands for every unit class of the schema (specification 4.0.0)."
+        f"It stands for every unit class of the schema."
     )
 
 
@@ -309,7 +288,7 @@ def schema_error_SCHEMA_ANY_UNITS_HAS_UNITS(unit_class, units):
 def schema_error_SCHEMA_ANY_UNITS_HAS_DEFAULT(unit_class, default_units):
     return (
         f"Pseudo unit class '{unit_class}' must not have defaultUnits (found '{default_units}'); "
-        f"a value without a unit on such a placeholder is valid but has no default unit (specification 4.0.0)."
+        f"a value without a unit on such a placeholder is valid but has no default unit."
     )
 
 
@@ -322,7 +301,7 @@ def schema_error_SCHEMA_UNIT_IN_TWO_CLASSES(unit_name, unit_classes):
 def schema_error_SCHEMA_UNIT_DERIVED_IN_TWO_CLASSES(unit_string, unit_classes):
     return (
         f"Unit string '{unit_string}' is derived by more than one unit class ({unit_classes}) and listed by none, "
-        f"so it would be ambiguous on a placeholder that accepts any unit (specification 4.0.0)."
+        f"so it would be ambiguous on a placeholder that accepts any unit."
     )
 
 
@@ -429,30 +408,31 @@ def schema_error_SCHEMA_ANNOTATION_INVALID(
     Parameters:
         tag (str): The name of the schema entry carrying the annotation.
         annotation_value (str): The single annotation value being checked.
-        reason (str): The reason letter from Appendix B: 'a' to 'e'.
-        prefix (str): Reasons a, b, d, e - the prefix at fault, including the colon.
-        annotation_id (str): Reasons b, e - the id part of the prefix:id.
-        source_text (str): Reason c - the text following dc:source.
-        term (str): Reason d - the mapping or property value that should be prefix:term.
+        reason (str): Which check failed: 'prefix_unknown', 'external_unknown', 'source_unknown',
+            'term_not_prefixed' or 'external_prefix_unknown'.
+        prefix (str): The prefix at fault, including the colon (all but 'source_unknown').
+        annotation_id (str): The id part of the prefix:id ('external_unknown', 'external_prefix_unknown').
+        source_text (str): The text following dc:source ('source_unknown').
+        term (str): The mapping or property value that should be prefix:term ('term_not_prefixed').
 
     Returns:
         str: The error message.
     """
-    if reason == "e":
+    if reason == "external_prefix_unknown":
         return f"External annotations row '{prefix}{annotation_id}': prefix '{prefix}' is not in the Prefixes section."
     prolog = f"Tag '{tag}' annotation '{annotation_value}': "
-    if reason == "a":
+    if reason == "prefix_unknown":
         return prolog + f"prefix '{prefix}' is not in the Prefixes section."
-    if reason == "b":
+    if reason == "external_unknown":
         return prolog + (
             f"'{prefix}{annotation_id}' is not in the External annotations section; "
             f"an external term is written 'skos:exactMatch {prefix}{annotation_id}'."
         )
-    if reason == "c":
+    if reason == "source_unknown":
         return prolog + (
             f"dc:source value '{source_text}' names no Sources row by name or by a URL under a row's link."
         )
-    if reason == "d":
+    if reason == "term_not_prefixed":
         if prefix:
             return prolog + f"value '{term}' has prefix '{prefix}' that is not in the Prefixes section."
         return prolog + f"value '{term}' is not an external term in prefix notation 'prefix:term'."

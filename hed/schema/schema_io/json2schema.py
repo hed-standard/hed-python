@@ -480,7 +480,7 @@ class SchemaLoaderJSON(SchemaLoader):
                 self._add_to_dict_base(placeholder_entry, HedSectionKey.Tags)
 
         # JSON carries the full path of every tag, so a rooted node is never relocated here; these calls make the
-        # same rooted checks as the other loaders (specification Appendix B, SCHEMA_LIBRARY_INVALID d-f). They run
+        # same rooted checks as the other loaders (SCHEMA_LIBRARY_INVALID). They run
         # after every tag is in, because the order of the members of a JSON object carries no meaning: an anchor
         # may be listed after the nodes rooted under it.
         for entry in rooted_entries:

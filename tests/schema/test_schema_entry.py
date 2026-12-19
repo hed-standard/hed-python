@@ -49,7 +49,7 @@ class TestMockEntry(unittest.TestCase):
 
 
 class TestInheritancePastValueNodes(unittest.TestCase):
-    """Inherited tag attributes pass a node with a # child, except extensionAllowed (specification 3.2.5)."""
+    """Inherited tag attributes pass a node with a # child, except extensionAllowed."""
 
     INHERITED = {
         "tagGroup": True,

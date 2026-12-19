@@ -1,8 +1,7 @@
 """Schema compliance: property attributes, the prologue comma, error severities and repeated extras rows.
 
-Issues #1511 (specification 3.1.4.8), #1505 (Appendix B SCHEMA_CHARACTER_INVALID d), #1515 (Appendix B
-SCHEMA_CHARACTER_INVALID and SCHEMA_ATTRIBUTE_VALUE_INVALID are errors) and #1504 (Appendix B
-SCHEMA_LIBRARY_INVALID h).
+Issues #1511, #1505 (SCHEMA_CHARACTER_INVALID), #1515 (SCHEMA_CHARACTER_INVALID and
+SCHEMA_ATTRIBUTE_VALUE_INVALID are errors) and #1504 (SCHEMA_LIBRARY_INVALID).
 """
 
 import os
@@ -103,7 +102,7 @@ class TestPrologueComma(unittest.TestCase):
 
     def test_a_double_quote_is_invalid_in_the_prologue_epilogue_and_descriptions(self):
         # The character sets are those of the specification's character_sets.json, where "text" has no double quote
-        # (specification 3.1.4.2, 3.1.4.9; Appendix B SCHEMA_CHARACTER_INVALID d, e).
+        # (SCHEMA_CHARACTER_INVALID).
         invalid = [("SCHEMA_CHARACTER_INVALID", ErrorSeverity.ERROR)]
         self.assertEqual(compliance(library_schema(prologue='A "B".')), invalid * 2)
         self.assertEqual(compliance(library_schema(epilogue='A "B".')), invalid * 2)
@@ -131,7 +130,7 @@ class TestSchemaErrorSeverity(unittest.TestCase):
         )
 
     def test_a_boolean_attribute_written_with_a_value_is_an_error(self):
-        # SCHEMA_ATTRIBUTE_VALUE_INVALID b, specification Appendix B and 3.1.4.7 rule 11: an attribute that has
+        # SCHEMA_ATTRIBUTE_VALUE_INVALID: an attribute that has
         # the boolRange property is its name alone. It is read as true whatever is written after it.
         invalid = [("SCHEMA_ATTRIBUTE_VALUE_INVALID", ErrorSeverity.ERROR)]
         self.assertEqual(compliance(library_schema(tag="'''Tag-one'''\n* # {takesValue}")), [])

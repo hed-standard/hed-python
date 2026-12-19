@@ -288,7 +288,7 @@ class TestDuplicateColumns(unittest.TestCase):
         self.assertEqual(input_file.line_problems, [])
 
     def test_bom_and_empty_first_line(self):
-        # An empty first line is one blank column name (TABULAR_INVALID c); it is no longer skipped.
+        # An empty first line is one blank column name (TABULAR_INVALID); it is no longer skipped.
         text = "\ufeff\r\nonset\tduration\r\n1\t2\r\n"
         input_file = BaseInput(io.BytesIO(text.encode("utf-8")), file_type=".tsv")
         self.assertEqual(input_file.blank_columns, [0])
@@ -318,7 +318,7 @@ class TestDuplicateColumns(unittest.TestCase):
         input_file = BaseInput(io.BytesIO(text.encode("utf-8")), file_type=".tsv")
         self.assertEqual(input_file.columns, ['"trial'])
         self.assertEqual(input_file.duplicate_columns, [])
-        # The later lines have more cells than the first line (TABULAR_INVALID f).
+        # The later lines have more cells than the first line (TABULAR_INVALID).
         self.assertEqual(input_file.line_problems, [(2, 3, 1), (3, 3, 1)])
 
     def test_quoted_data_cells(self):
@@ -348,7 +348,7 @@ class TestDuplicateColumns(unittest.TestCase):
             input_file.to_csv()
 
     def test_quoted_tab_splits_the_cell(self):
-        # The row has one cell more than the first line (TABULAR_INVALID f), as the BIDS validator reports it.
+        # The row has one cell more than the first line (TABULAR_INVALID), as the BIDS validator reports it.
         text = 'onset\tnote\tHED\n1\t"a\tb"\tRed\n'
         input_file = BaseInput(io.StringIO(text), file_type=".tsv")
         self.assertEqual(input_file.line_problems, [(2, 4, 3)])
@@ -393,7 +393,7 @@ class TestDuplicateColumns(unittest.TestCase):
 
 
 class TestPaddedAndBlankColumns(unittest.TestCase):
-    """padded_columns and blank_columns: TABULAR_INVALID (b) and (c), read from the header as written."""
+    """padded_columns and blank_columns: TABULAR_INVALID, read from the header as written."""
 
     @staticmethod
     def _text_input(header, rows=("1\t2\t3",)):
@@ -514,7 +514,7 @@ class TestPaddedAndBlankColumns(unittest.TestCase):
 
 
 class TestLineProblems(unittest.TestCase):
-    """line_problems: TABULAR_INVALID (e) empty line and (f) wrong cell count of a text tabular file."""
+    """line_problems: TABULAR_INVALID for an empty line and a wrong cell count of a text tabular file."""
 
     # (text, header cells, problems as (file line, cells found or None for an empty line, cells expected))
     SPLIT_CASES = [
@@ -583,7 +583,7 @@ class TestLineProblems(unittest.TestCase):
         self.assertEqual(input_file.line_problems, [(2, None, 1), (3, 2, 1), (4, 2, 1)])
 
     def test_only_a_line_ending_is_a_blank_column_name(self):
-        # An empty first line is one blank column name (specification 3.2.10); only an empty file has no columns.
+        # An empty first line is one blank column name; only an empty file has no columns.
         for text in ("\n", "\r\n", "﻿\n"):
             with self.subTest(text=text):
                 input_file = BaseInput(io.StringIO(text), file_type=".tsv")

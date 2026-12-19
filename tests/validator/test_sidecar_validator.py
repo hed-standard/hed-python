@@ -35,7 +35,7 @@ class Test(unittest.TestCase):
         issues = sidecar.validate(self.hed_schema)
 
         # Azure repeats only when cat1 and cat2 are both filled (go with go2, stop with go2). The sidecar
-        # check fills one referenced column at a time (specification 3.2.9.3 rule 10), so it reports nothing;
+        # check fills one referenced column at a time, so it reports nothing;
         # the repeat is found when a row with those values is assembled.
         self.assertEqual(len(issues), 0)
         refs = sidecar.get_column_refs()
@@ -105,7 +105,7 @@ class Test(unittest.TestCase):
         return [issue["code"] for issue in sidecar.validate(self.hed_schema)]
 
     def test_empty_or_blank_categorical_annotation(self):
-        # SIDECAR_INVALID f (specification 3.2.9.2, issue #1508): an annotation that is empty or only blanks.
+        # SIDECAR_INVALID (issue #1508): an annotation that is empty or only blanks.
         for annotation in ("", " ", "   "):
             with self.subTest(annotation=annotation):
                 self.assertEqual(self.codes_for_annotation(annotation), ["SIDECAR_INVALID"])
@@ -323,7 +323,7 @@ class TestSidecarFalseNegatives(unittest.TestCase):
         self.assertEqual([str(hed) for hed in tabular.series_a], ["Label/3, Blue"])
 
     def test_brace_name_with_delimiter_not_a_reference(self):
-        # A reference must parse as one tag (specification 3.2.9.3 rule 8), so a name holding a comma or a
+        # A reference must parse as one tag, so a name holding a comma or a
         # parenthesis is never a reference, even when such a column is annotated.
         for name in ["a,b", "a(b)"]:
             with self.subTest(name=name):
@@ -347,7 +347,7 @@ class TestSidecarFalseNegatives(unittest.TestCase):
 
     def test_definitions_alone_valid(self):
         # A dummy entry holds only definitions; its "HED" value is a dictionary of annotations or one HED string
-        # (specification 3.2.8.1). A sidecar alone cannot know the table's columns, so any key may be a dummy entry.
+        # A sidecar alone cannot know the table's columns, so any key may be a dummy entry.
         cases = [
             {"defs": {"HED": {"a": "(Definition/MyDef, (Red))", "b": "(Definition/Other, (Blue))"}}},
             {"defs": {"HED": "(Definition/MyDef, (Red)), (Definition/Other/#, (Label/#))"}},
@@ -372,8 +372,8 @@ class TestSidecarFalseNegatives(unittest.TestCase):
 class TestRemovalSubstitution(unittest.TestCase):
     """A removed reference (its column n/a or blank) is a substitution for the repeat check only (HED 8.4.0).
 
-    Specification 3.2.9.3 rule 10 and its explanation: for TAG_EXPRESSION_REPEATED the annotation with a
-    reference removed (rule 3) is one of the substitutions, for every reference; for {HED} it is the only one.
+    For TAG_EXPRESSION_REPEATED the annotation with a
+    reference removed is one of the substitutions, for every reference; for {HED} it is the only one.
     """
 
     COLOR = {"HED": {"warm": "Blue", "cool": "Green"}}
@@ -424,7 +424,7 @@ class TestRemovalSubstitution(unittest.TestCase):
         self.assertEqual(self.codes(sidecar), ["TAG_EXPRESSION_REPEATED"])
 
     def test_unfilled_placeholders_do_not_repeat(self):
-        # The substitution (Label/#, Label/#) can be the row (Label/left, Label/right) (3.2.9.3 rule 10).
+        # The substitution (Label/#, Label/#) can be the row (Label/left, Label/right).
         self.assertEqual(self.codes({"a": {"HED": "(Label/#, {b})"}, "b": {"HED": "Label/#"}}), [])
 
     def test_groups_with_unfilled_placeholders_do_not_repeat(self):
@@ -549,10 +549,10 @@ class TestDefinitionErrorsReportedOnce(unittest.TestCase):
 
 
 class TestDefinitionLocation(unittest.TestCase):
-    """A misplaced definition in a sidecar breaks one rule or two (specification Appendix B, DEFINITION_INVALID).
+    """A misplaced definition in a sidecar breaks one rule or two (DEFINITION_INVALID).
 
-    Reason a: a Definition tag not in a top-level group (the group checks, message "...top level group..." or
-    "...must be in a group..."). Reason k: a string with a definition holding something other than definition
+    First rule: a Definition tag not in a top-level group (the group checks, message "...top level group..." or
+    "...must be in a group..."). Second rule: a string with a definition holding something other than definition
     groups (message "...only definition groups."), or an entry mixing definitions and other annotations.
     """
 

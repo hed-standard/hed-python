@@ -282,7 +282,7 @@ class TestNamespaceGroups(unittest.TestCase):
                 self._assert_fails([clash, "testconflict_2.0.0"])
 
     def test_shared_element_with_a_different_hed_id_merges(self):
-        # hedId, like inLibrary, is not compared: each library numbers its own elements (spec 3.1.2.4).
+        # hedId, like inLibrary, is not compared: each library numbers its own elements.
         merged = self._load(["testconflict_2.0.0", "testclash_21.0.0"])
         shared = merged.get_tag_entry("Shared-item")
         self.assertEqual(shared.attributes[HedKey.InLibrary], "testconflict,testclash")
@@ -300,7 +300,7 @@ class TestNamespaceGroups(unittest.TestCase):
 
     def test_identical_extra_rows_are_kept_once(self):
         # Rows of the extra sections with the same key and contents in two libraries are kept once; inLibrary is
-        # not compared (spec 3.1.2.4).
+        # not compared.
         for versions in (["testaux_1.2.0", "testclash_22.0.0"], ["testclash_22.0.0", "testaux_1.2.0"]):
             merged = self._load(versions)
             sources = merged.extras[df_constants.SOURCES_KEY]
@@ -309,7 +309,7 @@ class TestNamespaceGroups(unittest.TestCase):
             self.assertEqual(list(prefixes[df_constants.prefix]).count("tx:"), 1)
 
     def test_extra_rows_with_the_same_key_and_other_contents_fail(self):
-        # Spec 3.1.2.4 and Appendix B SCHEMA_LOAD_FAILED e: a Sources, Prefixes or External annotations row with
+        # SCHEMA_LOAD_FAILED: a Sources, Prefixes or External annotations row with
         # the key of another library's row must have the same contents.
         for version, section, column in (
             ("testclash_23.0.0", "Sources", "link"),
@@ -333,7 +333,7 @@ class TestNamespaceGroups(unittest.TestCase):
             self.assertTrue(merged.extras[df_constants.SOURCES_KEY] is not None, versions)
 
     def test_identical_extra_rows_name_every_library(self):
-        # A row kept once names each library that contributes it (spec 3.1.2.4), in either file form.
+        # A row kept once names each library that contributes it, in either file form.
         folder = make_xml_folder(["8.5.0"], [(os.path.join(FIXTURE_DIR, "HED_testclash_22.0.0.xml"), "")])
         try:
             testaux = load_schema(os.path.join(FIXTURE_DIR, "HED_testaux_1.2.0.xml"), xml_folder=folder)
@@ -602,7 +602,7 @@ class TestNamespaceGroups(unittest.TestCase):
         )
 
     def test_unknown_header_attribute_of_later_member_kept(self):
-        # Specification 3.1.4.1: an unrecognized header attribute is SCHEMA_HEADER_INVALID from compliance, so the
+        # An unrecognized header attribute is SCHEMA_HEADER_INVALID from compliance, so the
         # merged header must keep it from every member, not only the first (issue #1510).
         folder = tempfile.mkdtemp()
         try:
@@ -643,7 +643,7 @@ class TestNamespaceGroups(unittest.TestCase):
     def test_merged_member_is_the_base(self):
         # Save one library in merged form; a group that lists it builds on that file rather than on a separate
         # copy of the standard, wherever it is listed. The members stay in listing order, which decides the
-        # spelling of a name written with different capitalization (spec 3.1.2.4).
+        # spelling of a name written with different capitalization.
         folder = tempfile.mkdtemp()
         try:
             merged_path = os.path.join(folder, "HED_testconflict_2.0.0.xml")
@@ -1120,7 +1120,7 @@ class TestPartnerUnitClassRedeclaration(unittest.TestCase):
 
     def test_redeclaration_with_content_cannot_be_loaded(self):
         # Only a bare redeclaration adds units; one with a description or attributes reuses a name of the
-        # standard partner, and such a library cannot be loaded (spec 3.1.2.4, 7.4.1).
+        # standard partner, and such a library cannot be loaded.
         cases = {
             "description": "* timeUnits <nowiki>[Units of time.]</nowiki>",
             "attribute": "* timeUnits <nowiki>{defaultUnits=s}</nowiki>",
@@ -1134,12 +1134,12 @@ class TestPartnerUnitClassRedeclaration(unittest.TestCase):
 
 
 class TestPartnerNameReuse(unittest.TestCase):
-    """A partnered library that reuses a name of its standard partner cannot be loaded (spec 3.1.2.4, 7.4.1).
+    """A partnered library that reuses a name of its standard partner cannot be loaded.
 
     The tags, unit classes and units are covered by TestHedSchemaMerging.test_bad_schemas
     (tests/schema/test_hed_schema_io.py) and TestPartnerUnitClassRedeclaration; these cover the other element types.
     A schema property is neither a schema element nor a schema attribute: a library that declares one loads, and
-    schema compliance reports it (SCHEMA_LIBRARY_INVALID j).
+    schema compliance reports it (SCHEMA_LIBRARY_INVALID).
     """
 
     @staticmethod

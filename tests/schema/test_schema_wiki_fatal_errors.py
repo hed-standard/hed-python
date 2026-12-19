@@ -21,7 +21,7 @@ class TestHedSchema(unittest.TestCase):
             "empty_file.mediawiki": HedExceptions.WIKI_LINE_INVALID,
             "HED_header_invalid_version.mediawiki": HedExceptions.SCHEMA_VERSION_INVALID,
             "HED_header_missing_version.mediawiki": HedExceptions.SCHEMA_VERSION_INVALID,
-            # No version: the invalid library name alone would load (spec 3.1.2.4), the missing version does not.
+            # No version: the invalid library name alone would load, the missing version does not.
             "HED_header_bad_library.mediawiki": HedExceptions.SCHEMA_VERSION_INVALID,
             "HED_schema_out_of_order.mediawiki": HedExceptions.SCHEMA_SECTION_MISSING,
             "empty_node.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
@@ -121,7 +121,7 @@ class TestHedSchema(unittest.TestCase):
     def test_attribute_invalid(self):
         path = os.path.join(self.full_base_folder, "attribute_unknown1.mediawiki")
         schema = load_schema(path)
-        # The fixture is a fragment that defines no reserved tags (SCHEMA_RESERVED_INVALID a), not the point here.
+        # The fixture is a fragment that defines no reserved tags (SCHEMA_RESERVED_INVALID), not the point here.
         issues = [i for i in schema.check_compliance() if i["code"] != "SCHEMA_RESERVED_INVALID"]
-        # Seven unknown attributes; the comma in the epilogue is allowed from specification 4.0.0 (issue #1505).
+        # Seven unknown attributes; the comma in the epilogue is allowed (issue #1505).
         self.assertEqual(len(issues), 7)

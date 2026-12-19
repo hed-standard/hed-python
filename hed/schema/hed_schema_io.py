@@ -262,7 +262,7 @@ def _finish_load(loader, xml_folder):
 
     Loaders return exactly what a file declares; for an unmerged partnered library that is the
     library's own elements only. Such a file is the one-member namespace group: the partner is loaded
-    once through the cache and copied, and the library is inserted into that copy (spec 3.1.2.2).
+    once through the cache and copied, and the library is inserted into that copy.
     Standard schemas, unpartnered libraries, merged library files, and appends into an existing
     schema are simply parsed.
 
@@ -416,7 +416,7 @@ def _load_schema_version(xml_version=None, xml_folder=None):
     Raises:
         HedFileError: The xml_version is not valid.
         HedFileError: The specified version cannot be found or loaded.
-        HedFileError: SCHEMA_LOAD_FAILED - the versions in the namespace cannot be combined (spec 3.1.2.4).
+        HedFileError: SCHEMA_LOAD_FAILED - the versions in the namespace cannot be combined.
         HedFileError: Other fatal errors loading the schema (These are unlikely if you are not editing them locally).
         HedFileError: The prefix is invalid.
     """
@@ -520,8 +520,8 @@ def _resolve_version_path(xml_version, xml_folder=None):
             f"Invalid version format '{version_to_validate}': {validation_error}",
             xml_version,
         )
-    # A version specification may not name a standard schema earlier than 8.0.0 (specification 3.1.1,
-    # SCHEMA_LOAD_FAILED g; issue #1522).
+    # A version specification may not name a standard schema earlier than 8.0.0
+    # (SCHEMA_LOAD_FAILED; issue #1522).
     if not library_name and Version(version_to_validate).major < 8:
         raise HedFileError(
             HedExceptions.SCHEMA_LOAD_FAILED,

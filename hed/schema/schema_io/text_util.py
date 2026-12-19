@@ -43,7 +43,7 @@ def add_attribute_value(attributes, name, value):
     """Add one value of a schema attribute to the attributes of an element, combining repeated names.
 
     An element may list the same attribute more than once, in one case or in several: schema attribute and
-    schema property names are case-insensitive (specification 3.1.5). All the values are kept: the values of a
+    schema property names are case-insensitive. All the values are kept: the values of a
     repeated attribute are joined with commas under the first spelling, so ``relatedTag=Event`` and
     ``RelatedTag=Action`` give ``relatedTag`` the value ``Event,Action``.
 

@@ -61,7 +61,7 @@ def column_name_text(name) -> str:
 
 
 def check_column_names(names) -> tuple[list, list[int], list]:
-    """Find the column names that break the column-name rules (TABULAR_INVALID b, c and a).
+    """Find the column names that break the column-name rules (TABULAR_INVALID).
 
     Names are compared exactly as given; nothing is trimmed.
 
@@ -70,10 +70,10 @@ def check_column_names(names) -> tuple[list, list[int], list]:
 
     Returns:
         tuple: Three lists.
-            - padded: each distinct name that begins or ends with whitespace, in header order (reason b).
-            - blank: the 0-based position of each blank name, in header order (reason c).
+            - padded: each distinct name that begins or ends with whitespace, in header order.
+            - blank: the 0-based position of each blank name, in header order.
             - repeated: each other string name that appears more than once, in order of its second
-              appearance (reason a). A padded name that is also repeated is listed only as padded, and
+              appearance. A padded name that is also repeated is listed only as padded, and
               blank names are never repeats.
     """
     padded = []

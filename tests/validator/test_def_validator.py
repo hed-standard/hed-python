@@ -403,7 +403,7 @@ class TestDefValueUnits(unittest.TestCase):
         return [issue["code"] for issue in issues]
 
     def test_units_after_definition_placeholder(self):
-        # DEF_INVALID (c), specification Appendix B: bad units in a Def value are reported once, as DEF_INVALID.
+        # DEF_INVALID: bad units in a Def value are reported once, as DEF_INVALID.
         self.assertEqual(self.codes("Def/Freq/3 kHz"), ["DEF_INVALID"])
         self.assertEqual(self.codes("Def/Freq/3"), [])
 

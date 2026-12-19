@@ -129,7 +129,7 @@ class SchemaLoaderXML(SchemaLoader):
         """
         for attr_el in element.findall(xml_constants.ATTRIBUTE_ELEMENT):
             name_el = attr_el.find(xml_constants.NAME_ELEMENT)
-            # Schema attribute names are case-insensitive (specification 3.1.5).
+            # Schema attribute names are case-insensitive.
             if name_el is not None and (name_el.text or "").casefold() == xml_constants.IN_LIBRARY_ELEMENT.casefold():
                 val_el = attr_el.find(xml_constants.VALUE_ELEMENT)
                 return val_el.text if val_el is not None and val_el.text else ""
@@ -313,7 +313,7 @@ class SchemaLoaderXML(SchemaLoader):
 
                 if len(parts) != 2:
                     # Not used for loading: the value is dropped and the schema loads; check_compliance reports
-                    # it (spec 3.1.2.4).
+                    # it.
                     self._pending_load_issues.append(
                         {
                             "code": HedExceptions.SCHEMA_HEADER_INVALID,
@@ -417,7 +417,7 @@ class SchemaLoaderXML(SchemaLoader):
 
     def _add_to_dict(self, entry, key_class):
         if entry.has_attribute(HedKey.InLibrary) and not self._loading_merged and not self.appending_to_schema:
-            # The merge sets inLibrary anyway, so the schema loads; check_compliance reports it (spec 3.1.2.4).
+            # The merge sets inLibrary anyway, so the schema loads; check_compliance reports it.
             self._add_load_issue(
                 HedExceptions.SCHEMA_LIBRARY_INVALID, "Library tag in unmerged schema has InLibrary attribute"
             )

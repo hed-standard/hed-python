@@ -1,4 +1,4 @@
-"""ELEMENT_DEPRECATED for a deprecated unit or unit modifier (specification Appendix B ELEMENT_DEPRECATED b, #1506).
+"""ELEMENT_DEPRECATED for a deprecated unit or unit modifier (#1506).
 
 testaux 1.1.0 from hed-tests deprecates the unit bigauxunit and the unit modifier auxMod; auxunit and the SI unit
 auxsiunit are not deprecated.

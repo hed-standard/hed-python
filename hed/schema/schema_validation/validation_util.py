@@ -143,7 +143,7 @@ def _character_sets():
 def get_allowed_characters_by_name(character_set_names) -> set[str]:
     """Returns the allowed characters from a list of character set names
 
-    The sets are those of the specification's ``character_sets.json`` (section 2.2), the file the validator uses
+    The sets are those of the specification's ``character_sets.json``, the file the validator uses
     for values. A name that is not a set or an alias is a literal character.
 
     Note: "nonascii" is a special case "character" that is included when one of the sets allows non-ASCII

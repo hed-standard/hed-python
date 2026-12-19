@@ -158,11 +158,11 @@ class SidecarValidator:
         Notes:
             - The annotations of each referenced column are substituted one column at a time, whether or not
               a file uses them, with every other reference removed; the string is also checked with all of its
-              references removed (specification 3.2.9.3 rule 10). A value column's template is substituted
+              references removed. A value column's template is substituted
               with its # unfilled. Combinations that fill several columns are not checked here: the number of
               substitutions is one more than the number of annotations, not their product, and an error that
               needs two columns filled is found when a row is assembled.
-            - Any referenced column can be n/a or blank in a row, which removes the reference (rule 3); for
+            - Any referenced column can be n/a or blank in a row, which removes the reference; for
               {HED}, whose content is known only per row, the removal is the only substitution. A
               substitution with a removal is checked for TAG_EXPRESSION_REPEATED only; other checks may rely
               on a column being filled and wait for the assembled row. So the full string checks run only
@@ -309,7 +309,7 @@ class SidecarValidator:
 
         Notes:
             - A row with allowSpliceInGroup false (Definition, Event-context) forbids a ``{column}`` anywhere in
-              its group (specification 3.2.8 rule 5); other groups are checked after substitution.
+              its group; other groups are checked after substitution.
         """
         reserved_checker = ReservedChecker.get_instance()
         issues = []
@@ -398,7 +398,7 @@ class SidecarValidator:
             if found_hed:
                 val_issues += error_handler.format_error_with_context(SidecarErrors.SIDECAR_HED_USED)
         else:
-            # A HED key is allowed only directly under the entry (specification 3.2.9.1): one in "Levels" or
+            # A HED key is allowed only directly under the entry: one in "Levels" or
             # deeper is SIDECAR_INVALID even when the entry has a valid HED key of its own.
             nested_keys = {key: value for key, value in dict_for_entry.items() if key != "HED"}
             if self._check_for_key("HED", nested_keys):
@@ -416,13 +416,13 @@ class SidecarValidator:
             val_issues += error_handler.format_error_with_context(SidecarErrors.BLANK_HED_STRING)
         for key_name, hed_string in raw_hed_dict.items():
             error_handler.push_error_context(ErrorContext.SIDECAR_KEY_NAME, key_name)
-            # A column value matches a key only when identical (specification 3.2.9.1), so a padded key could only
+            # A column value matches a key only when identical, so a padded key could only
             # match a padded value, which is itself an error: it can never annotate a row.
             if is_padded(key_name):
                 val_issues += error_handler.format_error_with_context(
                     SidecarErrors.SIDECAR_CATEGORY_KEY_PADDED, key_name, column_name
                 )
-            # An annotation that is empty or only blanks is SIDECAR_INVALID f (specification 3.2.9.2); a column
+            # An annotation that is empty or only blanks is SIDECAR_INVALID; a column
             # value with no annotation is given "n/a". A tab or other whitespace is already CHARACTER_INVALID.
             if isinstance(hed_string, str) and not hed_string.strip(" "):
                 val_issues += error_handler.format_error_with_context(SidecarErrors.SIDECAR_ANNOTATION_EMPTY, key_name)
@@ -475,10 +475,10 @@ class SidecarValidator:
                 group; else empty.
 
         Notes:
-            - A string with a definition may hold only definition groups (specification 3.2.8.1; Appendix B,
-              DEFINITION_INVALID k): `Red, (Definition/A)` and `(Red, (Definition/A))` break this rule.
+            - A string with a definition may hold only definition groups (DEFINITION_INVALID): `Red, (Definition/A)`
+              and `(Red, (Definition/A))` break this rule.
             - A definition group is a tag group with a Definition tag among its own children. A definition that is
-              not in a top-level group (`((Definition/A))`, `Definition/A`) breaks reason a instead, which the
+              not in a top-level group (`((Definition/A))`, `Definition/A`) breaks the top-level rule instead, which the
               group checks report; it is not reported again here.
         """
         if not definition_tags:
