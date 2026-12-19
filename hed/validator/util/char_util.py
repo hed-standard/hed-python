@@ -71,9 +71,10 @@ class CharValidator:
         Notes:
             - Only the first character is reported: a string with several is not parsed further, and the two
               braces of ``Label/{x}`` are one defect.
-            - The forbidden characters come from ``character_sets.json`` ``hed_string.forbidden``: ``[ ] ~ "`` and the control code ranges
-              (0-31 and 127-159), whatever the schema version. Curly braces are forbidden where placeholders
-              are not allowed (CHARACTER_INVALID). Schemas before 8.3.0 also reject every non-ASCII character.
+            - The forbidden characters come from ``character_sets.json`` ``hed_string.forbidden``: ``[ ] ~ "``
+              and the control code ranges (0-31 and 127-159), whatever the schema version. Curly braces are
+              forbidden where placeholders are not allowed (CHARACTER_INVALID). Schemas before 8.3.0 also reject
+              every non-ASCII character.
         """
         column_braces = self._sets.column_braces
         for index, character in enumerate(hed_string):

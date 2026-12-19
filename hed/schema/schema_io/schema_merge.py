@@ -1041,8 +1041,9 @@ def use_standard_spelling(schema: HedSchema, partner: HedSchema | None) -> None:
 
 
 # The case-insensitive sections other than tags whose standard elements a merged copy must spell as the partner
-# does, with the kind of element named in a report. Properties are corrected but not reported: this SCHEMA_LIBRARY_INVALID
-# check names schema elements and schema attributes, and a partnered library's Properties section has its own check.
+# does, with the kind of element named in a report. Properties are corrected but not reported: this
+# SCHEMA_LIBRARY_INVALID check names schema elements and schema attributes, and a partnered library's Properties
+# section has its own check.
 _STANDARD_SPELLING_SECTIONS = {
     HedSectionKey.Attributes: "attribute",
     HedSectionKey.Properties: "",

@@ -223,9 +223,9 @@ class SpreadsheetValidator:
         """Report each definition in a sidecar entry whose key is a column of the table, as DEFINITION_INVALID.
 
         A definition belongs in a dummy entry, whose key is not a column name and whose "HED" value, a dictionary
-        of annotations or a single HED string, holds only definitions (DEFINITION_INVALID). A sidecar validated alone cannot tell a dummy entry from a categorical or value entry
-        that holds only definitions; the table can. The entry is reported whatever the rows hold, once for each
-        definition.
+        of annotations or a single HED string, holds only definitions (DEFINITION_INVALID). A sidecar validated
+        alone cannot tell a dummy entry from a categorical or value entry that holds only definitions; the table can.
+        The entry is reported whatever the rows hold, once for each definition.
 
         Parameters:
             sidecar (Sidecar): The sidecar describing the columns.

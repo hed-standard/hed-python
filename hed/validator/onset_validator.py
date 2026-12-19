@@ -26,8 +26,9 @@ class OnsetValidator:
             list[dict]: A list of issues found in validating onsets (i.e., out of order onsets, repeated def names).
 
         Notes:
-            - Two temporal groups with one anchor at one time are TEMPORAL_TAG_ERROR. When the two groups are the same group, as (Def/MyDef, Onset) written twice, they are
-              also a repeated expression, and a defect is reported under one code.
+            - Two temporal groups with one anchor at one time are TEMPORAL_TAG_ERROR. When the two groups are
+              the same group, as (Def/MyDef, Onset) written twice, they are also a repeated expression, and a
+              defect is reported under one code.
         """
         onset_issues = []
         used_def_names = {}  # Anchor name -> the duplicate-check hashes of its temporal groups so far

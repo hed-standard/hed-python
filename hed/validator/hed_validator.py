@@ -206,8 +206,9 @@ class HedValidator:
 
         A blank before or after a slash of the tag path, of a tag extension, or of the slash that begins a value is
         TAG_INVALID, as are leading, trailing and consecutive slashes in the tag path. A slash inside a value is part
-        of the value, and blanks inside a value are judged by the value class, not here. For ``Definition``, ``Def`` and ``Def-expand`` the slash before the second part of
-        the value is treated like the slash that begins the value.
+        of the value, and blanks inside a value are judged by the value class, not here. For ``Definition``,
+        ``Def`` and ``Def-expand`` the slash before the second part of the value is treated like the slash that
+        begins the value.
 
         Parameters:
             original_tag (HedTag): The original tag that is used to report the error.
