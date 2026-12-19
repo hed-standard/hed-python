@@ -153,10 +153,10 @@ class HedIDValidator:
         return issues
 
     def _check_retired_id(self, tag_entry, tag_library, new_id, library_data):
-        """Report a hedId that its schema retired in this version or earlier (SCHEMA_HED_ID_INVALID e).
+        """Report a hedId that its schema retired in this version or earlier (SCHEMA_HED_ID_INVALID).
 
         A retired id is listed under "retired_ids" in hed-schemas library_data.json with the version
-        that removed it ("removed_in"). The specification (Appendix B, SCHEMA_HED_ID_INVALID e) forbids it
+        that removed it ("removed_in"). It is SCHEMA_HED_ID_INVALID
         from that version on; an earlier version, which still had the element, may carry it.
 
         Parameters:

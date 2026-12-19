@@ -110,7 +110,7 @@ class TestHedSchema(unittest.TestCase):
         base_dir = os.path.join(os.path.dirname(__file__), "../data/schema_tests")
         schema_path = os.path.join(base_dir, "schema_utf8_dupe.mediawiki")
         schema = load_schema(schema_path)
-        # The fixture is a fragment that defines no reserved tags (SCHEMA_RESERVED_INVALID a), not the point here.
+        # The fixture is a fragment that defines no reserved tags (SCHEMA_RESERVED_INVALID), not the point here.
         issues = [i for i in schema.check_compliance() if i["code"] != "SCHEMA_RESERVED_INVALID"]
         # This can be 1 or 2, depending on if the "pre-release" warning shows up.
         self.assertTrue(1 <= len(issues) <= 2)
@@ -763,7 +763,7 @@ class TestHedSchemaUnmerged(unittest.TestCase):
         self.assertEqual([issue["code"] for issue in issues], [], f"Got: {issues}")
 
     def test_load_schema_version_merged_duplicates(self):
-        # A schema name may appear only once in a merge group (spec 3.1.2.4). testscoredupe_1.1.0 is
+        # A schema name may appear only once in a namespace group. testscoredupe_1.1.0 is
         # score_1.1.0 under another file name: its header says library=score, version=1.1.0, so it
         # is the same schema listed twice, exactly as listing score_1.1.0 twice is.
         for versions in (["score_1.1.0", "testscoredupe_1.1.0"], ["score_1.1.0", "score_1.1.0"]):
@@ -938,7 +938,7 @@ class TestHedSchemaMerging(unittest.TestCase):
         self.assertEqual(prop_entry.attributes["inLibrary"], "score")
         self.assertTrue(prop_entry.attributes["customElementAttribute"])
 
-        # A schema property carries only hedId (specification 3.1.4.8, issue #1511), so customElementAttribute is
+        # A schema property carries only hedId (issue #1511), so customElementAttribute is
         # valid on every other section and kept on customProperty, but reported there.
         for section_key, section in schema._sections.items():
             if section_key == HedSectionKey.Properties:
@@ -948,7 +948,7 @@ class TestHedSchemaMerging(unittest.TestCase):
 
         # Only check for non-character-invalid issues (SCORE prologue/epilogue has brackets).
         # The fixture declares customProperty, which a partnered library may not: in the unmerged form it is
-        # specification Appendix B SCHEMA_LIBRARY_INVALID (j), and once saved merged and reloaded it is (k), an
+        # SCHEMA_LIBRARY_INVALID, and once saved merged and reloaded it is SCHEMA_LIBRARY_INVALID again, an
         # extra property. customProperty also carries customElementAttribute, which a schema property may not
         # (SCHEMA_ATTRIBUTE_INVALID). These two issues are expected and show the property round-trips.
         issues = schema.check_compliance()
@@ -980,7 +980,7 @@ class TestHedSchemaMerging(unittest.TestCase):
                 os.remove(path2)
 
     def test_bad_schemas(self):
-        """A library that reuses a name of its standard partner cannot be loaded (spec 3.1.2.4, 7.4.1)."""
+        """A library that reuses a name of its standard partner cannot be loaded."""
         partner_name_files = [
             "overlapping_tags1",
             "overlapping_tags2",
@@ -1000,7 +1000,7 @@ class TestHedSchemaMerging(unittest.TestCase):
                 )
 
     def test_duplicate_in_one_schema_loads(self):
-        """A duplicate node within one schema loads; schema compliance reports it (spec 3.1.2.4)."""
+        """A duplicate node within one schema loads; schema compliance reports it."""
         schema1 = load_schema(os.path.join(self.full_base_folder, "issues_tests/HED_dupesubroot_0.0.1.mediawiki"))
         issue_codes = [i["code"] for i in schema1.check_compliance()]
         self.assertIn(SchemaErrors.SCHEMA_DUPLICATE_NODE, issue_codes)
@@ -1008,7 +1008,7 @@ class TestHedSchemaMerging(unittest.TestCase):
     def test_cannot_load_schemas(self):
         # A rooted tag that cannot be placed stops the load: its anchor is not in the partner (badroot), or the
         # rooted value is not a string (invalid3). HED_root_wrong_place declares Instrument-sound, a tag of its
-        # partner 8.2.0, so it cannot be loaded either (spec 3.1.2.4, 7.4.1).
+        # partner 8.2.0, so it cannot be loaded either.
         files = {
             "issues_tests/HED_badroot_0.0.1.mediawiki": HedExceptions.SCHEMA_LIBRARY_INVALID,
             "issues_tests/HED_root_invalid3.mediawiki": HedExceptions.SCHEMA_LIBRARY_INVALID,
@@ -1022,7 +1022,7 @@ class TestHedSchemaMerging(unittest.TestCase):
 
     def test_misplaced_rooted_loads_and_fails_compliance(self):
         # rooted in a standard schema (invalid1) or on a root node of a merged schema (invalid2) is a
-        # single-schema error: the schema loads and check_compliance reports it (spec 3.1.2.4).
+        # single-schema error: the schema loads and check_compliance reports it.
         for file in ("issues_tests/HED_root_invalid1.mediawiki", "issues_tests/HED_root_invalid2.mediawiki"):
             with self.subTest(file=file):
                 loaded = load_schema(os.path.join(self.full_base_folder, file))
@@ -1030,8 +1030,8 @@ class TestHedSchemaMerging(unittest.TestCase):
                 self.assertIn(HedExceptions.SCHEMA_LIBRARY_INVALID, codes)
 
     def test_rooted_node_of_a_merged_schema_must_be_a_direct_child_of_its_anchor(self):
-        # SCHEMA_LIBRARY_INVALID e, specification Appendix B: in a merged schema a node with rooted=XXX is a direct
-        # child of XXX. A node under another parent loads and check_compliance reports it (spec 3.1.2.4).
+        # SCHEMA_LIBRARY_INVALID: in a merged schema a node with rooted=XXX is a direct
+        # child of XXX. A node under another parent loads and check_compliance reports it.
         rooted_node = "Rooted-tag <nowiki>{rooted=Event, inLibrary=testconflict}</nowiki>"
 
         def rooted_issues(*nodes):
@@ -1074,7 +1074,7 @@ class TestHedSchemaMerging(unittest.TestCase):
         self.assertEqual([code for code, _ in issues], [HedExceptions.SCHEMA_LIBRARY_INVALID], issues)
 
     def test_rooted_checks_apply_to_a_merged_json_schema(self):
-        # The JSON loader makes the same rooted checks as the other formats (SCHEMA_LIBRARY_INVALID e and f), so
+        # The JSON loader makes the same rooted checks as the other formats (SCHEMA_LIBRARY_INVALID), so
         # a merged JSON schema whose rooted value names no tag is reported, not passed.
         json_file = os.path.join(self.full_base_folder, "../test_merge/HED_testlocal_4.0.0.json")
         data = json.loads(load_schema(json_file).get_as_json_string())
@@ -1122,7 +1122,7 @@ class TestHedSchemaMerging(unittest.TestCase):
         old_score_schema = load_schema_version("score_1.0.0")
 
         # score 1.0.0 is unpartnered: it has no standard partner to be told apart from, so the loader
-        # does not stamp inLibrary on its entries (specification Appendix A.1.4.8).
+        # does not stamp inLibrary on its entries.
         tag_entry = old_score_schema.get_tag_entry("Modulator")
         self.assertFalse(tag_entry.has_attribute(HedKey.InLibrary))
 
@@ -1248,7 +1248,7 @@ class TestParseVersionList(unittest.TestCase):
         )
 
     def test_duplicate_library_is_kept(self):
-        """A repeated schema is kept so that loading the group reports it (spec 3.1.2.4)."""
+        """A repeated schema is kept so that loading the group reports it."""
         self.assertEqual(parse_version_list(["score", "score"]), {"": "score,score"})
         self.assertEqual(parse_version_list(["ol:otherlib", "ol:otherlib"]), {"ol": "ol:otherlib,otherlib"})
         self.assertEqual(parse_version_list(["score", "mylib", "score"]), {"": "score,mylib,score"})
@@ -1421,7 +1421,7 @@ class TestLoadSchemaWithPrereleasePartner(unittest.TestCase):
 
 
 class TestVersionSpecificationLoadErrors(unittest.TestCase):
-    """SCHEMA_LOAD_FAILED g and h of the specification (3.1.1, issue #1522)."""
+    """SCHEMA_LOAD_FAILED for a namespace or standard version a version specification may not name (issue #1522)."""
 
     def assert_load_failed(self, version):
         with self.assertRaises(HedFileError) as context:
@@ -1447,14 +1447,14 @@ class TestMalformedSchemaInput(unittest.TestCase):
             cls.xml = fp.read()
 
     def test_schema_location_without_two_tokens(self):
-        # Not used for loading: the schema loads and check_compliance reports it (spec 3.1.2.4).
+        # Not used for loading: the schema loads and check_compliance reports it.
         bad = self.xml.replace("xsi:noNamespaceSchemaLocation=", "xsi:schemaLocation=", 1)
         loaded = from_string(bad, schema_format=".xml")
         messages = [i["message"] for i in loaded.check_compliance() if i["code"] == HedExceptions.SCHEMA_HEADER_INVALID]
         self.assertTrue(any("schemaLocation" in message for message in messages), messages)
 
     def test_empty_prologue_and_epilogue(self):
-        # An empty prologue or epilogue is allowed (specification 3.1.4.2: it SHOULD hold an introduction).
+        # An empty prologue or epilogue is allowed (it SHOULD hold an introduction).
         start, end = self.xml.index("<prologue>"), self.xml.index("</prologue>")
         text = self.xml[:start] + "<prologue></prologue>" + self.xml[end + len("</prologue>") :]
         start, end = text.index("<epilogue>"), text.index("</epilogue>")

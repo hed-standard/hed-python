@@ -96,7 +96,7 @@ class DefinitionEntry:
 
         Two definitions are identical when they have the same name and placeholder form and the same contents in
         any order, compared as tag expressions: names without regard to case, values exactly as written
-        (specification 3.2.3 and 3.2.8.1, DEFINITION_INVALID i). ``(Definition/X, (Label/abc))`` and
+        (DEFINITION_INVALID). ``(Definition/X, (Label/abc))`` and
         ``(Definition/X, (Label/ABC))`` are different definitions.
 
         Parameters:

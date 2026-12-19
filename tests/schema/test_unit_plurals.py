@@ -1,4 +1,4 @@
-"""Unit plurals come from the specification's unit_plurals.json (specification 3.1.4.4 and A.8, issue #1517)."""
+"""Unit plurals come from the specification's unit_plurals.json (issue #1517)."""
 
 import unittest
 

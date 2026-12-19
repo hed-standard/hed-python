@@ -34,8 +34,7 @@ class DefValidator(DefinitionDict):
 
         Notes:
             - A Def or Def-expand tag inside a definition is not looked up. It may not be there whatever it
-              names, and is reported once, as DEFINITION_INVALID (specification Appendix B,
-              DEFINITION_INVALID c).
+              names, and is reported once, as DEFINITION_INVALID.
         """
         # This is needed primarily to validate the contents of a def-expand matches the default.
         def_issues = []
@@ -103,7 +102,7 @@ class DefValidator(DefinitionDict):
 
         Notes:
             - A Def or Def-expand tag with no value has no definition name to look up. It is reported once, as
-              TAG_REQUIRES_CHILD, by the tag validator (specification Appendix B, TAG_REQUIRES_CHILD a).
+              TAG_REQUIRES_CHILD, by the tag validator.
         """
         if not def_tag.extension:
             return []

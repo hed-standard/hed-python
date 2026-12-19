@@ -131,11 +131,11 @@ class TestDefinitionDict(TestDefBase):
                 expected_count=1,
                 tag_list=["Age/#", "Item-count/#"],
             ),
-            # The part after the name is not a single '#' (DEFINITION_INVALID l), reported before characters.
+            # The part after the name is not a single '#' (DEFINITION_INVALID), reported before characters.
             "invalidPlaceholderExtension": self.format_error(
                 DefinitionErrors.INVALID_DEFINITION_EXTENSION, tag=0, def_name="InvalidDef1"
             ),
-            # The part after the name is not a single '#' (DEFINITION_INVALID l), reported before characters.
+            # The part after the name is not a single '#' (DEFINITION_INVALID), reported before characters.
             "invalidPlaceholder": self.format_error(
                 DefinitionErrors.INVALID_DEFINITION_EXTENSION, tag=0, def_name="InvalidDef1"
             ),
@@ -152,7 +152,7 @@ class TestDefinitionDict(TestDefBase):
             "doublePoundSignPlaceholder": self.format_error(
                 DefinitionErrors.INVALID_DEFINITION_EXTENSION, tag=0, def_name="InvalidDef"
             ),
-            # A '#' that is not the whole value is PLACEHOLDER_INVALID (reason f), found before the count of
+            # A '#' that is not the whole value is PLACEHOLDER_INVALID, found before the count of
             # placeholder tags is checked.
             "doublePoundSignDiffPlaceholder": self.format_error(
                 ValidationErrors.INVALID_TAG_CHARACTER,
@@ -248,7 +248,7 @@ class TestDefinitionDictInput(unittest.TestCase):
         self.assertEqual([issue["code"] for issue in in_one_string.issues], [ValidationErrors.DEFINITION_INVALID])
 
     def test_def_inside_definition_is_definition_invalid(self):
-        # DEFINITION_INVALID (c), specification Appendix B: whether or not the Def names a known definition.
+        # DEFINITION_INVALID: whether or not the Def names a known definition.
         known = "(Definition/MyColor, (Label/Pie))"
         for contents in [
             "(Red, Def/MyColor)",

@@ -127,7 +127,7 @@ class TestUnpartneredLibrary(unittest.TestCase):
 
 
 class TestRetiredHedId(unittest.TestCase):
-    """SCHEMA_HED_ID_INVALID e: a retired hedId is forbidden from the version that retired it."""
+    """SCHEMA_HED_ID_INVALID: a retired hedId is forbidden from the version that retired it."""
 
     @classmethod
     def setUpClass(cls):
@@ -140,7 +140,7 @@ class TestRetiredHedId(unittest.TestCase):
         entry = hed_schema.tags["Event"]
         entry.attributes[HedKey.HedID] = "HED_0011644"
         issues = HedIDValidator(hed_schema).verify_tag_id(hed_schema, entry, HedKey.HedID)
-        # Event had another hedId in 8.4.0, so the id has also changed (reason d).
+        # Event had another hedId in 8.4.0, so the id has also changed.
         self.assertEqual([i["code"] for i in issues], ["SCHEMA_HED_ID_INVALID", "SCHEMA_HED_ID_INVALID"])
         self.assertIn("changed from the previous schema version", issues[0]["message"])
         self.assertIn("retired in version 8.5.0 (formerly 'uV')", issues[1]["message"])

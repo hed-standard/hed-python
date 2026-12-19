@@ -60,7 +60,7 @@ def attribute_is_deprecated(hed_schema, tag_entry, attribute_name) -> list:
         list[dict]: A list of issues from validating this attribute.
     """
     issues = []
-    # A schema property cannot be deprecated (specification 3.1.4.8), so the properties of a schema attribute are
+    # A schema property cannot be deprecated, so the properties of a schema attribute are
     # not checked here; a property that carries deprecatedFrom is SCHEMA_ATTRIBUTE_INVALID instead.
     if tag_entry.section_key == HedSectionKey.Attributes:
         return issues
@@ -112,8 +112,8 @@ def item_exists_check(hed_schema, tag_entry, attribute_name, section_key) -> lis
             raise ValueError(f"Invalid item type: {section_key}")
 
         if not item_entry:
-            # A rooted value that names no tag is SCHEMA_LIBRARY_INVALID, which the schema loader reports
-            # (specification Appendix B, SCHEMA_LIBRARY_INVALID f); it is not reported a second time here.
+            # A rooted value that names no tag is SCHEMA_LIBRARY_INVALID, which the schema loader reports;
+            # it is not reported a second time here.
             if attribute_name.casefold() == HedKey.Rooted.casefold():
                 continue
             issues += ErrorHandler.format_error(
@@ -130,7 +130,7 @@ def item_exists_check(hed_schema, tag_entry, attribute_name, section_key) -> lis
 def bool_has_no_value_check(hed_schema, tag_entry, attribute_name) -> list:
     """Check that an attribute that has the boolRange property is written without a value.
 
-    Specification 3.1.4.7 rule 11 and Appendix B SCHEMA_ATTRIBUTE_VALUE_INVALID b: in a .mediawiki, .xml or TSV
+    SCHEMA_ATTRIBUTE_VALUE_INVALID: in a .mediawiki, .xml or TSV
     schema such an attribute is its name alone (``takesValue``), and the JSON format writes the JSON value
     ``true``. Each of these is loaded as ``True``. ``takesValue=true`` or ``takesValue=false`` is loaded as the
     text after the ``=``; the attribute is read as true whatever that text is, and the value is reported.
@@ -154,7 +154,7 @@ def bool_has_no_value_check(hed_schema, tag_entry, attribute_name) -> list:
 def single_unit_class_check(hed_schema, tag_entry, attribute_name) -> list:
     """Check that a placeholder lists at most one unit class.
 
-    Specification 4.0.0, 3.1.4.4: a `#` placeholder MUST NOT have more than one unit class, so a unit
+    A `#` placeholder MUST NOT have more than one unit class, so a unit
     string is always checked against exactly one class and conversion to default units is unambiguous.
 
     Parameters:
@@ -176,7 +176,7 @@ def single_unit_class_check(hed_schema, tag_entry, attribute_name) -> list:
 def unit_class_requires_numeric_check(hed_schema, tag_entry, attribute_name) -> list:
     """Check that a placeholder with a unit class has valueClass=numericClass.
 
-    Specification 4.0.0, 3.1.4.4: a value with units is a number to be converted, so a `#` placeholder
+    A value with units is a number to be converted, so a `#` placeholder
     that carries a unit class MUST have `valueClass=numericClass`. Standard schemas before 8.5.0 (and
     libraries partnered with them) are not checked: 8.3.0 and earlier have `Sampling-rate/#` with a unit
     class and no value class. An unpartnered library has no standard version and is not checked either
@@ -196,7 +196,7 @@ def unit_class_requires_numeric_check(hed_schema, tag_entry, attribute_name) -> 
     if standard_version is None or Version(standard_version) < Version("8.5.0"):
         return []
     value_class = tag_entry.attributes.get(HedKey.ValueClass, "")
-    # Value class names are case-insensitive (specification 3.1.5).
+    # Value class names are case-insensitive.
     if value_class.casefold() == "numericclass":
         return []
     return ErrorHandler.format_error(
@@ -337,7 +337,7 @@ def allowed_characters_check(hed_schema, tag_entry, attribute_name) -> list:
     Returns:
         list[dict]: A list of issues from validating this attribute.
     """
-    # The names come from the specification's character_sets.json (section 2.2): a named set, an alias, or a
+    # The names come from the specification's character_sets.json: a named set, an alias, or a
     # single literal character. Imported here, not at module level, because hed.validator imports hed.schema.
     from hed.validator.util.character_sets import CharacterSets
 
@@ -368,7 +368,7 @@ def in_library_check(hed_schema, tag_entry, attribute_name) -> list:
     issues = []
 
     library = tag_entry.attributes.get(attribute_name, "")
-    # An element shared by several libraries of a merge group carries one inLibrary value per library.
+    # An element shared by several libraries of a namespace group carries one inLibrary value per library.
     known_libraries = set(hed_schema.library.split(","))
     for library_name in library.split(","):
         if library_name not in known_libraries:

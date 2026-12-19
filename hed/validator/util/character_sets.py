@@ -1,10 +1,10 @@
-"""The HED character sets of specification section 2.2, loaded from the specification's own file.
+"""The HED character sets, loaded from the specification's own file.
 
 ``hed/validator/data/character_sets.json`` is a verbatim copy of ``character_sets.json`` as published by
 hed-specification (``docs/source/_static/character_sets.json``). Both validators load the same file, so the
 named sets, the per-class defaults, the whole-value rules and the string-level exclusions cannot drift between
 them or from the specification text, which is generated from the file. Update the copy; never edit it.
-The loader refuses a file whose file version major number it does not support (specification Appendix A.6.1).
+The loader refuses a file whose file version major number it does not support.
 """
 
 import json
@@ -77,7 +77,7 @@ class CharacterSets:
         return self.aliases.get(name, name)
 
     def is_known_name(self, name) -> bool:
-        """Return True when *name* is a set, an alias, or a single literal character (section 2.2, literal names)."""
+        """Return True when *name* is a set, an alias, or a single literal character."""
         return self.canonical_name(name) in self.sets or len(name) == 1
 
     def known_names(self) -> list[str]:

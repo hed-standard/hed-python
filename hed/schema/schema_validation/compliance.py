@@ -203,7 +203,7 @@ class SchemaValidator:
     # -----------------------------------------------------------------------
 
     def check_partner_version(self):
-        """Check that a partnered library's partner is 8.2.0 or later (Appendix B SCHEMA_LIBRARY_INVALID c, issue #1523).
+        """Check that a partnered library's partner is 8.2.0 or later (SCHEMA_LIBRARY_INVALID, issue #1523).
 
         Notes:
             - Run first, so the cause comes before the issues that an old partner brings with it (attributes and
@@ -256,7 +256,7 @@ class SchemaValidator:
         return issues
 
     def check_header_attributes(self):
-        """Report header attributes the specification does not define (Appendix B SCHEMA_HEADER_INVALID b)."""
+        """Report header attributes the specification does not define (SCHEMA_HEADER_INVALID)."""
         self.summary.start_check(
             "header_attributes",
             "Check that the schema header has only recognized attributes.",
@@ -270,7 +270,7 @@ class SchemaValidator:
         return issues
 
     def check_required_sections(self):
-        """Report required sections absent from the schema file (Appendix B SCHEMA_SECTION_MISSING a)."""
+        """Report required sections absent from the schema file (SCHEMA_SECTION_MISSING)."""
         self.summary.start_check(
             "required_sections",
             "Check that the schema file has every required section.",
@@ -283,7 +283,7 @@ class SchemaValidator:
         return issues
 
     def check_load_issues(self):
-        """Report the single-schema errors the loader loaded past (specification 3.1.2.4).
+        """Report the single-schema errors the loader loaded past.
 
         Loading assumes that a schema is compliant and loads it even if it is not: a section out of order,
         text between the header line and the first section, a malformed header attribute other than
@@ -308,8 +308,8 @@ class SchemaValidator:
         self.summary.add_sub_check("prologue character validation")
         self.summary.add_sub_check("epilogue character validation")
         issues = []
-        # The prologue and epilogue may hold text characters, the comma and newline (specification 3.1.4.2 and
-        # 3.1.4.9); "text" has no double quote (SCHEMA_CHARACTER_INVALID d).
+        # The prologue and epilogue may hold text characters, the comma and newline;
+        # "text" has no double quote (SCHEMA_CHARACTER_INVALID).
         char_set = get_allowed_characters_by_name(["text", "comma", "newline"])
         for label, text in [("Prologue", self.hed_schema.prologue), ("Epilogue", self.hed_schema.epilogue)]:
             for _, index in get_problem_indexes(text, char_set):
@@ -460,7 +460,7 @@ class SchemaValidator:
     _PROPERTY_COMPARE_EXCLUDED = (HedKey.InLibrary, HedKey.HedID)
 
     def check_library_partner_rules(self):
-        """Check the rules a library file follows (Appendix B SCHEMA_LIBRARY_INVALID j, k, l, m, n).
+        """Check the rules a library file follows (SCHEMA_LIBRARY_INVALID).
 
         Some rules depend on the file form, which ``HedSchema.unmerged_libraries`` records through loading:
         j: an unmerged partnered library declares no Properties; k: a merged partnered library's Properties
@@ -472,8 +472,8 @@ class SchemaValidator:
             - A library's own elements are every element of an unpartnered library, and the elements carrying
               ``inLibrary`` in a partnered one (an unmerged file is stamped on loading, a merged file carries
               the attribute). The partner's reserved tags in a merged file are therefore not affected.
-            - A merged file keeps its own Properties section, compared entry by entry with the partner's
-              (reason k): names, descriptions and attributes other than ``inLibrary`` and ``hedId``, which are
+            - A merged file keeps its own Properties section, compared entry by entry with the partner's:
+              names, descriptions and attributes other than ``inLibrary`` and ``hedId``, which are
               tool bookkeeping. The partner is loaded through the schema cache; when it cannot be loaded the
               comparison is skipped, since compliance never raises.
             - An unpartnered library is self-contained and may declare properties.
@@ -488,9 +488,9 @@ class SchemaValidator:
         issues = []
         library = self.hed_schema.library
         with_standard = self.hed_schema.with_standard
-        # Only a partnered library schema has an unmerged form (specification 3.1.4.1); the value is
+        # Only a partnered library schema has an unmerged form; the value is
         # case-insensitive, and false is valid in any header. In a standard schema header (no library) true is
-        # SCHEMA_HEADER_INVALID c; in a library header without withStandard it is SCHEMA_LIBRARY_INVALID o.
+        # SCHEMA_HEADER_INVALID; in a library header without withStandard it is SCHEMA_LIBRARY_INVALID.
         unmerged_value = str(self.hed_schema.header_attributes.get(UNMERGED_ATTRIBUTE, ""))
         if unmerged_value.casefold() == "true" and not with_standard:
             if library:
@@ -584,8 +584,8 @@ class SchemaValidator:
                 )
         return issues
 
-    # Standard schema versions in which reserved_tags.json expects an attribute or tag (Appendix A.6,
-    # SCHEMA_RESERVED_INVALID a): reserved and Inset arrive in 8.2.0, as does topLevelTagGroup on Delay and
+    # Standard schema versions in which reserved_tags.json expects an attribute or tag
+    # (SCHEMA_RESERVED_INVALID): reserved and Inset arrive in 8.2.0, as does topLevelTagGroup on Delay and
     # Duration; the ten organizational tags carry reserved from 8.3.0.
     _RESERVED_FROM = "8.2.0"
     _ORGANIZATIONAL_RESERVED_FROM = "8.3.0"
@@ -593,7 +593,7 @@ class SchemaValidator:
     _TOP_LEVEL_FROM = {"Delay": "8.2.0", "Duration": "8.2.0"}
 
     def check_reserved_tags_file(self):
-        """Check that a standard schema agrees with reserved_tags.json (Appendix B SCHEMA_RESERVED_INVALID a, b).
+        """Check that a standard schema agrees with reserved_tags.json (SCHEMA_RESERVED_INVALID).
 
         a: every row of the file's ``tags`` exists (``Inset`` from 8.2.0) with ``topLevelTagGroup`` (on ``Delay``
         and ``Duration`` from 8.2.0) and, from 8.2.0, ``reserved``; ``Def`` and ``Def-expand`` exist and, from
@@ -603,8 +603,8 @@ class SchemaValidator:
 
         Notes:
             - Library schemas are not checked here: they may not carry ``reserved`` or define a reserved name
-              (check_library_partner_rules, SCHEMA_LIBRARY_INVALID l, m, n).
-            - Only standard schemas >= 8.0.0 are checked, the versions the file applies to (Appendix A.6).
+              (check_library_partner_rules, SCHEMA_LIBRARY_INVALID).
+            - Only standard schemas >= 8.0.0 are checked, the versions the file applies to.
             - The released standard schemas 8.0.0 to 8.5.0 pass unchanged.
         """
         from hed.validator.reserved_checker import ReservedChecker  # noqa: PLC0415 (avoids an import cycle)
@@ -622,7 +622,7 @@ class SchemaValidator:
             version = Version(version_str)
         except ValueError:
             version = None
-        # The file applies to standard schema versions >= 8.0.0 only (Appendix A.6).
+        # The file applies to standard schema versions >= 8.0.0 only.
         if version is None or version < Version("8.0.0"):
             self.summary.record_issues(0)
             return issues
@@ -687,7 +687,7 @@ class SchemaValidator:
     def _check_unmerged_extras_keys(self, with_standard):
         """Return the reason-h issues: an unmerged library's extras row with the key of a row of its partner.
 
-        A row is identified by its key (specification 3.1.2.2): ``source`` in Sources, ``prefix`` in Prefixes,
+        A row is identified by its key: ``source`` in Sources, ``prefix`` in Prefixes,
         and ``prefix`` with ``id`` in External annotations; the other columns do not matter. Both sides were
         recorded on loading: the rows of each unmerged file before they were combined with any other rows, and
         the rows of the partner that load used. When the partner cannot be loaded the check is skipped, since
@@ -817,8 +817,8 @@ class SchemaValidator:
     def check_placeholders(self):
         """Check that each # placeholder is the only child of its parent and has no children.
 
-        Specification 3.1.4.3: a node that has a # child has no other child, and a # node has no children. Each
-        placeholder is reported at most once for each reason (SCHEMA_PLACEHOLDER_INVALID a and b). A second #
+        A node that has a # child has no other child, and a # node has no children. Each
+        placeholder is reported at most once for each of the two rules (SCHEMA_PLACEHOLDER_INVALID). A second #
         under the same parent is a sibling, although the loader keeps only one entry under that name.
         """
         self.summary.start_check("placeholders", "Check that each # placeholder is an only child with no children.")
@@ -851,7 +851,7 @@ class SchemaValidator:
     def check_any_units_class(self):
         """Check that the anyUnits pseudo unit class, when present, lists no units and has no defaultUnits.
 
-        Specification 4.0.0: a placeholder with unitClass=anyUnits accepts a unit from every unit class of the
+        A placeholder with unitClass=anyUnits accepts a unit from every unit class of the
         schema, so the class itself is empty and has no default. Violations are SCHEMA_ATTRIBUTE_INVALID.
         """
         self.summary.start_check(
@@ -882,11 +882,11 @@ class SchemaValidator:
     def check_units_unique_across_classes(self):
         """Check that no unit string is derived by two unit classes without being listed by either.
 
-        Specification 4.0.0: a placeholder with unitClass=anyUnits resolves a unit against every class, and a
+        A placeholder with unitClass=anyUnits resolves a unit against every class, and a
         string that two classes derive (modifier + unit, plural) but neither lists would be ambiguous. A string
         listed in one class and derived in another is fine: the listed unit wins (dB is the decibel, not d + B).
         A unit name appears at most once in a schema, compared exactly as written, whether in one class or in two
-        (specification 3.1.4.4, SCHEMA_DUPLICATE_NODE d); names that differ only in case are different units. Two
+        (SCHEMA_DUPLICATE_NODE); names that differ only in case are different units. Two
         separate entries with the same name are a duplicate name, reported by check_duplicate_names; one entry
         listed by two classes (possible through the JSON loader) is reported here. Violations are
         SCHEMA_DUPLICATE_NODE.
@@ -1017,20 +1017,20 @@ class SchemaValidator:
         return issues
 
     def check_annotation_attribute_values(self):
-        """Validate that every ``annotation`` attribute value follows the grammar of Appendix A.1.4.2.
+        """Validate that every ``annotation`` attribute value follows the grammar of an annotation value.
 
         Each value is ``prefix:id`` optionally followed by one space and a value. A failure is a
-        SCHEMA_ANNOTATION_INVALID warning carrying one of five reasons:
+        SCHEMA_ANNOTATION_INVALID warning for one of five failures:
 
-        a. ``prefix`` is not a row of the Prefixes section.
-        b. ``prefix:id`` is not a row of the External annotations section. A bare external term such
+        - ``prefix`` is not a row of the Prefixes section.
+        - ``prefix:id`` is not a row of the External annotations section. A bare external term such
            as ``glotto:afro1255`` falls here; it is written ``skos:exactMatch glotto:afro1255``.
-        c. A ``dc:source`` value names no row of the Sources section, by name or by a URL under a
+        - A ``dc:source`` value names no row of the Sources section, by name or by a URL under a
            row's link.
-        d. A value of shape ``prefix:term`` whose prefix is not a row of the Prefixes section, or a
+        - A value of shape ``prefix:term`` whose prefix is not a row of the Prefixes section, or a
            mapping property (``skos:exactMatch``, ``skos:closeMatch``) whose value is not an external
            term in prefix notation at all.
-        e. A row of the External annotations section has a ``prefix`` that is not a row of the Prefixes
+        - A row of the External annotations section has a ``prefix`` that is not a row of the Prefixes
            section. A partnered library's standard schema rows count as the library's own; they are
            already in the library's extras.
 
@@ -1102,7 +1102,7 @@ class SchemaValidator:
     # -----------------------------------------------------------------------
 
     def _check_external_annotation_prefixes(self, external_pairs, defined_prefixes):
-        """Report each External annotations row whose prefix is not a Prefixes row (reason e).
+        """Report each External annotations row whose prefix is not a Prefixes row.
 
         Parameters:
             external_pairs (set): The (prefix, id) pairs of the External annotations rows, as written.
@@ -1119,7 +1119,7 @@ class SchemaValidator:
                     SchemaAttributeErrors.SCHEMA_ANNOTATION_INVALID,
                     "",
                     "",
-                    reason="e",
+                    reason="external_prefix_unknown",
                     prefix=prefix,
                     annotation_id=annotation_id,
                 )
@@ -1260,7 +1260,7 @@ class SchemaValidator:
         return False
 
     def _annotation_issue(self, tag_name, annotation_value, reason, **kwargs):
-        """Report one SCHEMA_ANNOTATION_INVALID reason against an annotation value."""
+        """Report one SCHEMA_ANNOTATION_INVALID failure against an annotation value."""
         return self.error_handler.format_error_with_context(
             SchemaAttributeErrors.SCHEMA_ANNOTATION_INVALID,
             tag_name,
@@ -1293,7 +1293,7 @@ class SchemaValidator:
         colon_pos = annotation_value.find(":")
         if colon_pos < 1:
             # No colon found - cannot parse prefix:id
-            issues += self._annotation_issue(tag_name, annotation_value, "a", prefix="(none)")
+            issues += self._annotation_issue(tag_name, annotation_value, "prefix_unknown", prefix="(none)")
             return issues
 
         ann_prefix = annotation_value[: colon_pos + 1]  # e.g. "dc:"
@@ -1307,27 +1307,31 @@ class SchemaValidator:
         # A reference to a key is compared without regard to case (provisional), as the keys are.
         property_key = df_util.extras_key([ann_prefix, ann_id])
 
-        # Reason a: the prefix must be in Prefixes
+        # The prefix must be in Prefixes.
         if df_util.extras_key([ann_prefix]) not in defined_prefixes:
-            issues += self._annotation_issue(tag_name, annotation_value, "a", prefix=ann_prefix)
+            issues += self._annotation_issue(tag_name, annotation_value, "prefix_unknown", prefix=ann_prefix)
 
-        # Reason b: prefix:id must be in External annotations
+        # prefix:id must be in External annotations.
         if property_key not in external_keys:
-            issues += self._annotation_issue(tag_name, annotation_value, "b", prefix=ann_prefix, annotation_id=ann_id)
+            issues += self._annotation_issue(
+                tag_name, annotation_value, "external_unknown", prefix=ann_prefix, annotation_id=ann_id
+            )
 
-        # Reason c: a dc:source value must name a Sources row, by name or by a URL under its link
+        # A dc:source value must name a Sources row, by name or by a URL under its link
         if property_key == df_util.extras_key(["dc:", "source"]):
             if not self._source_text_names_row(rest_text, defined_sources, defined_links):
-                issues += self._annotation_issue(tag_name, annotation_value, "c", source_text=rest_text)
+                issues += self._annotation_issue(tag_name, annotation_value, "source_unknown", source_text=rest_text)
 
-        # Reason d: a value that is an external term must carry a prefix from the Prefixes section
+        # A value that is an external term must carry a prefix from the Prefixes section
         if self._is_prefix_notation(rest_text):
             value_prefix = rest_text[: rest_text.find(":") + 1]
             if df_util.extras_key([value_prefix]) not in defined_prefixes:
-                issues += self._annotation_issue(tag_name, annotation_value, "d", prefix=value_prefix, term=rest_text)
+                issues += self._annotation_issue(
+                    tag_name, annotation_value, "term_not_prefixed", prefix=value_prefix, term=rest_text
+                )
         elif property_key in {df_util.extras_key(pair) for pair in self._MAPPING_PROPERTIES}:
             # A mapping property's value must be an external term in prefix notation at all.
-            issues += self._annotation_issue(tag_name, annotation_value, "d", term=rest_text)
+            issues += self._annotation_issue(tag_name, annotation_value, "term_not_prefixed", term=rest_text)
 
         for issue in issues:
             issue["severity"] = ErrorSeverity.WARNING
@@ -1379,7 +1383,7 @@ class SchemaValidator:
                     validators.extend(range_funcs)
 
         # Semantic validators
-        # Schema attribute names are case-insensitive (specification 3.1.5).
+        # Schema attribute names are case-insensitive.
         folded = attribute_name.casefold()
         validators.extend(
             next((funcs for name, funcs in self._semantic_validators.items() if name.casefold() == folded), [])

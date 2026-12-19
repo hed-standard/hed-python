@@ -76,7 +76,7 @@ class TestGetProblemChars(unittest.TestCase):
 class TestAllowedNamesGate(unittest.TestCase):
     """The schema's allowedCharacter declaration wins from standard schema 8.5.0; the defaults apply before.
 
-    Specification Appendix A.7.3 (``declaration_wins_from``).
+    The version comes from ``declaration_wins_from`` in character_sets.json.
     """
 
     @classmethod
@@ -127,7 +127,7 @@ class TestAllowedNamesGate(unittest.TestCase):
 
 
 class TestStringLevelCharacters(unittest.TestCase):
-    """check_invalid_character_issues: Appendix B CHARACTER_INVALID a and b."""
+    """check_invalid_character_issues: CHARACTER_INVALID."""
 
     def issues(self, text, allow_placeholders=False, modern=True):
         return CharValidator(modern_allowed_char_rules=modern).check_invalid_character_issues(text, allow_placeholders)
@@ -156,8 +156,8 @@ class TestStringLevelCharacters(unittest.TestCase):
         self.assertEqual([issue["code_point"] for issue in self.issues("Item/a\x85")], ["U+0085"])
 
     def test_control_characters_are_forbidden_before_8_3_0_too(self):
-        # CHARACTER_INVALID a applies to every HED string; before 8.3.0 the C1 range is also non-ASCII, but
-        # the forbidden verdict comes first.
+        # The forbidden characters of CHARACTER_INVALID apply to every HED string; before 8.3.0 the C1 range is also
+        # non-ASCII, but the forbidden verdict comes first.
         issues = self.issues("Item/Bl\x08, Item/a\x85", modern=False)
         self.assertEqual([issue["code_point"] for issue in issues], ["U+0008"])
         self.assertEqual({issue["char_set"] for issue in issues}, {"forbidden"})

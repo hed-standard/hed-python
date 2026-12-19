@@ -420,7 +420,7 @@ class HedGroup:
     def _comparison_key(self) -> tuple:
         """Return the key by which validation compares two groups as the same group, in any order.
 
-        The children are compared by ``HedTag._comparison_key`` (a value keeps its case, specification 3.2.3)
+        The children are compared by ``HedTag._comparison_key`` (a value keeps its case)
         without regard to their order, counting repeats. ``__eq__`` is order-sensitive and is left as it is.
 
         Returns:

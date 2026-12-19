@@ -106,8 +106,8 @@ class UnitValueValidator:
             list[dict]: The same issues, one for each problem found.
 
         Notes:
-            - A bad value or bad units in a Def or Def-expand placeholder value is DEF_INVALID (c) or
-              DEF_EXPAND_INVALID (c) of the specification (Appendix B), and is reported once, under that code.
+            - A bad value or bad units in a Def or Def-expand placeholder value is DEF_INVALID or
+              DEF_EXPAND_INVALID, and is reported once, under that code.
         """
         if error_code:
             for issue in issues:
@@ -118,7 +118,7 @@ class UnitValueValidator:
     def _check_units_deprecated(original_tag, units, report_as):
         """Report ELEMENT_DEPRECATED once when the unit or one of its modifiers has been deprecated.
 
-        Specification Appendix B, ELEMENT_DEPRECATED b: a unit or unit modifier has been deprecated.
+        ELEMENT_DEPRECATED: a unit or unit modifier has been deprecated.
 
         Parameters:
             original_tag (HedTag): The tag whose units were accepted.
@@ -211,7 +211,7 @@ class UnitValueValidator:
 
         if not value_classes:
             # A placeholder with no valueClass takes value-text: the characters a value may contain without
-            # changing the structure of the HED string it is substituted into (specification 3.1.4.6 and 2.2).
+            # changing the structure of the HED string it is substituted into.
             names = list(UNCLASSED_VALUE_SETS)
             errors = self._get_problem_indices(stripped_value, names, start_index=start_index)
             return self.report_value_char_errors(

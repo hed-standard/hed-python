@@ -1,10 +1,9 @@
 """Schema compliance: case-insensitive names, unmerged without withStandard, and the # only-child rule.
 
-Specification 3.1.5 (unit class, value class, schema attribute and schema property names are case-insensitive;
-unit modifiers are case-sensitive), 3.1.4 and Appendix B SCHEMA_DUPLICATE_NODE e (each such name once in its
-section), 3.1.4.1 with SCHEMA_LIBRARY_INVALID o and SCHEMA_HEADER_INVALID c (unmerged true needs withStandard in a
-library header and is not allowed in a standard schema header), and 3.1.4.3 and SCHEMA_PLACEHOLDER_INVALID a, b (a #
-is an only child and has no children).
+Unit class, value class, schema attribute and schema property names are case-insensitive, and unit modifiers are
+case-sensitive; SCHEMA_DUPLICATE_NODE (each such name once in its section); SCHEMA_LIBRARY_INVALID and
+SCHEMA_HEADER_INVALID (unmerged true needs withStandard in a library header and is not allowed in a standard schema
+header); and SCHEMA_PLACEHOLDER_INVALID (a # is an only child and has no children).
 """
 
 import unittest

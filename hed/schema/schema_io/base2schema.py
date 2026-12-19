@@ -53,7 +53,7 @@ class SchemaLoader(ABC):
         hed_attributes = self._get_header_attributes(self.input_data)
         self._pending_load_issues += schema_header_util.validate_attributes(hed_attributes, name=self.name)
         # A library name must be written in lowercase (reported above), but it loads in any case: the loaded schema
-        # holds it in lowercase, so lookups, merge groups and saved files all see one spelling.
+        # holds it in lowercase, so lookups, namespace groups and saved files all see one spelling.
         if hed_attributes.get(hed_schema_constants.LIBRARY_ATTRIBUTE):
             library_name = hed_attributes[hed_schema_constants.LIBRARY_ATTRIBUTE]
             hed_attributes[hed_schema_constants.LIBRARY_ATTRIBUTE] = library_name.lower()
@@ -193,8 +193,7 @@ class SchemaLoader(ABC):
 
         # inLibrary tells a library's elements from its standard partner's in a merged view. The elements of
         # an unmerged partnered file are all the library's, so they are stamped here; a merged file carries the
-        # attribute itself, and an unpartnered library is never stamped, because it has no standard partner
-        # (specification Appendix A.1.4.8).
+        # attribute itself, and an unpartnered library is never stamped, because it has no standard partner.
         if self.library and self._schema.with_standard and not self._schema.merged:
             # only add it if not already present - This is a rare case
             if not entry.has_attribute(HedKey.InLibrary):
@@ -225,7 +224,7 @@ class SchemaLoader(ABC):
         rooted_tag = tag_entry.has_attribute(constants.HedKey.Rooted, return_value=True)
         if rooted_tag is not None:
             if not schema.with_standard:
-                # Loaded past: the attribute is ignored; check_compliance reports it (spec 3.1.2.4).
+                # Loaded past: the attribute is ignored; check_compliance reports it.
                 record_load_issue(
                     schema,
                     HedExceptions.SCHEMA_LIBRARY_INVALID,
@@ -241,7 +240,7 @@ class SchemaLoader(ABC):
                 )
 
             if tag_entry.parent_name and not loading_merged:
-                # Loaded past: the node stays where it is; check_compliance reports it (spec 3.1.2.4).
+                # Loaded past: the node stays where it is; check_compliance reports it.
                 record_load_issue(
                     schema,
                     HedExceptions.SCHEMA_LIBRARY_INVALID,
@@ -250,7 +249,7 @@ class SchemaLoader(ABC):
                 return None
 
             if not tag_entry.parent_name and loading_merged:
-                # Loaded past: the node is already placed; check_compliance reports it (spec 3.1.2.4).
+                # Loaded past: the node is already placed; check_compliance reports it.
                 record_load_issue(
                     schema,
                     HedExceptions.SCHEMA_LIBRARY_INVALID,
@@ -262,8 +261,8 @@ class SchemaLoader(ABC):
                 loading_merged
                 and tag_entry.parent_name.split("/")[-1].casefold() != rooted_tag.split("/")[-1].casefold()
             ):
-                # In a merged schema a node with rooted=XXX is a direct child of XXX (specification Appendix B,
-                # SCHEMA_LIBRARY_INVALID e). XXX may be written in short or long form, as the anchor lookup
+                # In a merged schema a node with rooted=XXX is a direct child of XXX
+                # (SCHEMA_LIBRARY_INVALID). XXX may be written in short or long form, as the anchor lookup
                 # schema.tags.get accepts both; short names are unique, so the last segments are compared.
                 # Loaded past: the node stays where it is; check_compliance reports it.
                 record_load_issue(
@@ -294,7 +293,7 @@ class SchemaLoader(ABC):
         return None
 
     def _add_load_issue(self, error_code, message, line_number=None, line=None):
-        """Record a single-schema error and keep loading (spec 3.1.2.4); check_compliance reports it."""
+        """Record a single-schema error and keep loading; check_compliance reports it."""
         record_load_issue(self._schema, error_code, message, line_number, line)
 
     def _add_fatal_error(
@@ -422,7 +421,7 @@ def mark_unmerged_library_rows(schema, section_key, rows, library, mark_columns=
 def record_load_issue(schema, error_code, message, line_number=None, line=None):
     """Record a single-schema error that a loader loads past, for check_compliance to report.
 
-    Loading assumes that a schema is compliant and loads it even if it is not (specification 3.1.2.4); an
+    Loading assumes that a schema is compliant and loads it even if it is not; an
     error that concerns the schema alone is reported only when the schema is validated.
 
     Parameters:

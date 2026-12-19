@@ -26,9 +26,9 @@ class OnsetValidator:
             list[dict]: A list of issues found in validating onsets (i.e., out of order onsets, repeated def names).
 
         Notes:
-            - Two temporal groups with one anchor at one time are TEMPORAL_TAG_ERROR (specification Appendix B,
-              reason i). When the two groups are the same group, as (Def/MyDef, Onset) written twice, they are
-              also a repeated expression, and a defect is reported under one code.
+            - Two temporal groups with one anchor at one time are TEMPORAL_TAG_ERROR. When the two groups are
+              the same group, as (Def/MyDef, Onset) written twice, they are also a repeated expression, and a
+              defect is reported under one code.
         """
         onset_issues = []
         used_def_names = {}  # Anchor name -> the duplicate-check hashes of its temporal groups so far
@@ -92,9 +92,9 @@ class OnsetValidator:
             list[dict]: The validation issues associated with the characters. Each issue is dictionary.
 
         Notes:
-            - The banned tags are the rows of reserved_tags.json with requiresTimeline (specification 3.2.8 rule 4).
+            - The banned tags are the rows of reserved_tags.json with requiresTimeline.
             - Each is reported with its row's ERROR_CODE: TEMPORAL_TAG_ERROR for Onset, Offset, Inset and Delay,
-              TAG_GROUP_ERROR for Event-context (specification 3.2.8.5; Appendix B TAG_GROUP_ERROR g).
+              TAG_GROUP_ERROR for Event-context.
         """
         checker = ReservedChecker.get_instance()
         if banned_tags is None:

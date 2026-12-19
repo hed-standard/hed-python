@@ -122,7 +122,7 @@ schema = load_schema(
 
 ### Working with library schemas
 
-```{index} schema; library, library schema, score library, lang library, merge group, schema; namespace
+```{index} schema; library, library schema, score library, lang library, namespace group, schema; namespace
 ```
 
 HED supports library schemas that extend the base vocabulary. A modern library schema is *partnered* with a specific standard schema version (recorded in its `withStandard` header attribute), and loading the library automatically includes that partner - you do not need to list the standard schema separately:
@@ -135,21 +135,21 @@ from hed import load_schema_version
 schema = load_schema_version("score_2.1.0")
 ```
 
-Listing several versions merges them into a single vocabulary - a *merge group* - following the rules in section 3.1.2.4 (Rules for partnered combination) of the [HED specification](https://www.hedtags.org/hed-specification):
+Listing several versions merges them into a single vocabulary - a *namespace group* - following the rules for namespace groups in the [HED specification](https://www.hedtags.org/hed-specification):
 
 ```python
 # score and lang are both partnered with 8.4.0, so they merge into one vocabulary
 schema = load_schema_version(["score_2.1.0", "lang_1.1.0"])
 ```
 
-- All libraries in a merge group must be partnered with the **same** standard schema version. Listing that standard version as well is allowed and adds nothing; listing a different one fails.
-- A schema may appear only once in a merge group: listing the same version twice, or two *different* versions of the same schema, makes the load raise a `HedFileError` with code `SCHEMA_LOAD_FAILED`.
+- All libraries in a namespace group must be partnered with the **same** standard schema version. Listing that standard version as well is allowed and adds nothing; listing a different one fails.
+- A schema may appear only once in a namespace group: listing the same version twice, or two *different* versions of the same schema, makes the load raise a `HedFileError` with code `SCHEMA_LOAD_FAILED`.
 - An element (tag, unit class, unit, value class, or schema attribute) declared by more than one library must be declared identically - same attributes, description, position in the hierarchy, and placeholder (`#`) child. Any conflict makes the load raise a `HedFileError` with code `SCHEMA_LOAD_FAILED` whose `issues` list names each conflicting element.
 
-Schemas that cannot be merged can still be used side by side by giving them *namespace prefixes*. Each prefix forms its own merge group, resolved independently, and tags from a prefixed schema are written with the prefix in annotations:
+Schemas that cannot be merged can still be used side by side by giving them *namespace prefixes*. Each prefix forms its own namespace group, resolved independently, and tags from a prefixed schema are written with the prefix in annotations:
 
 ```python
-# Two merge groups: the default group (score plus its 8.4.0 partner)
+# Two namespace groups: the default group (score plus its 8.4.0 partner)
 # and "old:", holding an older, unpartnered score version by itself
 schemas = load_schema_version(["score_2.1.0", "old:score_1.0.0"])
 # Tags from the prefixed schema are used as "old:Tag-name" in annotations
@@ -343,19 +343,19 @@ issues += sv.check_invalid_characters()
 
 The available checks are:
 
-| Method                                | What it validates                                                                                                                                                                                                                                            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `check_if_prerelease_version()`       | Warns if the version is newer than all known releases                                                                                                                                                                                                        |
-| `check_prologue_epilogue()`           | Validates characters in prologue and epilogue text                                                                                                                                                                                                           |
-| `check_invalid_characters()`          | Validates entry names and descriptions for illegal chars                                                                                                                                                                                                     |
-| `check_attributes()`                  | Domain, range, and semantic validation of all attributes                                                                                                                                                                                                     |
-| `check_duplicate_names()`             | Detects duplicate entry names within or across libraries                                                                                                                                                                                                     |
-| `check_library_partner_rules()`       | Library file rules: an unmerged partnered file declares no Properties; a merged file's Properties equal its partner's; no library element carries `reserved`, has a reserved tag's name, or sits under a reserved tag (SCHEMA_LIBRARY_INVALID j, k, l, m, n) |
-| `check_reserved_tags_file()`          | A standard schema defines the tags of `reserved_tags.json` with the attributes the rules rely on, and a reserved tag has no child but `#` (SCHEMA_RESERVED_INVALID a, b)                                                                                     |
-| `check_redundant_units()`             | Detects a unit derivable from another unit of its class (HED 8.5.0+)                                                                                                                                                                                         |
-| `check_duplicate_hed_ids()`           | Detects `hedId` values assigned to more than one entry                                                                                                                                                                                                       |
-| `check_extras_columns()`              | Checks required columns of the extras sections have non-empty values                                                                                                                                                                                         |
-| `check_annotation_attribute_values()` | Checks annotations reference defined prefixes, sources, and external items                                                                                                                                                                                   |
+| Method                                | What it validates                                                                                                                                                                                                                              |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check_if_prerelease_version()`       | Warns if the version is newer than all known releases                                                                                                                                                                                          |
+| `check_prologue_epilogue()`           | Validates characters in prologue and epilogue text                                                                                                                                                                                             |
+| `check_invalid_characters()`          | Validates entry names and descriptions for illegal chars                                                                                                                                                                                       |
+| `check_attributes()`                  | Domain, range, and semantic validation of all attributes                                                                                                                                                                                       |
+| `check_duplicate_names()`             | Detects duplicate entry names within or across libraries                                                                                                                                                                                       |
+| `check_library_partner_rules()`       | Library file rules: an unmerged partnered file declares no Properties; a merged file's Properties equal its partner's; no library element carries `reserved`, has a reserved tag's name, or sits under a reserved tag (SCHEMA_LIBRARY_INVALID) |
+| `check_reserved_tags_file()`          | A standard schema defines the tags of `reserved_tags.json` with the attributes the rules rely on, and a reserved tag has no child but `#` (SCHEMA_RESERVED_INVALID)                                                                            |
+| `check_redundant_units()`             | Detects a unit derivable from another unit of its class (HED 8.5.0+)                                                                                                                                                                           |
+| `check_duplicate_hed_ids()`           | Detects `hedId` values assigned to more than one entry                                                                                                                                                                                         |
+| `check_extras_columns()`              | Checks required columns of the extras sections have non-empty values                                                                                                                                                                           |
+| `check_annotation_attribute_values()` | Checks annotations reference defined prefixes, sources, and external items                                                                                                                                                                     |
 
 Each method returns a list of issue dictionaries and updates `sv.summary` (a `ComplianceSummary` instance) with what was checked.
 

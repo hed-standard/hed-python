@@ -1,11 +1,11 @@
 """Singleton checker that validates reserved HED tag usage rules loaded from reserved_tags.json.
 
 ``hed/validator/data/reserved_tags.json`` is a verbatim copy of ``reserved_tags.json`` as published by the HED
-specification (section 3.2.8, defined in Appendix A.6). The ``reserved_tags.yaml`` workflow fails when the copy
+specification. The ``reserved_tags.yaml`` workflow fails when the copy
 drifts from hed-specification main. Every row of the file applies in every standard schema version >= 8.0.0:
 its ``requireValue``, ``tagGroup`` and ``topLevelTagGroup`` fields
 supply what the 8.0.0 to 8.2.0 schemas lack on ``Delay`` and ``Duration``, so no check here takes a version.
-The loader refuses a file whose file version major number it does not support (specification Appendix A.6.1).
+The loader refuses a file whose file version major number it does not support.
 """
 
 import json
@@ -43,8 +43,8 @@ class ReservedChecker:
     _lock = Lock()
     reserved_reqs_path = os.path.join(os.path.dirname(__file__), "data", "reserved_tags.json")
 
-    # The ten reserved tags that carry no rule beyond their schema attributes (specification 3.2.8, second
-    # paragraph). reserved_tags.json lists only the structural tags, so these are written out here rather than
+    # The ten reserved tags that carry no rule beyond their schema attributes.
+    # reserved_tags.json lists only the structural tags, so these are written out here rather than
     # read from a bundled schema, whose contents could change between releases.
     ORGANIZATIONAL_TAGS = frozenset(
         {
@@ -62,7 +62,7 @@ class ReservedChecker:
     )
 
     # An Event-context group refers to a definition by its Def tag and may hold no Def-expand group at any level
-    # (specification 3.2.8.5; Appendix B TAG_GROUP_ERROR f). reserved_tags.json has no field for this rule.
+    # (TAG_GROUP_ERROR). reserved_tags.json has no field for this rule.
     EVENT_CONTEXT_KEY = "Event-context"
 
     def __new__(cls):
@@ -102,14 +102,14 @@ class ReservedChecker:
         self.group_tags = self._get_special_tags_by_property("tagGroup")
         self.timeline_tags = self._get_special_tags_by_property("requiresTimeline")
         # The timeline-only rows whose code is TEMPORAL_TAG_ERROR: Onset, Offset, Inset and Delay need a time of
-        # their own, so they are an error in a row whose onset is n/a (Appendix B TEMPORAL_TAG_ERROR).
+        # their own, so they are an error in a row whose onset is n/a (TEMPORAL_TAG_ERROR).
         self.temporal_timeline_tags = {
             name
             for name in self.timeline_tags
             if self.reserved_map[name]["ERROR_CODE"] == ValidationErrors.TEMPORAL_TAG_ERROR
         }
         self.allow_splice_in_group = self._get_special_tags_by_property("allowSpliceInGroup")
-        # name -> (minValue, maxValue) for the rows that limit their value; None is no limit (Appendix A.3).
+        # name -> (minValue, maxValue) for the rows that limit their value; None is no limit.
         self.value_limits = {
             row["name"]: (row.get("minValue"), row.get("maxValue"))
             for row in self.reserved_map.values()
@@ -132,7 +132,7 @@ class ReservedChecker:
             tag_name (str): The short base tag name.
 
         Returns:
-            str or None: The row's error code (specification 3.2.8 rule 6).
+            str or None: The row's error code.
         """
         row = self.reserved_map.get(tag_name)
         return row["ERROR_CODE"] if row else None
@@ -158,7 +158,7 @@ class ReservedChecker:
 
         Returns:
             HedTag or None: The only tag, or, for two tags of which one lists the other in its ``secondaryWith``,
-                that other tag (specification 3.2.8 rule 3). None for any other combination.
+                that other tag. None for any other combination.
         """
         if len(reserved_tags) == 1:
             return reserved_tags[0]
@@ -188,7 +188,7 @@ class ReservedChecker:
             list: Validation issues. Each issue is a dictionary.
 
         Notes:
-            - These are placement errors, reported as TAG_GROUP_ERROR (specification 3.2.8 rule 6).
+            - These are placement errors, reported as TAG_GROUP_ERROR.
         """
         # Make sure there are no duplicate reserved tags
         grouped = self._get_duplicates(reserved_tags)
@@ -227,10 +227,9 @@ class ReservedChecker:
             - Call this only after check_reserved_compatibility found no issue, so a governing tag exists.
             - A missing or extra anchor and a wrong number of inner groups are content errors, reported with the
               row's ERROR_CODE; a top-level tag the row does not allow is a placement error, reported as
-              TAG_GROUP_ERROR (specification 3.2.8 rule 6).
+              TAG_GROUP_ERROR.
             - An anchor is a Def tag or a Def-expand group; neither counts as an other tag or an inner group.
-            - An Event-context group may hold no Def-expand group at any level, reported as TAG_GROUP_ERROR
-              (specification 3.2.8.5).
+            - An Event-context group may hold no Def-expand group at any level, reported as TAG_GROUP_ERROR.
         """
         governing_tag = self.get_governing_tag(reserved_tags)
         row = self.reserved_map[governing_tag.short_base_tag]

@@ -303,7 +303,7 @@ class Test(TestHedBase):
         # By default nothing is taken as reported.
         issues = OnsetValidator().validate_temporal_relations(same)
         self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TEMPORAL_TAG_ERROR])
-        # Groups that differ are not a repeated expression: reason i is theirs alone.
+        # Groups that differ are not a repeated expression: only TEMPORAL_TAG_ERROR fits them.
         self.assertEqual(codes(different, True), [ValidationErrors.TEMPORAL_TAG_ERROR])
         self.assertEqual(codes(mixed, True), [ValidationErrors.TEMPORAL_TAG_ERROR])
 

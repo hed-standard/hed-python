@@ -97,14 +97,14 @@ class TestValueText(unittest.TestCase):
 
     def test_the_schema_row_is_compliant(self):
         codes = {issue["code"] for issue in self.schema_850.check_compliance()}
-        # The fixture is a fragment without the reserved tags (SCHEMA_RESERVED_INVALID a), not the point here.
+        # The fixture is a fragment without the reserved tags (SCHEMA_RESERVED_INVALID), not the point here.
         self.assertEqual(codes - {SchemaWarnings.SCHEMA_PRERELEASE_VERSION_USED, "SCHEMA_RESERVED_INVALID"}, set())
 
 
 class TestDeclarationWinsGate(unittest.TestCase):
     """From 8.5.0 the schema's allowedCharacter declaration defines the class; before, the defaults.
 
-    Specification Appendix A.7.3 (``declaration_wins_from``).
+    The version comes from ``declaration_wins_from`` in character_sets.json.
     """
 
     @classmethod
@@ -151,7 +151,7 @@ class TestDeclarationWinsGate(unittest.TestCase):
 
 
 class TestValueWithoutValueClass(unittest.TestCase):
-    """A placeholder that declares no valueClass takes value-text (specification 3.1.4.6 and 2.2)."""
+    """A placeholder that declares no valueClass takes value-text."""
 
     @classmethod
     def setUpClass(cls):
@@ -198,7 +198,7 @@ class TestValueWithoutValueClass(unittest.TestCase):
 
 
 class TestDoubleQuote(unittest.TestCase):
-    """Appendix B CHARACTER_INVALID a: a double quote is invalid anywhere in a HED string."""
+    """CHARACTER_INVALID: a double quote is invalid anywhere in a HED string."""
 
     def test_double_quote_in_a_text_value(self):
         schema = load_schema_version("8.4.0")

@@ -53,7 +53,7 @@ def _load_library(standard, nodes):
 
 
 class TestInheritedGroupAttributes(unittest.TestCase):
-    """unique and topLevelTagGroup on a tag that has descendants (specification 3.2.10.3 and 3.2.7.2)."""
+    """unique and topLevelTagGroup on a tag that has descendants."""
 
     @classmethod
     def setUpClass(cls):

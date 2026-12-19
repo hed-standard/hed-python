@@ -281,7 +281,7 @@ def split_delay_tags(series, hed_schema, onsets, place_without_delay=None):
         onsets(pd.Series or None)
         place_without_delay(Callable or None): If given, a function that takes a Delay group as a string and
             returns True if the group is well formed. A well-formed group is placed at the delayed time without
-            Delay, as validation requires (specification 3.2.8.4): the inner group of a group whose only
+            Delay, as validation requires: the inner group of a group whose only
             reserved tag is Delay, or the group with the Delay tag removed when Delay accompanies Onset, Offset,
             Inset or Duration. Any other group is placed as written, so its form is checked as written. If None
             (the default), every group is placed as written, Delay included.
@@ -342,7 +342,7 @@ def split_delay_tags(series, hed_schema, onsets, place_without_delay=None):
 
 
 def _without_delay(group, delay_tag) -> str:
-    """Return what a Delay group places at its delayed time, as a string (specification 3.2.8.4).
+    """Return what a Delay group places at its delayed time, as a string.
 
     Parameters:
         group (HedGroup): A top-level group that contains delay_tag.

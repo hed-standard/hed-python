@@ -1,9 +1,9 @@
-"""Tests for names written with other capitalization and for the spelling a merge group keeps.
+"""Tests for names written with other capitalization and for the spelling a namespace group keeps.
 
-Tag, unit class, value class, schema attribute and schema property names are case-insensitive (specification
-3.1.5). A name written with different capitalization in two schemas of a merge group names one element, and the
-merged result keeps the spelling of the first schema listed (specification 3.1.2.4). The unmerged header attribute
-is a case-insensitive boolean (specification 3.1.2.2).
+Tag, unit class, value class, schema attribute and schema property names are case-insensitive. A name written
+with different capitalization in two schemas of a namespace group names one element, and the
+merged result keeps the spelling of the first schema listed. The unmerged header attribute
+is a case-insensitive boolean.
 """
 
 import json
@@ -21,7 +21,7 @@ from hed.schema.hed_schema_io import _load_schema_version
 from hed.schema.schema_io import df_constants, text_util
 from tests.schema.schema_test_helpers import bundled_standard_path, make_xml_folder
 
-FIXTURE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../data/schema_tests/merge_group_tests"))
+FIXTURE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../data/schema_tests/namespace_group_tests"))
 
 # testaux's tag Aux-measure, written AUX-MEASURE, with its unit class written as testclash 26.0.0 writes it.
 TAG_CASE_NODE = """      <node>
@@ -103,7 +103,7 @@ class TestNameCase(unittest.TestCase):
     def _standard_with(self, name, old, new):
         return load_schema(write(self.work, name, self.standard.replace(old, new)))
 
-    # Spelling kept by a merge group
+    # Spelling kept by a namespace group
 
     def test_unit_class_keeps_the_first_listed_spelling(self):
         for folder in (self.unmerged_folder, self.merged_folder):
@@ -346,7 +346,7 @@ class TestNameCase(unittest.TestCase):
             _load_schema_version.cache_clear()
             shutil.rmtree(folder, ignore_errors=True)
 
-    def test_standard_tag_respelled_in_a_merged_copy_in_a_merge_group(self):
+    def test_standard_tag_respelled_in_a_merged_copy_in_a_namespace_group(self):
         text = self.testaux_merged_text.replace("<name>Delay</name>", "<name>DELAY</name>")
         folder = make_xml_folder(["8.5.0"], [(os.path.join(FIXTURE_DIR, "HED_testclash_26.0.0.xml"), "")])
         try:
@@ -358,7 +358,7 @@ class TestNameCase(unittest.TestCase):
         finally:
             shutil.rmtree(folder, ignore_errors=True)
 
-    # Merge groups with merged and unmerged members
+    # Namespace groups with merged and unmerged members
 
     def _merged(self, folder, text):
         """The merged form of an unmerged library text, made with the partner in ``folder``."""
@@ -462,8 +462,9 @@ class TestNameCase(unittest.TestCase):
     # The unmerged header attribute
 
     def test_standard_names_respelled_in_a_merged_copy_take_the_partner_spelling(self):
-        # Spec 3.1.1.2: the elements of a merged file's copy of the partner have the partner's spelling; a copy that
-        # writes one otherwise loads and is reported (SCHEMA_LIBRARY_INVALID p), except a property (reason k's area).
+        # The elements of a merged file's copy of the partner have the partner's spelling; a copy that
+        # writes one otherwise loads and is reported (SCHEMA_LIBRARY_INVALID), except a property, which
+        # the Properties check covers.
         for name, section, reported in (
             ("timeUnits", HedSectionKey.UnitClasses, True),
             ("takesValue", HedSectionKey.Attributes, True),

@@ -1,7 +1,7 @@
 """Known error codes as reported in the HED specification.
 
-The two lists follow sections B.1 (HED validation errors) and B.2 (schema validation errors) of Appendix B of the
-HED specification; a listed code need not be reported by hedtools (XML_SYNTAX_INVALID is not).
+The two lists hold the HED validation errors and the schema validation errors of the HED specification; a listed
+code need not be reported by hedtools (XML_SYNTAX_INVALID is not).
 """
 
 known_error_codes = {

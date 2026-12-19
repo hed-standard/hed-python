@@ -1,6 +1,6 @@
 """File-version gate for the JSON files that hedtools copies verbatim from the HED specification.
 
-Specification Appendix A.6.1: each file carries a specification version and a file version. A validator MUST NOT
+Each file carries a specification version and a file version. A validator MUST NOT
 apply a file whose file version major number it does not support, and it accepts any minor and patch number under
 a major number it supports. The files spell the key differently, each in the style of its other keys.
 """
@@ -44,6 +44,6 @@ def check_file_version(data, filename) -> None:
         raise HedFileError(
             HedExceptions.INVALID_FILE_FORMAT,
             f"{filename} has {key} {version}; this version of hedtools supports only file version "
-            f"{supported_major}.x.x of this file (specification Appendix A.6.1).",
+            f"{supported_major}.x.x of this file.",
             filename,
         )

@@ -151,7 +151,7 @@ class Test(unittest.TestCase):
             os.path.dirname(os.path.realpath(__file__)), "../data/model_tests/blank_column_name.tsv"
         )
 
-        # A blank name no longer fails loading; validation reports it as TABULAR_INVALID (c) and stops.
+        # A blank name no longer fails loading; validation reports it as TABULAR_INVALID and stops.
         tab_input = TabularInput(filepath)
         self.assertEqual(tab_input.blank_columns, [1])
         self.assertEqual(tab_input.columns, ["onset", "", "HED"])

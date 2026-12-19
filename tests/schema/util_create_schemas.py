@@ -71,8 +71,8 @@ def load_schema_derived_default():
 
     As in hed-schemas 8.5.0 (A has conversionFactor=1000 against defaultUnits=mA), the listed unit's factor
     converts to the derived default, so 1 Q = 1000 mQ and the default's own factor (m x Q) is 1.0. The unit is
-    not V: a partnered library MUST NOT reuse a unit name of its standard partner (spec 7.4.1), and such a
-    library cannot be loaded (spec 3.1.2.4).
+    not V: a partnered library MUST NOT reuse a unit name of its standard partner, and such a
+    library cannot be loaded.
     """
     test_nodes = ["'''VoltageTakesValue'''", " * # {takesValue, unitClass=testVoltageUnits, valueClass=numericClass}"]
     unit_class_lines = (

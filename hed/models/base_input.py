@@ -21,8 +21,8 @@ from hed.models.df_util import _handle_curly_braces_refs, filter_series_by_onset
 def find_line_problems(text) -> tuple[list[str], list[tuple[int, int | None, int]]]:
     """Return the cells of a text table's first line and the lines that break the line rules.
 
-    The rules are TABULAR_INVALID (e), a line other than the first that is empty, and (f), a line other than the
-    first whose number of tab-separated cells differs from the first line's (specification 3.2.10). Lines end at
+    The rules, both TABULAR_INVALID: a line other than the first must not be empty, and a line other than the
+    first must have as many tab-separated cells as the first line. Lines end at
     LF or CRLF; a lone CR is part of its line. A single line ending at the end of the text is not an empty line,
     but two are. An empty first line is one blank cell, so it is a blank column name, not (e). A line of only
     blanks has one cell. A byte order mark at the start is not part of the first line.
@@ -241,7 +241,7 @@ class BaseInput:
 
     @property
     def line_problems(self) -> list[tuple[int, int | None, int]]:
-        """The lines of a text file that are empty or have the wrong number of cells (TABULAR_INVALID e and f).
+        """The lines of a text file that are empty or have the wrong number of cells (TABULAR_INVALID).
 
         Each is (file line counting the first line as 1, cells found or None for an empty line, cells expected),
         in line order; see :func:`find_line_problems`. ``validate`` reports them and checks no row. When pandas
@@ -863,7 +863,7 @@ class BaseInput:
             - The text is read once and split into lines first (``find_line_problems``): the column names are the
               cells of the first line exactly as written, so blank and repeated names are known before pandas
               renames them (``blank_columns``, ``duplicate_columns``), and an empty line or a line with the wrong
-              number of cells is recorded in ``line_problems`` (TABULAR_INVALID e and f) instead of being
+              number of cells is recorded in ``line_problems`` (TABULAR_INVALID) instead of being
               skipped, padded or truncated. The file is still loaded: if pandas cannot read it, or reads a
               different number of columns than the first line has, the dataframe has the first line's columns
               and no rows
@@ -881,8 +881,8 @@ class BaseInput:
             self._dataframe = pd.DataFrame()  # Handle empty file
             return
 
-        # The line rules are rules of a tabular file, whose first line holds the column names (specification
-        # 3.2.10); a text file read without column names is loaded as before, blank lines skipped.
+        # The line rules are rules of a tabular file, whose first line holds the column names;
+        # a text file read without column names is loaded as before, blank lines skipped.
         has_names = pandas_header is not None
         header_cells = None
         if has_names:

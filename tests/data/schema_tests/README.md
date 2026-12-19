@@ -20,4 +20,4 @@ Each is released 8.0.0 with a deliberate edit, so the bundle cannot replace it:
 
 Everything else here is a small edited fixture or fragment (`added_prop*`, `duplicate_unit*`,
 `prologue_tests/`, `wiki_tests/`, `prerelease/` stubs) or a test library (`merge_tests/`,
-`merge_group_tests/`, `HED_test*`).
+`namespace_group_tests/`, `HED_test*`).

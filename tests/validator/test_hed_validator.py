@@ -341,7 +341,7 @@ class TestOneReportPerProblem(unittest.TestCase):
         return [issue["code"] for issue in self.issues(hed_string, allow_placeholders)]
 
     def test_misplaced_slashes_of_a_tag_reported_once(self):
-        # TAG_INVALID c, specification Appendix B: leading, trailing or consecutive slashes are one defect of the tag.
+        # TAG_INVALID: leading, trailing or consecutive slashes are one defect of the tag.
         for hed_string in ["/Event/", "/ /Def/Acc/4.5/", "Event//Sensory-event//Visual-presentation", "//Event"]:
             with self.subTest(hed_string=hed_string):
                 self.assertEqual(self.codes(hed_string), ["TAG_INVALID"])
@@ -351,7 +351,7 @@ class TestOneReportPerProblem(unittest.TestCase):
         self.assertEqual(self.codes("/Event/, Red//Blue"), ["TAG_INVALID", "TAG_INVALID"])
 
     def test_placeholder_not_allowed_reported_once(self):
-        # PLACEHOLDER_INVALID, specification Appendix B: a # where placeholders are not allowed.
+        # PLACEHOLDER_INVALID: a # where placeholders are not allowed.
         for hed_string in [
             "Label/#",
             "Label/x#",
@@ -373,7 +373,7 @@ class TestOneReportPerProblem(unittest.TestCase):
         self.assertEqual(self.codes("Acceleration/# fish", allow_placeholders=True), [ValidationErrors.UNITS_INVALID])
 
     def test_namespace_prefix_with_invalid_characters_reported_once(self):
-        # A prefix with a digit has no schema either; that is one defect (TAG_NAMESPACE_PREFIX_INVALID a).
+        # A prefix with a digit has no schema either; that is one defect (TAG_NAMESPACE_PREFIX_INVALID).
         for hed_string in ["sc1:Red, Blue", "s1:Red"]:
             with self.subTest(hed_string=hed_string):
                 issues = self.issues(hed_string)
@@ -385,7 +385,7 @@ class TestOneReportPerProblem(unittest.TestCase):
         self.assertIn("unknown namespace", issues[0]["message"])
 
     def test_namespace_prefix_without_a_tag_is_an_empty_tag(self):
-        # TAG_EMPTY d, specification Appendix B: a prefix with no tag after it is an empty tag, reported once.
+        # TAG_EMPTY: a prefix with no tag after it is an empty tag, reported once.
         ts_schema = schema.load_schema_version("ts:8.4.0")
         validator = HedValidator(ts_schema)
         for hed_string in ["ts:", "ts:Red, ts:", "(ts:Red, (ts:))", "ts: , ts:Red"]:
@@ -415,14 +415,14 @@ class TestOneReportPerProblem(unittest.TestCase):
         self.assertIn("U+003F", issues[1]["message"])
 
     def test_bad_def_value_reported_once_as_def_invalid(self):
-        # DEF_INVALID (c), specification Appendix B: a Def placeholder value of incorrect format or units.
+        # DEF_INVALID: a Def placeholder value of incorrect format or units.
         for hed_string in ["Def/Freq/3 kHz", "Def/Freq/3 xyz", "Def/Freq/abc", "Def/Num/abc", "Def/Acc/3 m"]:
             with self.subTest(hed_string=hed_string):
                 self.assertEqual(self.codes(hed_string), [ValidationErrors.DEF_INVALID])
         self.assertEqual(self.codes("Def/Freq/3"), [])
 
     def test_bad_character_in_tag_name_reported_once_as_tag_invalid(self):
-        # TAG_INVALID, specification 3.2.2 and Appendix B: a blank or another non-name character in a tag name.
+        # TAG_INVALID: a blank or another non-name character in a tag name.
         for hed_string in [
             "Sensory- event,Green",
             "Sensory -event,Blue",
@@ -444,7 +444,7 @@ class TestOneReportPerProblem(unittest.TestCase):
         self.assertEqual(self.codes("Sensory-event, Green"), [])
 
     def test_group_attributes_are_inherited_by_value_tags(self):
-        # tagGroup and topLevelTagGroup are inherited (specification 3.2.7.2), also by a descendant that takes a
+        # tagGroup and topLevelTagGroup are inherited, also by a descendant that takes a
         # value: Grp-valued/abc has tagGroup from Grp-parent.
         lines = [
             'HED version="1.0.0" library="inhtest" withStandard="8.5.0" unmerged="True"',
@@ -482,7 +482,7 @@ class TestOneReportPerProblem(unittest.TestCase):
                 self.assertEqual([issue["code"] for issue in issues], expected)
 
     def test_extension_satisfies_require_child(self):
-        # TAG_REQUIRES_CHILD, specification 3.2.4: a value, a descendant or an extension satisfies requireChild,
+        # TAG_REQUIRES_CHILD: a value, a descendant or an extension satisfies requireChild,
         # so only the tag by itself is reported (hed-python issue #1562). These tags have no # child.
         cases = [
             ("lang_1.2.0", "Language-item-property", [ValidationErrors.TAG_REQUIRES_CHILD]),
@@ -497,7 +497,7 @@ class TestOneReportPerProblem(unittest.TestCase):
                 self.assertEqual([issue["code"] for issue in issues], expected)
 
     def test_def_without_name_reported_once_as_tag_requires_child(self):
-        # TAG_REQUIRES_CHILD (a), specification Appendix B: Def and Def-expand have requireChild.
+        # TAG_REQUIRES_CHILD: Def and Def-expand have requireChild.
         for hed_string in ["Def, Red", "(Blue, Def)", "Def-expand, Red", "(Def-expand, (Red))"]:
             with self.subTest(hed_string=hed_string):
                 self.assertEqual(self.codes(hed_string), [ValidationErrors.TAG_REQUIRES_CHILD])

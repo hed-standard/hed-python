@@ -237,8 +237,8 @@ class Test(unittest.TestCase):
         )
         manager = EventManager(TabularInput(df), self.schema)
         hed, base, context = manager.unfold_context()
-        # The rows at 1 form one event marker, joined in row 0 (HED specification 3.2.10.4). Neither process is in
-        # the context of the marker at which it starts, and Red (1 to 3) is not in the context of its end (3.2.8.5).
+        # The rows at 1 form one event marker, joined in row 0. Neither process is in
+        # the context of the marker at which it starts, and Red (1 to 3) is not in the context of its end.
         self.assertEqual(context[1], "")
         self.assertIn("Black", context[2])
         self.assertNotIn("Red", context[2])

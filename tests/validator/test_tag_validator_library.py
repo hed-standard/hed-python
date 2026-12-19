@@ -147,7 +147,7 @@ class IndividualHedTagsShort(TestHed3):
             "notRequiredNumber": "Age/0.5",
             "notRequiredScientific": "Age/5.2e-1",
             # Clock-face takes no value before 8.3.0 (these schemas are 8.0.0-based), so 08:30 is an extension
-            # term with no letter (specification 3.2.5 rule 6) and a colon, which is not a name character (rule 2).
+            # term with no letter and a colon, which is not a name character.
             "timeValue": "Clock-face/08:30",
             "invalidTimeValue": "Clock-face/8:30",
         }

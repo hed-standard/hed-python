@@ -396,7 +396,7 @@ def _get_value_entry(hed_entry, description_entry, description_tag=True):
     if description_entry and description_entry != "n/a":
         value_dict["Description"] = description_entry
         if _DEFINITION_TAG_PATTERN.search(tags):
-            # An entry that holds definitions may hold nothing else (specification 3.2.9.1), so the description
+            # An entry that holds definitions may hold nothing else, so the description
             # is kept only in the Description or Levels text, not as a Description tag beside the definitions.
             pass
         elif description_tag and tags:

@@ -146,7 +146,7 @@ class GroupValidator:
         Notes:
             - A tag is a tagGroup or topLevelTagGroup tag when its schema says so or its row in
               reserved_tags.json does: schemas 8.0.0 and 8.1.0 carry neither attribute on Delay and Duration,
-              and the file supplies them (specification 3.2.8 rule 1).
+              and the file supplies them.
         """
         validation_issues = GroupValidator._check_group_tag_attribute(original_tag_list, is_group)
         if len(validation_issues) > 0:
@@ -186,10 +186,9 @@ class GroupValidator:
             list: Validation issues. Each issue is a dictionary.
 
         Notes:
-            - A tag and its descendant are two tags: if A has the attribute, (A, A/B) is an error
-              (specification 3.2.7.2).
+            - A tag and its descendant are two tags: if A has the attribute, (A, A/B) is an error.
             - A tag with a row in reserved_tags.json is not counted. Its row says which tags may share its
-              group, which is how Delay may be beside Onset, Offset, Inset or Duration (specification 3.2.8),
+              group, which is how Delay may be beside Onset, Offset, Inset or Duration,
               and the check against the row reports any other tag beside it.
         """
         reserved_checker = ReservedChecker.get_instance()
@@ -277,7 +276,7 @@ class GroupValidator:
         """Report a unique tag that appears more than once.
 
             A tag with the 'unique' attribute and its descendants, taken together, appear at most once in a
-            HED string (specification 3.2.10.3).
+            HED string.
 
         Parameters:
             tags (list): HedTags containing the tags.

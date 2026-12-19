@@ -31,7 +31,7 @@ tag_name_re = re.compile(tag_name_expression)
 no_wiki_tag = "</?nowiki>"
 no_wiki_start_tag = "<nowiki>"
 no_wiki_end_tag = "</nowiki>"
-# The description pair of an extras row: at the start of the row or after a comma (Appendix A.2.5.7).
+# The description pair of an extras row: at the start of the row or after a comma.
 _description_pair_pattern = re.compile(r"(?:^|,)\s*description\s*=")
 
 required_sections = [
@@ -165,8 +165,8 @@ class SchemaLoaderWiki(SchemaLoader):
             for line_number, line in lines_for_section:
                 bad_pieces = self.find_unpaired_pieces(line.strip())
                 if bad_pieces:
-                    # WIKI_DELIMITERS_INVALID e: a piece before the description pair that is not name=value,
-                    # as a comma inside a non-description value produces (Appendix A.2.5.7).
+                    # WIKI_DELIMITERS_INVALID: a piece before the description pair that is not name=value,
+                    # as a comma inside a non-description value produces.
                     self._add_fatal_error(
                         line_number,
                         line,
@@ -244,8 +244,7 @@ class SchemaLoaderWiki(SchemaLoader):
         """Split the data part of an extras row into its pieces before ``description=`` and the description value.
 
         The value of ``description`` is everything after ``description=`` to the end of the row and may contain
-        commas, so the row is split at commas only before the description pair (Appendix A.2.5.7 of the HED
-        specification).
+        commas, so the row is split at commas only before the description pair.
 
         Parameters:
             s (str): The data part of an extras row, after any leading ``{...}`` attribute block.
@@ -289,7 +288,7 @@ class SchemaLoaderWiki(SchemaLoader):
         """
         for line_number, line in lines:
             if line.strip():
-                # The text is ignored and the schema loads; check_compliance reports it (spec 3.1.2.4).
+                # The text is ignored and the schema loads; check_compliance reports it.
                 msg = f"Extra content [{line}] between HED line and other sections"
                 self._add_load_issue(HedExceptions.SCHEMA_HEADER_INVALID, msg, line_number, line)
 
@@ -436,7 +435,7 @@ class SchemaLoaderWiki(SchemaLoader):
                 # version, library and withStandard identify the schema and its partner: without them it
                 # cannot be loaded.
                 raise HedFileError(code=HedExceptions.SCHEMA_HEADER_INVALID, message=message, filename=self.name)
-            # Anything else is ignored and the schema loads; check_compliance reports it (spec 3.1.2.4).
+            # Anything else is ignored and the schema loads; check_compliance reports it.
             self._pending_load_issues.append({"code": HedExceptions.SCHEMA_HEADER_INVALID, "message": message})
         return attributes
 
@@ -457,7 +456,7 @@ class SchemaLoaderWiki(SchemaLoader):
                 msg = f"Found poorly matched key:value pair in header: {pair}"
                 if _names_identifying_attribute(pair):
                     raise HedFileError(HedExceptions.SCHEMA_HEADER_INVALID, msg, filename=self.name)
-                # Ignored and the schema loads; check_compliance reports it (spec 3.1.2.4).
+                # Ignored and the schema loads; check_compliance reports it.
                 self._pending_load_issues.append({"code": HedExceptions.SCHEMA_HEADER_INVALID, "message": msg})
                 continue
             key, value = pair[:divider_index], pair[divider_index + 1 :]
@@ -687,7 +686,7 @@ class SchemaLoaderWiki(SchemaLoader):
                     msg = f"Found section {new_section_name} twice"
                     raise HedFileError(HedExceptions.WIKI_SEPARATOR_INVALID, msg, filename=self.name)
                 if current_section_number < previous_section_number:
-                    # The section is still read and the schema loads; check_compliance reports it (spec 3.1.2.4).
+                    # The section is still read and the schema loads; check_compliance reports it.
                     msg = f"Found section {new_section_name} out of order in file"
                     self._add_load_issue(HedExceptions.SCHEMA_SECTION_MISSING, msg, line_number + 1, stripped_line)
                     current_section_number = previous_section_number
@@ -754,7 +753,7 @@ class SchemaLoaderWiki(SchemaLoader):
 
     def _add_to_dict(self, row_number, row, entry, key_class):
         if entry.has_attribute(HedKey.InLibrary) and not self._loading_merged and not self.appending_to_schema:
-            # The merge sets inLibrary anyway, so the schema loads; check_compliance reports it (spec 3.1.2.4).
+            # The merge sets inLibrary anyway, so the schema loads; check_compliance reports it.
             self._add_load_issue(
                 HedExceptions.SCHEMA_LIBRARY_INVALID,
                 "Library tag in unmerged schema has InLibrary attribute",

@@ -220,7 +220,7 @@ class EventManager:
         Notes:
             For each event process, its group goes in the base list at the position where it starts, and its entry
             goes in the contexts list at every event marker whose time is later than the start of the process and
-            earlier than its end. Rows with the same time form one event marker (HED specification 3.2.10.4):
+            earlier than its end. Rows with the same time form one event marker:
             their annotations are joined in the first of those rows, and the rows after it get no context.
 
         """

@@ -298,7 +298,7 @@ class TestConvertToForm(unittest.TestCase):
 
     def test_error_double_defs(self):
         # One case can't be identified. Action doesn't count -- it doesn't take value (and Action/2 would be an
-        # extension with no letter, TAG_EXTENSION_INVALID, specification 3.2.5 rule 6).
+        # extension with no letter, TAG_EXTENSION_INVALID).
         test_strings = [
             "(Def-expand/A1/2, (Action, Acceleration/5, Item-count/2))",
             "(Def-expand/B2/3, (Action, Collection/animals, Acceleration/3))",
@@ -721,7 +721,7 @@ class TestSplitDelayTags(unittest.TestCase):
         self.assertTrue(result.original_index.equals(pd.Series([0, 1, 2, 0, 1])))
 
     def test_place_without_delay(self):
-        # Specification 3.2.8.4: a well-formed group is placed at its delayed time without Delay; any other group,
+        # A well-formed group is placed at its delayed time without Delay; any other group,
         # and every group when no check is given, is placed as written.
         series = pd.Series(["Tag1,(Delay/2.0 s,(Tag5))", "(Delay/1.0 s,Duration/2.0 s,(Tag7))", "(Delay/3.0 s,Tag8)"])
         onsets = pd.Series([1.0, 2.0, 3.0])

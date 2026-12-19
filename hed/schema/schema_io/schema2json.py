@@ -39,7 +39,7 @@ class Schema2JSON(Schema2Base):
         Parameters:
             prologue (str): Prologue text
         """
-        # Always present, possibly empty (specification Appendix A.4.3).
+        # Always present, possibly empty.
         self.output[json_constants.PROLOGUE_KEY] = prologue or ""
 
     def _output_annotations(self, hed_schema):
@@ -131,7 +131,7 @@ class Schema2JSON(Schema2Base):
         Parameters:
             epilogue (str): Epilogue text
         """
-        # Always present, possibly empty (specification Appendix A.4.3).
+        # Always present, possibly empty.
         self.output[json_constants.EPILOGUE_KEY] = epilogue or ""
 
     def _output_footer(self):

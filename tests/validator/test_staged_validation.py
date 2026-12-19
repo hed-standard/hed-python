@@ -556,7 +556,7 @@ class TestStagedValidation(unittest.TestCase):
         self.assertEqual(error_handler.error_context, [(ErrorContext.TABLE_NAME, "trials")])
 
     def test_value_column_whose_tag_has_no_unit_or_value_class(self):
-        """A '#' written as an extension in a sidecar is PLACEHOLDER_INVALID (specification 3.2.5 rule 5)."""
+        """A '#' written as an extension in a sidecar is PLACEHOLDER_INVALID."""
         sidecar = _sidecar({"col": {"HED": "Item/#"}})
         rows = [
             ["onset", "duration", "col"],
@@ -588,7 +588,7 @@ class TestStagedValidation(unittest.TestCase):
         )
 
     def test_placeholders_of_two_columns_repeat_only_when_their_values_are_equal(self):
-        """(Label/#, {b}) with b annotated Label/# is checked on the assembled row (3.2.9.3 rule 10)."""
+        """(Label/#, {b}) with b annotated Label/# is checked on the assembled row."""
         header = ["onset", "duration", "a", "b"]
         for sidecar_dict in (
             {"a": {"HED": "(Label/#, {b})"}, "b": {"HED": "Label/#"}},
@@ -603,7 +603,7 @@ class TestStagedValidation(unittest.TestCase):
                 self.assertEqual(issues[0].get(ErrorContext.ROW), 2)
 
     def test_definition_in_an_entry_of_a_column_the_table_has(self):
-        """A definition in the sidecar entry of a column of the table is DEFINITION_INVALID (3.2.8.1)."""
+        """A definition in the sidecar entry of a column of the table is DEFINITION_INVALID."""
         definitions = {"go": "(Definition/MyDef, (Red))"}
         header = ["onset", "duration", "trial"]
 

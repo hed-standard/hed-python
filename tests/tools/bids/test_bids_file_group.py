@@ -158,7 +158,7 @@ class Test(unittest.TestCase):
                 self.assertTrue(bad_name["ec_filename"].endswith("sub-002_task-FacePerception_run-1_events.tsv"))
 
     def test_empty_line_reported_despite_bad_merged_sidecar(self):
-        """An empty line (TABULAR_INVALID e) is reported by its file line, like a bad column name."""
+        """An empty line (TABULAR_INVALID) is reported by its file line, like a bad column name."""
         source = os.path.realpath(
             os.path.join(os.path.dirname(__file__), "../../data/bids_tests/eeg_ds003645s_hed_inheritance")
         )
@@ -278,7 +278,7 @@ class Test(unittest.TestCase):
         self.assertTrue(all("sub-002" in i["ec_filename"] and i["ec_column"] == "stim_file" for i in bad_values))
 
     def test_sidecar_without_hed_does_not_make_file_hed(self):
-        # Specification 3.2.10: only a file with a HED column or a sidecar with HED annotations is checked.
+        # Only a file with a HED column or a sidecar with HED annotations is checked.
         tsv_text = "onset\tduration\tresponse\n1.0\t0\ta\n\n"  # An empty last line, which is TABULAR_INVALID.
         for sidecar_text, expected_codes in (
             ('{"response": {"Description": "A response."}}', []),

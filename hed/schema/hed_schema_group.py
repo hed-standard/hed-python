@@ -39,7 +39,7 @@ class HedSchemaGroup(HedSchemaBase):
             raise HedFileError(
                 HedExceptions.BAD_PARAMETERS, "Empty list passed to HedSchemaGroup constructor.", filename=self.name
             )
-        # Namespace names are case-insensitive (specification 3.1.1, issue #1530).
+        # Namespace names are case-insensitive (issue #1530).
         schema_prefixes = [hed_schema._namespace.casefold() for hed_schema in schema_list]
         if len(set(schema_prefixes)) != len(schema_prefixes):
             raise HedFileError(
@@ -169,8 +169,8 @@ class HedSchemaGroup(HedSchemaBase):
         specific_schema = self.schema_for_namespace(schema_namespace)
         if not specific_schema:
             if schema_namespace and not schema_namespace[:-1].isalpha():
-                # A prefix with invalid characters has no schema; report the characters, once (Appendix B,
-                # TAG_NAMESPACE_PREFIX_INVALID a).
+                # A prefix with invalid characters has no schema; report the characters, once
+                # (TAG_NAMESPACE_PREFIX_INVALID).
                 validation_issues = ErrorHandler.format_error(
                     ValidationErrors.TAG_NAMESPACE_PREFIX_INVALID, tag=tag, tag_namespace=schema_namespace
                 )

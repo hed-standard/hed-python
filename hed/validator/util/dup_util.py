@@ -64,21 +64,21 @@ class DuplicateChecker:
             if isinstance(child, HedTag):
                 if "#" in child.tag:
                     # The value of an unfilled # is not known, so the tag repeats no other tag and a group
-                    # that holds it repeats no other group (specification 3.2.9.3 rule 10): a sidecar
+                    # that holds it repeats no other group: a sidecar
                     # substitution (Label/#, Label/#) can be the row (Label/left, Label/right). The current
                     # text is checked, not is_placeholder(): a tag filled by expanding a definition keeps
                     # its # in org_tag and compares by its value like any other tag.
                     this_hash = hash(("unfilled placeholder", id(child)))
                 else:
-                    # A value keeps its case: Label/abc and Label/ABC are different (specification 3.2.3).
+                    # A value keeps its case: Label/abc and Label/ABC are different.
                     this_hash = hash(child._comparison_key())
             else:
                 this_hash = self._get_recursive_hash(child)
             if len(self.issues) > 0 or this_hash is None:
                 return None
             if this_hash in group_hashes:
-                # Identical definitions of one name are allowed and are one definition (specification 3.2.8.1,
-                # DEFINITION_INVALID i); definitions that differ are reported by DefinitionDict.
+                # Identical definitions of one name are allowed and are one definition;
+                # definitions that differ are reported by DefinitionDict.
                 if self._is_definition_group(child):
                     continue
                 self.issues += self._get_duplication_error(child)

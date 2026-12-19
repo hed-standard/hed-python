@@ -210,7 +210,7 @@ class TestRedundantUnits(unittest.TestCase):
         self.assertIn("modifier 'u' + unit 'V'", message)
         self.assertEqual(duplicate_issues[0]["severity"], ErrorSeverity.ERROR)
         # No other issue: 8.5.0 is released (no prerelease warning) and the clean timeUnits class is not flagged.
-        # The fixture is a fragment without the reserved tags, so SCHEMA_RESERVED_INVALID a is set aside.
+        # The fixture is a fragment without the reserved tags, so SCHEMA_RESERVED_INVALID is set aside.
         other_codes = [
             i["code"] for i in issues if i["code"] not in ("SCHEMA_DUPLICATE_NODE", "SCHEMA_RESERVED_INVALID")
         ]
@@ -415,8 +415,8 @@ class TestLibrarySchemaCompliance(unittest.TestCase):
 
 
 class TestLibraryPartnerRules(unittest.TestCase):
-    """check_library_partner_rules: specification Appendix B SCHEMA_LIBRARY_INVALID reasons j, k and l, and the
-    inLibrary stamp that only unmerged partnered libraries receive.
+    """check_library_partner_rules: the SCHEMA_LIBRARY_INVALID rules for a library's Properties section and for
+    reserved, and the inLibrary stamp that only unmerged partnered libraries receive.
 
     The fixtures are the hed-tests SCHEMA_LIBRARY_INVALID cases, trimmed; the partner is HED 8.4.0.
     """
@@ -452,15 +452,15 @@ class TestLibraryPartnerRules(unittest.TestCase):
     def library_issues(hed_schema):
         return [i for i in hed_schema.check_compliance() if i["code"] == "SCHEMA_LIBRARY_INVALID"]
 
-    def test_j_unmerged_library_declaring_a_property(self):
+    def test_unmerged_library_declaring_a_property(self):
         hed_schema = self.schema_from(self.HEADER_UNMERGED, [self.tag("NewTag") + " {rooted=Event}"], ["* boolRange"])
         messages = [i["message"] for i in self.library_issues(hed_schema)]
         self.assertTrue(
             any("Property 'boolRange' is declared by library 'testconflict'" in m for m in messages), messages
         )
-        self.assertTrue(any("SCHEMA_LIBRARY_INVALID j" in m for m in messages))
+        self.assertTrue(any("an unmerged partnered library has an empty Properties section" in m for m in messages))
 
-    def test_c_partner_earlier_than_8_2_0(self):
+    def test_partner_earlier_than_8_2_0(self):
         # Issue #1523: the cause is reported first; the issues an old partner brings with it follow.
         header = self.HEADER_UNMERGED.replace('withStandard="8.4.0"', 'withStandard="8.1.0"')
         hed_schema = self.schema_from(header, [self.tag("NewTag")], [])
@@ -470,12 +470,12 @@ class TestLibraryPartnerRules(unittest.TestCase):
         self.assertIs(issues[0], library_issues[0])
         self.assertIn("partnered with HED 8.1.0, which is earlier than 8.2.0", issues[0]["message"])
 
-    def test_c_partner_8_2_0_not_reported(self):
+    def test_partner_8_2_0_not_reported(self):
         header = self.HEADER_UNMERGED.replace('withStandard="8.4.0"', 'withStandard="8.2.0"')
         hed_schema = self.schema_from(header, [self.tag("NewTag") + " {rooted=Event}"], [])
         self.assertEqual(self.library_issues(hed_schema), [])
 
-    def test_j_unmerged_library_with_empty_properties_is_clean(self):
+    def test_unmerged_library_with_empty_properties_is_clean(self):
         hed_schema = self.schema_from(self.HEADER_UNMERGED, [self.tag("NewTag") + " {rooted=Event}"], [])
         self.assertEqual(self.library_issues(hed_schema), [])
 
@@ -490,10 +490,10 @@ class TestLibraryPartnerRules(unittest.TestCase):
         ]
         return self.schema_from(self.HEADER_MERGED, tags, properties, attributes)
 
-    def test_k_merged_library_properties_equal_to_the_partner_are_clean(self):
+    def test_merged_library_properties_equal_to_the_partner_are_clean(self):
         self.assertEqual(self.library_issues(self._merged(self.PROPERTIES_840)), [])
 
-    def test_k_merged_library_property_with_a_different_description(self):
+    def test_merged_library_property_with_a_different_description(self):
         shorter = "* boolRange <nowiki>[This schema attribute's value can be true or false.]</nowiki>"
         properties = [shorter if p.startswith("* boolRange") else p for p in self.PROPERTIES_840]
         issues = self.library_issues(self._merged(properties))
@@ -502,9 +502,9 @@ class TestLibraryPartnerRules(unittest.TestCase):
             "Property 'boolRange' of library 'testconflict', merged with HED 8.4.0, has a different description",
             issues[0]["message"],
         )
-        self.assertIn("SCHEMA_LIBRARY_INVALID k", issues[0]["message"])
+        self.assertIn("identical to its partner", issues[0]["message"])
 
-    def test_k_merged_library_missing_and_extra_properties(self):
+    def test_merged_library_missing_and_extra_properties(self):
         properties = [p for p in self.PROPERTIES_840 if not p.startswith("* tagRange")]
         properties.append("* extraRange <nowiki>[Not a partner property.]</nowiki>")
         messages = sorted(i["message"] for i in self.library_issues(self._merged(properties)))
@@ -514,14 +514,14 @@ class TestLibraryPartnerRules(unittest.TestCase):
         )
         self.assertIn("Property 'tagRange' of library 'testconflict', merged with HED 8.4.0, is missing", messages[1])
 
-    def test_l_reserved_in_a_partnered_library(self):
+    def test_reserved_in_a_partnered_library(self):
         hed_schema = self.schema_from(self.HEADER_UNMERGED, [self.tag("NewTag") + " <nowiki>{reserved}</nowiki>"], [])
         issues = self.library_issues(hed_schema)
         self.assertEqual(len(issues), 1)
         self.assertIn(
             "'NewTag' in the Tags section of library 'testconflict' uses the reserved attribute", issues[0]["message"]
         )
-        self.assertIn("SCHEMA_LIBRARY_INVALID l", issues[0]["message"])
+        self.assertIn("uses the reserved attribute", issues[0]["message"])
 
     def test_unpartnered_library_may_declare_properties(self):
         hed_schema = self.schema_from(self.HEADER_UNPARTNERED, [self.tag("NewTag")], ["* boolProperty"])
@@ -531,8 +531,8 @@ class TestLibraryPartnerRules(unittest.TestCase):
         self.assertFalse(hed_schema.tags["NewTag"].has_attribute("inLibrary"))
         self.assertFalse(hed_schema.properties["boolProperty"].has_attribute("inLibrary"))
 
-    def test_l_reserved_in_an_unpartnered_library(self):
-        # SCHEMA_LIBRARY_INVALID (l): no library schema, partnered or not, may carry reserved.
+    def test_reserved_in_an_unpartnered_library(self):
+        # SCHEMA_LIBRARY_INVALID: no library schema, partnered or not, may carry reserved.
         hed_schema = self.schema_from(
             self.HEADER_UNPARTNERED,
             [self.tag("NewTag") + " <nowiki>{reserved}</nowiki>"],
@@ -544,9 +544,9 @@ class TestLibraryPartnerRules(unittest.TestCase):
         self.assertIn(
             "'NewTag' in the Tags section of library 'testconflict' uses the reserved attribute", issues[0]["message"]
         )
-        self.assertIn("SCHEMA_LIBRARY_INVALID l", issues[0]["message"])
+        self.assertIn("uses the reserved attribute", issues[0]["message"])
 
-    def test_l_reserved_on_an_own_element_of_a_merged_file(self):
+    def test_reserved_on_an_own_element_of_a_merged_file(self):
         # In a merged file the library's own elements are those with inLibrary; the partner's keep reserved.
         tags = [
             self.tag("Event") + " <nowiki>[Something that happens at a given place and time.]</nowiki>",
@@ -559,9 +559,9 @@ class TestLibraryPartnerRules(unittest.TestCase):
         messages = [i["message"] for i in self.library_issues(hed_schema)]
         self.assertEqual(len(messages), 1, messages)
         self.assertIn("'Event/Rooted-tag' in the Tags section of library 'testconflict'", messages[0])
-        self.assertIn("SCHEMA_LIBRARY_INVALID l", messages[0])
+        self.assertIn("uses the reserved attribute", messages[0])
 
-    def test_m_unpartnered_library_tag_with_a_reserved_name(self):
+    def test_unpartnered_library_tag_with_a_reserved_name(self):
         # Structural names come from reserved_tags.json (rows and valueForms), the other ten from the spec list.
         tags = [self.tag("Onset"), self.tag("Def"), self.tag("Task"), self.tag("Ordinary-tag")]
         messages = sorted(
@@ -570,9 +570,9 @@ class TestLibraryPartnerRules(unittest.TestCase):
         self.assertEqual(len(messages), 3, messages)
         for name, message in zip(["Def", "Onset", "Task"], messages, strict=True):
             self.assertIn(f"Library 'testconflict' defines the tag '{name}'", message)
-            self.assertIn("SCHEMA_LIBRARY_INVALID m", message)
+            self.assertIn("whose name is a reserved tag", message)
 
-    def test_m_reserved_name_in_another_case(self):
+    def test_reserved_name_in_another_case(self):
         # Tag names match without regard to case, so 'task' and 'ONSET' are the reserved tags too.
         tags = [self.tag("task"), self.tag("ONSET"), self.tag("Ordinary-tag")]
         messages = sorted(
@@ -582,7 +582,7 @@ class TestLibraryPartnerRules(unittest.TestCase):
         self.assertIn("defines the tag 'ONSET'", messages[0])
         self.assertIn("defines the tag 'task'", messages[1])
 
-    def test_m_own_tag_of_a_merged_file_with_a_reserved_name(self):
+    def test_own_tag_of_a_merged_file_with_a_reserved_name(self):
         tags = [
             self.tag("Event") + " <nowiki>[Something that happens at a given place and time.]</nowiki>",
             "* Task <nowiki>{rooted=Event, inLibrary=testconflict}[A library tag with a reserved name.]</nowiki>",
@@ -592,16 +592,16 @@ class TestLibraryPartnerRules(unittest.TestCase):
         messages = [i["message"] for i in self.library_issues(hed_schema)]
         self.assertEqual(len(messages), 1, messages)
         self.assertIn("defines the tag 'Task'", messages[0])
-        self.assertIn("SCHEMA_LIBRARY_INVALID m", messages[0])
+        self.assertIn("whose name is a reserved tag", messages[0])
 
-    def test_n_unmerged_library_rooted_under_a_reserved_tag(self):
+    def test_unmerged_library_rooted_under_a_reserved_tag(self):
         hed_schema = self.schema_from(self.HEADER_UNMERGED, [self.tag("NewTag") + " {rooted=Onset}"], [])
         messages = [i["message"] for i in self.library_issues(hed_schema)]
         self.assertEqual(len(messages), 1, messages)
         self.assertIn("Library 'testconflict' places 'NewTag' under the reserved tag 'Onset'", messages[0])
-        self.assertIn("SCHEMA_LIBRARY_INVALID n", messages[0])
+        self.assertIn("under the reserved tag", messages[0])
 
-    def test_n_merged_library_node_under_a_reserved_tag(self):
+    def test_merged_library_node_under_a_reserved_tag(self):
         tags = [
             self.tag("Onset") + " <nowiki>[A partner tag.]</nowiki>",
             "* Library-child <nowiki>{inLibrary=testconflict}[A library node under a reserved tag.]</nowiki>",
@@ -612,18 +612,19 @@ class TestLibraryPartnerRules(unittest.TestCase):
         self.assertEqual(len(messages), 1, messages)
         self.assertIn("places 'Library-child' under the reserved tag 'Onset'", messages[0])
 
-    def test_n_unmerged_library_rooted_under_a_reserved_tag_in_another_case(self):
+    def test_unmerged_library_rooted_under_a_reserved_tag_in_another_case(self):
         hed_schema = self.schema_from(self.HEADER_UNMERGED, [self.tag("NewTag") + " {rooted=onset}"], [])
         messages = [i["message"] for i in self.library_issues(hed_schema)]
         self.assertEqual(len(messages), 1, messages)
-        self.assertIn("SCHEMA_LIBRARY_INVALID n", messages[0])
+        self.assertIn("under the reserved tag", messages[0])
 
-    def test_n_unmerged_library_rooted_under_an_ordinary_tag_is_clean(self):
+    def test_unmerged_library_rooted_under_an_ordinary_tag_is_clean(self):
         hed_schema = self.schema_from(self.HEADER_UNMERGED, [self.tag("NewTag") + " {rooted=Event}"], [])
         self.assertEqual(self.library_issues(hed_schema), [])
 
-    def test_k_merged_file_property_carrying_in_library_is_an_extra_property(self):
-        # In a merged file an inLibrary property is not reason j (that is the unmerged form); k reports it.
+    def test_merged_file_property_carrying_in_library_is_an_extra_property(self):
+        # In a merged file an inLibrary property is not a declared property (that is the
+        # unmerged form); it is an extra property.
         properties = self.PROPERTIES_840 + [
             "* extraRange <nowiki>{inLibrary=testconflict}[Not a partner property.]</nowiki>"
         ]
@@ -650,7 +651,7 @@ class TestLibraryPartnerRules(unittest.TestCase):
 
 
 class TestReservedTagsFile(unittest.TestCase):
-    """check_reserved_tags_file: a standard schema agrees with reserved_tags.json (SCHEMA_RESERVED_INVALID a, b).
+    """check_reserved_tags_file: a standard schema agrees with reserved_tags.json (SCHEMA_RESERVED_INVALID).
 
     The fixtures are the bundled HED8.4.0.xml with one change each.
     """
@@ -686,30 +687,30 @@ class TestReservedTagsFile(unittest.TestCase):
             with self.subTest(version=version):
                 self.assertEqual(self.reserved_messages(schema.load_schema_version(version)), [])
 
-    def test_a_row_tag_missing(self):
+    def test_row_tag_missing(self):
         messages = self.reserved_messages(self.modified("<name>Inset</name>", "<name>Inbetween</name>"))
         self.assertEqual(len(messages), 1, messages)
         self.assertIn("Standard schema 8.4.0 does not define 'Inset'", messages[0])
-        self.assertIn("SCHEMA_RESERVED_INVALID a", messages[0])
+        self.assertIn("does not define", messages[0])
 
-    def test_a_row_tag_without_top_level_tag_group(self):
+    def test_row_tag_without_top_level_tag_group(self):
         messages = self.reserved_messages(self.modified(self.ONSET + self.ONSET_TOP_LEVEL, self.ONSET))
         self.assertEqual(len(messages), 1, messages)
         self.assertIn("'Onset' lacks the topLevelTagGroup attribute", messages[0])
 
-    def test_a_organizational_tag_without_reserved(self):
+    def test_organizational_tag_without_reserved(self):
         messages = self.reserved_messages(self.modified(self.TASK + self.TASK_RESERVED, self.TASK))
         self.assertEqual(len(messages), 1, messages)
         self.assertIn("'Task' lacks the reserved attribute", messages[0])
 
-    def test_b_reserved_tag_with_a_child(self):
+    def test_reserved_tag_with_a_child(self):
         child = "\n<node><name>Onset-detail</name><description>Not allowed.</description></node>"
         messages = self.reserved_messages(self.modified(self.ONSET, self.ONSET + child))
         self.assertEqual(len(messages), 1, messages)
         self.assertIn("The reserved tag 'Onset' has the child 'Onset-detail'", messages[0])
-        self.assertIn("SCHEMA_RESERVED_INVALID b", messages[0])
+        self.assertIn("has the child", messages[0])
 
-    def test_b_reserved_tag_in_another_case_with_a_child_in_8_1_0(self):
+    def test_reserved_tag_in_another_case_with_a_child_in_8_1_0(self):
         # 8.1.0 carries no reserved attribute, so the parent is found by name. A standard file that writes a reserved
         # tag in other case is loaded with the spelling of reserved_tags.json, which the message then uses.
         path = os.path.join(os.path.dirname(schema.__file__), "schema_data", "HED8.1.0.xml")
@@ -723,10 +724,10 @@ class TestReservedTagsFile(unittest.TestCase):
         messages = self.reserved_messages(hed_schema)
         self.assertEqual(len(messages), 1, messages)
         self.assertIn("The reserved tag 'Onset' has the child 'Onset-detail'", messages[0])
-        self.assertIn("SCHEMA_RESERVED_INVALID b", messages[0])
+        self.assertIn("has the child", messages[0])
 
     def test_version_below_8_0_0_is_not_checked(self):
-        # The file applies to standard schemas >= 8.0.0 (Appendix A.6); a fragment below that is not checked.
+        # The file applies to standard schemas >= 8.0.0; a fragment below that is not checked.
         w = "'''"
         lines = ['HED version="1.0.0"', f"{w}Prologue{w}", "!# start schema", f"{w}Event{w}", "!# end schema"]
         lines += [f"{w}{name}{w}" for name in ("Unit classes", "Unit modifiers", "Value classes", "Schema attributes")]
@@ -900,7 +901,7 @@ class TestAnnotationAttributeCompliance(unittest.TestCase):
         sv = SchemaValidator(test_schema, ErrorHandler())
         issues = sv.check_annotation_attribute_values()
         external_issues = [i for i in issues if "External annotations section" in i.get("message", "")]
-        self.assertEqual(len(external_issues), 1, f"A bare term is reason b: {issues}")
+        self.assertEqual(len(external_issues), 1, f"A bare term is not an External annotations row: {issues}")
         self.assertIn("skos:exactMatch ncit:C25499", external_issues[0]["message"])
 
     def test_valid_annotations_no_issues(self):
@@ -1129,7 +1130,7 @@ class TestAnnotationSourceLinkRule(unittest.TestCase):
 
 
 class TestAnnotationPrefixNotationRule(unittest.TestCase):
-    """Tests for reason d: an external term in an annotation value needs a defined prefix."""
+    """An external term in an annotation value needs a defined prefix."""
 
     @classmethod
     def setUpClass(cls):
@@ -1182,7 +1183,7 @@ class TestAnnotationPrefixNotationRule(unittest.TestCase):
         # Free text whose first word ends in a colon is not prefix notation either.
         self.assertFalse(SchemaValidator._is_prefix_notation("Note: the tag is deprecated."))
 
-    def test_mapping_value_of_bare_prefix_is_reason_d(self):
+    def test_mapping_value_of_bare_prefix_is_reported(self):
         """skos:exactMatch foodonto: must fail even though foodonto: is a defined prefix."""
         for annotation in ("skos:exactMatch foodonto:", "skos:closeMatch foodonto:"):
             with self.subTest(annotation=annotation):
@@ -1195,19 +1196,19 @@ class TestAnnotationPrefixNotationRule(unittest.TestCase):
             with self.subTest(annotation=annotation):
                 self.assertEqual(self._issues_for(annotation), [], annotation)
 
-    def test_mapping_value_with_undefined_prefix_is_reason_d(self):
+    def test_mapping_value_with_undefined_prefix_is_reported(self):
         issues = self._issues_for("skos:exactMatch nowhere:X1")
         self.assertEqual([i["code"] for i in issues], ["SCHEMA_ANNOTATION_INVALID"])
         self.assertIn("value 'nowhere:X1' has prefix 'nowhere:'", issues[0]["message"])
 
-    def test_mapping_value_not_in_prefix_notation_is_reason_d(self):
+    def test_mapping_value_not_in_prefix_notation_is_reported(self):
         for annotation in ("skos:exactMatch C25499", "skos:closeMatch C25499"):
             with self.subTest(annotation=annotation):
                 issues = self._issues_for(annotation)
                 self.assertEqual([i["code"] for i in issues], ["SCHEMA_ANNOTATION_INVALID"], annotation)
                 self.assertIn("is not an external term in prefix notation", issues[0]["message"])
 
-    def test_mapping_value_that_is_a_bare_url_is_reason_d(self):
+    def test_mapping_value_that_is_a_bare_url_is_reported(self):
         issues = self._issues_for("skos:exactMatch https://example.org/C25499")
         self.assertEqual([i["code"] for i in issues], ["SCHEMA_ANNOTATION_INVALID"])
         self.assertIn("is not an external term in prefix notation", issues[0]["message"])
@@ -1231,7 +1232,7 @@ class TestAnnotationPrefixNotationRule(unittest.TestCase):
 
 
 class TestUnitNameCase(unittest.TestCase):
-    """Unit names are case-sensitive in a schema (specification 3.1.4.4, SCHEMA_DUPLICATE_NODE d)."""
+    """Unit names are case-sensitive in a schema (SCHEMA_DUPLICATE_NODE)."""
 
     @staticmethod
     def _schema_text(class_a_units, class_b_units=()):
@@ -1295,7 +1296,7 @@ class TestUnitNameCase(unittest.TestCase):
 
 
 class TestExternalAnnotationPrefix(unittest.TestCase):
-    """SCHEMA_ANNOTATION_INVALID e: an External annotations row whose prefix is not a Prefixes row."""
+    """SCHEMA_ANNOTATION_INVALID: an External annotations row whose prefix is not a Prefixes row."""
 
     @classmethod
     def setUpClass(cls):

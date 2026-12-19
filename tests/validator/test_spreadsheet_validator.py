@@ -368,7 +368,7 @@ class TestSpreadsheetValidation(unittest.TestCase):
 
 
 class TestDuplicateColumns(unittest.TestCase):
-    """Stage 0: a header that repeats a column name is TABULAR_INVALID and nothing else (spec 3.2.10)."""
+    """Stage 0: a header that repeats a column name is TABULAR_INVALID and nothing else."""
 
     @classmethod
     def setUpClass(cls):
@@ -496,7 +496,7 @@ class TestPaddedAndBlankColumns(unittest.TestCase):
 
 
 class TestPaddedValues(unittest.TestCase):
-    """Stage 2: a padded value in a categorical or value column is TABULAR_INVALID (specification 3.2.10.2)."""
+    """Stage 2: a padded value in a categorical or value column is TABULAR_INVALID."""
 
     SIDECAR = {"trial": {"HED": {"go": "Experimental-trial", "stop": "Agent-action"}}, "age": {"HED": "Age/#"}}
 
@@ -640,7 +640,7 @@ class TestAssembledRows(unittest.TestCase):
         self.assertEqual([issue["code"] for issue in issues], [ValidationErrors.TAG_EXPRESSION_REPEATED])
 
     def test_same_onset_group_twice_at_one_time_is_reported_once(self):
-        # One defect, one code: the repeated group. Appendix B TEMPORAL_TAG_ERROR i also fits it, and is
+        # One defect, one code: the repeated group. TEMPORAL_TAG_ERROR also fits it, and is
         # reported only when the two groups of the anchor differ.
         repeated = {
             "one row": {"onset": [3.0], "HED": ["(Def/MyDef, Onset), (Def/MyDef, Onset)"]},
@@ -675,7 +675,7 @@ class TestAssembledRows(unittest.TestCase):
 
 
 class TestTabularLines(unittest.TestCase):
-    """Stage 0: TABULAR_INVALID (e) empty line and (f) wrong cell count stop the run (specification 3.2.10)."""
+    """Stage 0: TABULAR_INVALID for an empty line and a wrong cell count stops the run."""
 
     @classmethod
     def setUpClass(cls):

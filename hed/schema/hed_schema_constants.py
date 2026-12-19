@@ -120,7 +120,7 @@ valid_header_attributes = {
 }
 
 # The pseudo unit class that lets a placeholder accept a unit from any unit class of the schema
-# (specification 4.0.0, HED 8.5.0). It lists no units and has no defaultUnits.
+# (HED 8.5.0). It lists no units and has no defaultUnits.
 ANY_UNITS_CLASS = "anyUnits"
 
 
@@ -128,8 +128,8 @@ ANY_UNITS_CLASS = "anyUnits"
 def _code_spellings() -> dict:
     """Return, for each section whose names the code knows, a map from casefolded name to the code's spelling.
 
-    Schema attribute, schema property, unit class and value class names are case-insensitive (specification
-    3.1.5). The code asks for these names in one spelling, so a loader stores them in that spelling: the
+    Schema attribute, schema property, unit class and value class names are case-insensitive.
+    The code asks for these names in one spelling, so a loader stores them in that spelling: the
     attribute and property names of ``HedKey`` and ``HedKeyOld``, the unit class ``anyUnits``, and the value
     classes that ``character_sets.json`` gives rules for.
     """

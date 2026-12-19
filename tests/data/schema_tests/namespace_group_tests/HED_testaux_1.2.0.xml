@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <HED version="1.2.0" library="testaux" withStandard="8.5.0" unmerged="True">
-   <prologue>testaux 1.2.0 is the extra-sections version of the testaux auxiliary-items library of the hed-tests test schema set, partnered with standard schema 8.5.0 like 1.1.0. It is a copy of testaux 1.1.0 with one row in each extra section: the source Testaux-source, the prefix tx:, and the external annotation tx: auxThing. No other test schema has a row in an extra section, so it exists so the suite can test how rows of the extra sections are combined in a merge group; testclash 22.0.0 to 25.0.0 carry the probe copies. Change from testaux 1.1.0: minor (rows added).</prologue>
+   <prologue>testaux 1.2.0 is the extra-sections version of the testaux auxiliary-items library of the hed-tests test schema set, partnered with standard schema 8.5.0 like 1.1.0. It is a copy of testaux 1.1.0 with one row in each extra section: the source Testaux-source, the prefix tx:, and the external annotation tx: auxThing. No other test schema has a row in an extra section, so it exists so the suite can test how rows of the extra sections are combined in a namespace group; testclash 22.0.0 to 25.0.0 carry the probe copies. Change from testaux 1.1.0: minor (rows added).</prologue>
    <schema>
       <node>
          <name>Aux-measure</name>

@@ -18,7 +18,7 @@ from hed.schema.schema_io.schema_merge import _extra_row_conflicts, _merge_extra
 from hed.schema.schema_io.xml2schema import SchemaLoaderXML
 from tests.schema.schema_test_helpers import bundled_standard_path, make_xml_folder
 
-FIXTURE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../data/schema_tests/merge_group_tests"))
+FIXTURE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../data/schema_tests/namespace_group_tests"))
 XML_FOLDER = None  # The fixture libraries plus their bundled partners 8.4.0 and 8.5.0, built in setUpModule.
 
 
@@ -161,8 +161,8 @@ class TestUnpartneredAndStandardUnchanged(unittest.TestCase):
         self.assertIsNotNone(loaded.get_tag_entry("Red"))
 
 
-class TestMergeGroups(unittest.TestCase):
-    """Merge groups per spec 3.1.2.4, against the hed-tests libraries (unmerged form, hermetic folder)."""
+class TestNamespaceGroups(unittest.TestCase):
+    """Namespace groups, against the hed-tests libraries (unmerged form, hermetic folder)."""
 
     @classmethod
     def setUpClass(cls):
@@ -188,7 +188,7 @@ class TestMergeGroups(unittest.TestCase):
             self.assertIn(text, context.exception.message)
         return context.exception
 
-    # Merge group rules
+    # Namespace group rules
     def test_three_libraries_same_partner_load_in_any_order(self):
         forward = self._load(["testconflict_2.1.0", "testclash_1.0.0", "testminimal_2.1.0"])
         reverse = self._load(["testminimal_2.1.0", "testclash_1.0.0", "testconflict_2.1.0"])
@@ -206,7 +206,7 @@ class TestMergeGroups(unittest.TestCase):
         self.assertIn("testconflict 2.1.0", forward.prologue)
 
     def test_schema_listed_twice_fails(self):
-        """A schema name may appear only once in a merge group, even with the same version (spec 3.1.2.4)."""
+        """A schema name may appear only once in a namespace group, even with the same version."""
         self._assert_fails(["testconflict_2.0.0", "testconflict_2.0.0"], mentions=["testconflict", "more than once"])
         self._assert_fails(["8.5.0", "8.5.0"], mentions=["standard schema", "more than once"])
         self._assert_fails(["sc:testconflict_2.0.0", "sc:testconflict_2.0.0"], mentions=["more than once"])
@@ -282,7 +282,7 @@ class TestMergeGroups(unittest.TestCase):
                 self._assert_fails([clash, "testconflict_2.0.0"])
 
     def test_shared_element_with_a_different_hed_id_merges(self):
-        # hedId, like inLibrary, is not compared: each library numbers its own elements (spec 3.1.2.4).
+        # hedId, like inLibrary, is not compared: each library numbers its own elements.
         merged = self._load(["testconflict_2.0.0", "testclash_21.0.0"])
         shared = merged.get_tag_entry("Shared-item")
         self.assertEqual(shared.attributes[HedKey.InLibrary], "testconflict,testclash")
@@ -300,7 +300,7 @@ class TestMergeGroups(unittest.TestCase):
 
     def test_identical_extra_rows_are_kept_once(self):
         # Rows of the extra sections with the same key and contents in two libraries are kept once; inLibrary is
-        # not compared (spec 3.1.2.4).
+        # not compared.
         for versions in (["testaux_1.2.0", "testclash_22.0.0"], ["testclash_22.0.0", "testaux_1.2.0"]):
             merged = self._load(versions)
             sources = merged.extras[df_constants.SOURCES_KEY]
@@ -309,7 +309,7 @@ class TestMergeGroups(unittest.TestCase):
             self.assertEqual(list(prefixes[df_constants.prefix]).count("tx:"), 1)
 
     def test_extra_rows_with_the_same_key_and_other_contents_fail(self):
-        # Spec 3.1.2.4 and Appendix B SCHEMA_LOAD_FAILED e: a Sources, Prefixes or External annotations row with
+        # SCHEMA_LOAD_FAILED: a Sources, Prefixes or External annotations row with
         # the key of another library's row must have the same contents.
         for version, section, column in (
             ("testclash_23.0.0", "Sources", "link"),
@@ -333,7 +333,7 @@ class TestMergeGroups(unittest.TestCase):
             self.assertTrue(merged.extras[df_constants.SOURCES_KEY] is not None, versions)
 
     def test_identical_extra_rows_name_every_library(self):
-        # A row kept once names each library that contributes it (spec 3.1.2.4), in either file form.
+        # A row kept once names each library that contributes it, in either file form.
         folder = make_xml_folder(["8.5.0"], [(os.path.join(FIXTURE_DIR, "HED_testclash_22.0.0.xml"), "")])
         try:
             testaux = load_schema(os.path.join(FIXTURE_DIR, "HED_testaux_1.2.0.xml"), xml_folder=folder)
@@ -356,7 +356,7 @@ class TestMergeGroups(unittest.TestCase):
 
     def test_rows_of_one_library_with_one_key_are_all_kept_and_compared(self):
         # A key repeated within one file is that file's compliance error; the file still loads with all its rows.
-        # In a merge group every row with the key is compared with every row of another library with it, so the
+        # In a namespace group every row with the key is compared with every row of another library with it, so the
         # order of the rows and of the libraries does not matter.
         def library_text(library, links):
             rows = "".join(
@@ -602,7 +602,7 @@ class TestMergeGroups(unittest.TestCase):
         )
 
     def test_unknown_header_attribute_of_later_member_kept(self):
-        # Specification 3.1.4.1: an unrecognized header attribute is SCHEMA_HEADER_INVALID from compliance, so the
+        # An unrecognized header attribute is SCHEMA_HEADER_INVALID from compliance, so the
         # merged header must keep it from every member, not only the first (issue #1510).
         folder = tempfile.mkdtemp()
         try:
@@ -643,7 +643,7 @@ class TestMergeGroups(unittest.TestCase):
     def test_merged_member_is_the_base(self):
         # Save one library in merged form; a group that lists it builds on that file rather than on a separate
         # copy of the standard, wherever it is listed. The members stay in listing order, which decides the
-        # spelling of a name written with different capitalization (spec 3.1.2.4).
+        # spelling of a name written with different capitalization.
         folder = tempfile.mkdtemp()
         try:
             merged_path = os.path.join(folder, "HED_testconflict_2.0.0.xml")
@@ -1120,7 +1120,7 @@ class TestPartnerUnitClassRedeclaration(unittest.TestCase):
 
     def test_redeclaration_with_content_cannot_be_loaded(self):
         # Only a bare redeclaration adds units; one with a description or attributes reuses a name of the
-        # standard partner, and such a library cannot be loaded (spec 3.1.2.4, 7.4.1).
+        # standard partner, and such a library cannot be loaded.
         cases = {
             "description": "* timeUnits <nowiki>[Units of time.]</nowiki>",
             "attribute": "* timeUnits <nowiki>{defaultUnits=s}</nowiki>",
@@ -1134,12 +1134,12 @@ class TestPartnerUnitClassRedeclaration(unittest.TestCase):
 
 
 class TestPartnerNameReuse(unittest.TestCase):
-    """A partnered library that reuses a name of its standard partner cannot be loaded (spec 3.1.2.4, 7.4.1).
+    """A partnered library that reuses a name of its standard partner cannot be loaded.
 
     The tags, unit classes and units are covered by TestHedSchemaMerging.test_bad_schemas
     (tests/schema/test_hed_schema_io.py) and TestPartnerUnitClassRedeclaration; these cover the other element types.
     A schema property is neither a schema element nor a schema attribute: a library that declares one loads, and
-    schema compliance reports it (SCHEMA_LIBRARY_INVALID j).
+    schema compliance reports it (SCHEMA_LIBRARY_INVALID).
     """
 
     @staticmethod

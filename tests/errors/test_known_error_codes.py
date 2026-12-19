@@ -1,4 +1,4 @@
-"""The known error codes cover every code hedtools reports, and each known code gets an Appendix B link."""
+"""The known error codes cover every code hedtools reports, and each known code gets a documentation link."""
 
 import unittest
 
@@ -6,7 +6,7 @@ from hed.errors.error_reporter import create_doc_link, error_codes, error_functi
 from hed.errors.exceptions import HedExceptions
 from hed.errors.known_error_codes import known_error_codes
 
-# Codes that hedtools reports but HED specification Appendix B does not define, so they have no documentation link.
+# Codes that hedtools reports but the HED specification does not define, so they have no documentation link.
 HEDTOOLS_OWN_CODES = {
     "AMBIGUOUS_TAG_GROUPING",
     "BLANK_HED_STRING",
@@ -46,7 +46,7 @@ class TestKnownErrorCodes(unittest.TestCase):
                 self.assertTrue(
                     code in known or code in HEDTOOLS_OWN_CODES,
                     f"Error type {error_type} reports {code}, which is in neither list: add it to "
-                    f"hed/errors/known_error_codes.py if HED specification Appendix B defines it, "
+                    f"hed/errors/known_error_codes.py if the HED specification defines it, "
                     f"or to HEDTOOLS_OWN_CODES in this test if it does not.",
                 )
 
