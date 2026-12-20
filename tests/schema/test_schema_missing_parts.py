@@ -19,7 +19,7 @@ import tempfile
 import unittest
 
 from hed.errors.exceptions import HedExceptions, HedFileError
-from hed.schema import from_string, load_schema, load_schema_version
+from hed.schema import from_dataframes, from_string, load_schema, load_schema_version
 from hed.schema.schema_io import df_constants, json_constants
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../data/schema_tests")
@@ -259,6 +259,17 @@ class TestExtrasSectionsMissing(unittest.TestCase):
         self._check(from_string(wiki, schema_format=".mediawiki"), EXTRAS_SECTIONS)
         self._check(from_string(xml, schema_format=".xml"), EXTRAS_SECTIONS)
         self._check(self._tsv_without("tsv_none", EXTRAS_SECTIONS), EXTRAS_SECTIONS)
+
+    def test_in_memory_dataframes_without_a_section(self):
+        # In-memory input loads without an extras key at any version; the absent section is still reported.
+        for version in ("8.3.0", "8.4.0"):
+            frames = load_schema_version(version).get_as_dataframes()
+            with self.subTest(version=version, absent=[]):
+                self._check(from_dataframes(frames), [])
+            for absent in [[section] for section in EXTRAS_SECTIONS] + [EXTRAS_SECTIONS]:
+                with self.subTest(version=version, absent=absent):
+                    keys = {TSV_EXTRAS_SUFFIXES[section] for section in absent}
+                    self._check(from_dataframes({k: v for k, v in frames.items() if k not in keys}), absent)
 
     def test_released_standard_schema_before_8_4_0(self):
         # The released files of standard schemas before 8.4.0 have none of the three sections.
