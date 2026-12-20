@@ -5,12 +5,15 @@ Tests that schemas can be loaded, saved in all 4 formats (XML, MEDIAWIKI, TSV, J
 and reloaded with perfect fidelity for both standard and library schemas.
 """
 
+import json
 import os
 import shutil
 import tempfile
 import unittest
 
-from hed.schema import load_schema, load_schema_version
+import pandas as pd
+
+from hed.schema import from_string, load_schema, load_schema_version
 from hed.schema.schema_io import df_constants
 
 
@@ -577,6 +580,74 @@ class TestSchemaFormatRoundtrip(unittest.TestCase):
             df = schema.get_extras(key)
             library_rows = 0 if df is None else int((df[df_constants.in_library] == "mouse").sum())
             self.assertEqual(library_rows, 0, f"mouse adds no {key} rows")
+
+    UNIT_ADDING_LIBRARY = """<?xml version="1.0" ?>
+<HED version="1.0.0" library="addunit" withStandard="8.5.0" unmerged="True">
+   <prologue>A library that names the partner unit class timeUnits only to add a unit.</prologue>
+   <schema>
+      <node>
+         <name>Addunit-tag</name>
+         <description>A tag of the library.</description>
+         <node>
+            <name>#</name>
+            <description>A value.</description>
+            <attribute>
+               <name>takesValue</name>
+            </attribute>
+            <attribute>
+               <name>unitClass</name>
+               <value>timeUnits</value>
+            </attribute>
+         </node>
+      </node>
+   </schema>
+   <unitClassDefinitions>
+      <unitClassDefinition>
+         <name>timeUnits</name>
+         <unit>
+            <name>addsec</name>
+            <description>A unit the library adds.</description>
+            <attribute>
+               <name>conversionFactor</name>
+               <value>2.0</value>
+            </attribute>
+         </unit>
+      </unitClassDefinition>
+   </unitClassDefinitions>
+   <unitModifierDefinitions/>
+   <valueClassDefinitions/>
+   <schemaAttributeDefinitions/>
+   <propertyDefinitions/>
+   <epilogue>End.</epilogue>
+   <schemaSources/>
+   <schemaPrefixes/>
+   <externalAnnotations/>
+</HED>
+"""
+
+    def test_library_adding_units_to_partner_unit_class_roundtrips(self):
+        """An unmerged library may name a partner unit class only to add units; every format saves the bare name.
+
+        The JSON and TSV writers wrote the partner's description, hedId, default units and (JSON) units, so the
+        saved file redeclared the partner class and failed to load.
+        """
+        schema = from_string(self.UNIT_ADDING_LIBRARY, schema_format=".xml")
+        self.assertIn("addsec", schema.unit_classes["timeUnits"].units)
+        self._test_format_roundtrip(schema, "addunit", save_merged=False)
+        self._test_format_roundtrip(schema, "addunit", save_merged=True)
+
+        basename = "addunit_unmerged"
+        with open(os.path.join(self.temp_dir, f"{basename}.json"), encoding="utf-8") as fp:
+            saved = json.load(fp)
+        self.assertEqual(saved["unit_classes"]["timeUnits"], {"units": ["addsec"]})
+        self.assertEqual(list(saved["units"]), ["addsec"])
+        unit_class_rows = pd.read_csv(
+            os.path.join(self.temp_dir, "tsv", basename, f"{basename}_UnitClass.tsv"), sep="\t", dtype=str
+        ).fillna("")
+        row = unit_class_rows[unit_class_rows[df_constants.name] == "timeUnits"].iloc[0]
+        self.assertEqual(
+            (row[df_constants.hed_id], row[df_constants.attributes], row[df_constants.dcdescription]), ("", "", "")
+        )
 
 
 if __name__ == "__main__":

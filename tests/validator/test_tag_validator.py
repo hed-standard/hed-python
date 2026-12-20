@@ -152,9 +152,9 @@ class IndividualHedTagsShort(TestHed):
                 index_in_tag_end=14,
                 actual_error=ValidationErrors.TAG_EXTENSION_INVALID,
                 char_index=13,
-                char_set="name, forward-slash",
+                char_set="alphanumeric, hyphen, underscore, forward-slash",
                 code_point="U+003A",
-                allows="a tag extension allows name, forward-slash",
+                allows="a tag extension allows alphanumeric, hyphen, underscore, forward-slash",
             ),
             "invalidTimeValue": self.format_error(
                 ValidationErrors.EXTENSION_TERM_NO_LETTER, tag=0, index_in_tag=11, index_in_tag_end=15
@@ -166,9 +166,9 @@ class IndividualHedTagsShort(TestHed):
                 index_in_tag_end=13,
                 actual_error=ValidationErrors.TAG_EXTENSION_INVALID,
                 char_index=12,
-                char_set="name, forward-slash",
+                char_set="alphanumeric, hyphen, underscore, forward-slash",
                 code_point="U+003A",
-                allows="a tag extension allows name, forward-slash",
+                allows="a tag extension allows alphanumeric, hyphen, underscore, forward-slash",
             ),
         }
         self.validator_semantic(test_strings, expected_results, expected_issues, True)
@@ -421,9 +421,9 @@ class IndividualHedTagsShort(TestHed):
                     index_in_tag_end=index + 1,
                     actual_error=ValidationErrors.TAG_EXTENSION_INVALID,
                     char_index=index,
-                    char_set="name, forward-slash",
+                    char_set="alphanumeric, hyphen, underscore, forward-slash",
                     code_point=point,
-                    allows="a tag extension allows name, forward-slash",
+                    allows="a tag extension allows alphanumeric, hyphen, underscore, forward-slash",
                 )
         self.validator_semantic(test_strings, expected_results, expected_issues, False)
 

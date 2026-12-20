@@ -280,7 +280,9 @@ class TestCheckWarnings(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        clean = load_schema_version("8.3.0")
+        # 8.4.0 is the first standard schema with the Sources, Prefixes and External annotations sections; an
+        # earlier one reports SCHEMA_SECTION_MISSING for each (test_schema_before_8_4_0_lacks_extras_sections).
+        clean = load_schema_version("8.4.0")
         cls.clean_schema = clean
         # Deep-copy so the cached shared instance is not mutated.
         # Setting version to a future value triggers SCHEMA_PRERELEASE_VERSION_USED (warning only).
@@ -300,6 +302,11 @@ class TestCheckWarnings(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             issues = validate_schema_object(self.clean_schema, "test", check_for_warnings=True)
         self.assertEqual(issues, [])
+
+    def test_schema_before_8_4_0_lacks_extras_sections(self):
+        """A standard schema before 8.4.0 has no Sources, Prefixes or External annotations section."""
+        issues = load_schema_version("8.3.0").check_compliance(check_for_warnings=False)
+        self.assertEqual([issue["code"] for issue in issues], ["SCHEMA_SECTION_MISSING"] * 3)
 
     def test_warning_schema_check_for_warnings_true_reports_issues(self):
         """A prerelease version generates a warning that is reported when check_for_warnings=True."""

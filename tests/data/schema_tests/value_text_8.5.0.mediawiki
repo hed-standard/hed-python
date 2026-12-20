@@ -129,4 +129,10 @@ Test fixture for the value-text character set: an 8.5.0 schema whose textClass r
 This schema is released under the Creative Commons Attribution 4.0 International and is a product of the HED Working Group. The DOI for the latest version of the HED standard schema is 10.5281/zenodo.7876037.
 
 
+'''Sources'''
+
+'''Prefixes'''
+
+'''External annotations'''
+
 !# end hed

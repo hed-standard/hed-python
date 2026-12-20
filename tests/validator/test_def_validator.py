@@ -140,6 +140,50 @@ class Test(unittest.TestCase):
             issues = HedString(hed_string, hed_schema, def_dict=def_dict).validate(allow_placeholders=False)
             self.assertEqual(issues, [], hed_string)
 
+    def test_def_expand_value_case_must_match_definition(self):
+        """Tag names in a Def-expand group compare without regard to case; values compare exactly as written."""
+        hed_schema = schema.load_schema_version("8.5.0")
+        def_validator = DefValidator()
+        def_validator.check_for_definitions(HedString("(Definition/MyColor, (Label/Pie))", hed_schema))
+        def_validator.check_for_definitions(HedString("(Definition/MyDef/#, (Label/#, Item))", hed_schema))
+
+        still_valid = [
+            "(Def-expand/MyColor, (Label/Pie))",
+            "(Def-expand/mycolor, (Label/Pie))",
+            "(Def-expand/MyColor, (label/Pie))",
+            "(Def-expand/MyDef/abc, (Label/abc, Item))",
+            "(Def-expand/mydef/abc, (label/abc, Item))",
+            "(Def-expand/MyDef/abc, (item, Label/abc))",
+        ]
+        for hed_string in still_valid:
+            def_issues = def_validator.validate_def_tags(HedString(hed_string, hed_schema))
+            self.assertEqual(def_issues, [], hed_string)
+
+        value_case_differs = [
+            "(Def-expand/MyColor, (Label/pie))",
+            "(Def-expand/MyColor, (Label/PIE))",
+            "(Def-expand/MyDef/abc, (Label/ABC, Item))",
+            "(Def-expand/MyDef/abc, (Item, Label/Abc))",
+        ]
+        for hed_string in value_case_differs:
+            def_issues = def_validator.validate_def_tags(HedString(hed_string, hed_schema))
+            self.assertEqual(len(def_issues), 1, hed_string)
+            self.assertEqual(def_issues[0]["code"], "DEF_EXPAND_INVALID", hed_string)
+
+    def test_def_expand_repeated_tag_still_invalid(self):
+        """A repeated tag in a Def-expand group does not match a definition that has the tag once."""
+        hed_schema = schema.load_schema_version("8.5.0")
+        def_validator = DefValidator()
+        def_validator.check_for_definitions(HedString("(Definition/MyColor, (Label/Pie, Item))", hed_schema))
+        for hed_string in [
+            "(Def-expand/MyColor, (Label/Pie, Item, Item))",
+            "(Def-expand/MyColor, (Label/Pie, Label/Pie, Item))",
+            "(Def-expand/MyColor, (Label/Pie, Label/pie, Item))",
+        ]:
+            def_issues = def_validator.validate_def_tags(HedString(hed_string, hed_schema))
+            self.assertTrue(def_issues, hed_string)
+            self.assertEqual(def_issues[0]["code"], "DEF_EXPAND_INVALID", hed_string)
+
     def test_duplicate_def(self):
         def_dict = DefinitionDict()
         def_string = HedString(self.placeholder_definition_string, self.hed_schema)

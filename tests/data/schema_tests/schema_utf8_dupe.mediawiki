@@ -26,4 +26,10 @@ HED version="8.3.0" unmerged="True"
 
 '''Epilogue'''
 
+'''Sources'''
+
+'''Prefixes'''
+
+'''External annotations'''
+
 !# end hed

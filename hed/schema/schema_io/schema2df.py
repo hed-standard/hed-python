@@ -216,13 +216,15 @@ class Schema2DF(Schema2Base):
         elif df_key == HedSectionKey.Attributes:
             return self._write_attribute_entry(entry, include_props=include_props)
 
-        tag_id = entry.attributes.get(HedKey.HedID, "")
+        # Without include_props (a partner unit class that a library names only to add units) the row has the name
+        # alone, as the XML and MediaWiki writers write it: no hedId, attributes or description of the partner.
+        tag_id = entry.attributes.get(HedKey.HedID, "") if include_props else ""
         new_row = {
             constants.hed_id: f"{tag_id}",
             constants.name: entry.name,
             constants.subclass_of: self._get_subclass_of(entry),
-            constants.attributes: self._format_tag_attributes(entry.attributes),
-            constants.dcdescription: entry.description,
+            constants.attributes: self._format_tag_attributes(entry.attributes) if include_props else "",
+            constants.dcdescription: entry.description if include_props else "",
         }
 
         # Handle the special case of units, which have the extra unit class

@@ -103,6 +103,9 @@ class SchemaLoaderDF(SchemaLoader):
         AnnotationPropertyExternal files, so those three are optional before 8.4.0.
         """
         missing = getattr(self, "_missing_files", [])
+        # Every section is required and may be empty. When the schema loads without an extras file,
+        # check_compliance reports SCHEMA_SECTION_MISSING for it.
+        self._schema.missing_sections = [name for key, name in constants.EXTRAS_SECTION_NAMES.items() if key in missing]
         if missing and self._extras_files_optional():
             missing = [suffix for suffix in missing if suffix not in constants.DF_EXTRAS]
         if missing:

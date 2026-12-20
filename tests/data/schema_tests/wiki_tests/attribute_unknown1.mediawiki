@@ -38,4 +38,10 @@ This schema tests AppendixB  SCHEMA_ATTRIBUTE_INVALID
 '''Epilogue'''
 This is an updated version of the schema format. The properties are now part of the schema. The schema attributes are designed to be checked in software rather than hard-coded. The schema attributes, themselves have properties.
 
+'''Sources'''
+
+'''Prefixes'''
+
+'''External annotations'''
+
 !# end hed

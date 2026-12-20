@@ -109,6 +109,18 @@ class SchemaLoaderXML(SchemaLoader):
         return ""
 
     def _read_extras(self):
+        # Every section is required and may be empty. A file without a Sources, Prefixes or External annotations
+        # section loads, and check_compliance reports SCHEMA_SECTION_MISSING for each one it lacks.
+        section_elements = {
+            df_constants.SOURCES_KEY: xml_constants.SCHEMA_SOURCE_SECTION_ELEMENT,
+            df_constants.PREFIXES_KEY: xml_constants.SCHEMA_PREFIX_SECTION_ELEMENT,
+            df_constants.EXTERNAL_ANNOTATION_KEY: xml_constants.SCHEMA_EXTERNAL_SECTION_ELEMENT,
+        }
+        self._schema.missing_sections = [
+            name
+            for key, name in df_constants.EXTRAS_SECTION_NAMES.items()
+            if self._root_element.find(section_elements[key]) is None
+        ]
         self._schema.extras = {}
         self._read_sources()
         self._read_prefixes()

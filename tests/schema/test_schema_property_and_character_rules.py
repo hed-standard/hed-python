@@ -31,6 +31,9 @@ PROPERTY_SCHEMA = """HED version="1.1.0" library="score"
 * stringRange
 * boolRange
 '''Epilogue'''
+'''Sources'''
+'''Prefixes'''
+'''External annotations'''
 !# end hed
 """
 
@@ -47,6 +50,9 @@ LIBRARY_SCHEMA = """HED version="1.0.0" library="testlib" withStandard="8.5.0" u
 '''Properties'''
 '''Epilogue'''
 {epilogue}
+'''Sources'''
+'''Prefixes'''
+'''External annotations'''
 !# end hed
 """
 

@@ -27,6 +27,12 @@ SCHEMA_END = """
 
 '''Epilogue'''
 
+'''Sources'''
+
+'''Prefixes'''
+
+'''External annotations'''
+
 !# end hed
 """
 

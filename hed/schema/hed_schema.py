@@ -73,8 +73,9 @@ class HedSchema(HedSchemaBase):
         # The required sections absent from the source file, in file order (``"epilogue"``, ``"units"``, ...).
         # A loader records an absent section here and loads it as empty; check_compliance reports each one as
         # SCHEMA_SECTION_MISSING (issue #1466).
-        # Not saved and not compared by __eq__. Only the JSON loader records absences; the MediaWiki and XML
-        # loaders raise for a missing core section.
+        # Not saved and not compared by __eq__. The JSON loader records every absent section. The MediaWiki, XML
+        # and TSV loaders record an absent Sources, Prefixes or External annotations section (for TSV, the file of
+        # one, where the schema loads without it) and raise for a missing core section.
         self.missing_sections = []
         # Single-schema errors a loader met and loaded past, as issue dicts. Loading assumes a schema is compliant
         # and loads it even if it is not; check_compliance reports these. Not saved and

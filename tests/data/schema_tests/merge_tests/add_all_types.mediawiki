@@ -58,4 +58,10 @@ A second revised and extended version of SCORE achieved international consensus.
 
 TPA, November 2022
 
+'''Sources'''
+
+'''Prefixes'''
+
+'''External annotations'''
+
 !# end hed

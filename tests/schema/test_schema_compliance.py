@@ -441,7 +441,8 @@ class TestLibraryPartnerRules(unittest.TestCase):
         lines = [header, f"{w}Prologue{w}", "!# start schema", *tags, "!# end schema"]
         lines += [f"{w}Unit classes{w}", f"{w}Unit modifiers{w}", f"{w}Value classes{w}", f"{w}Schema attributes{w}"]
         lines += attributes or []
-        lines += [f"{w}Properties{w}", *properties, f"{w}Epilogue{w}", "!# end hed"]
+        lines += [f"{w}Properties{w}", *properties, f"{w}Epilogue{w}"]
+        lines += [f"{w}Sources{w}", f"{w}Prefixes{w}", f"{w}External annotations{w}", "!# end hed"]
         return schema.from_string("\n".join(lines), schema_format=".mediawiki")
 
     @classmethod
