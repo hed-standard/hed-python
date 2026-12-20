@@ -177,11 +177,12 @@ class TestStringLevelCharacters(unittest.TestCase):
         self.assertEqual({issue["char_set"] for issue in issues}, {"structural"})
         self.assertIn("curly braces may appear only in a sidecar column reference", issues[0]["message"])
 
-    def test_schemas_before_8_3_0_allow_only_ascii(self):
+    def test_non_ascii_is_not_a_string_level_error_for_any_version(self):
+        # Before 8.3.0 a tag extension and a nameClass value are ASCII only; those checks report it. A textClass
+        # value may hold a non-ASCII character under every version, so the whole string is not checked for it.
         self.assertEqual(self.issues("Label/café", modern=True), [])
-        issues = self.issues("Label/café", modern=False)
-        self.assertEqual((issues[0]["char_set"], issues[0]["code_point"]), ("ascii", "U+00E9"))
-        self.assertIn("schemas before 8.3.0 allow only ASCII characters", issues[0]["message"])
+        self.assertEqual(self.issues("Label/café", modern=False), [])
+        self.assertEqual(self.issues("Description/café au lait", modern=False), [])
 
 
 if __name__ == "__main__":

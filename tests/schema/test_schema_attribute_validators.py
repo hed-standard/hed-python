@@ -303,6 +303,9 @@ class Test(unittest.TestCase):
             "'''Schema attributes'''",
             "'''Properties'''",
             "'''Epilogue'''",
+            "'''Sources'''",
+            "'''Prefixes'''",
+            "'''External annotations'''",
             "!# end hed",
         ]
         schema = from_string("\n".join(lines), schema_format=".mediawiki")
@@ -328,6 +331,9 @@ class Test(unittest.TestCase):
                 "'''Schema attributes'''",
                 "'''Properties'''",
                 "'''Epilogue'''",
+                "'''Sources'''",
+                "'''Prefixes'''",
+                "'''External annotations'''",
                 "!# end hed",
             ]
             schema = from_string("\n".join(lines), schema_format=".mediawiki")

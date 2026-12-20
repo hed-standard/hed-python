@@ -1437,6 +1437,26 @@ class TestVersionSpecificationLoadErrors(unittest.TestCase):
         self.assert_load_failed(["8.4.0", "é:lang_1.1.0"])
         self.assertIsInstance(load_schema_version(["8.4.0", "la:lang_1.1.0"]), HedSchemaGroup)
 
+    def test_empty_namespace_name(self):
+        # A namespace name is one or more ASCII letters, so nothing before the colon is not a namespace.
+        self.assert_load_failed([":8.4.0"])
+        self.assert_load_failed(":8.4.0")
+        self.assert_load_failed([":"])
+        self.assert_load_failed([":lang_1.1.0"])
+        self.assert_load_failed(["8.4.0", ":lang_1.1.0"])
+        with self.assertRaises(HedFileError) as context:
+            parse_version_list([":8.4.0"])
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
+
+    def test_empty_library_name(self):
+        # A library version is the library name, an underscore and the version.
+        self.assert_load_failed(["_8.4.0"])
+        self.assert_load_failed("_8.4.0")
+        self.assert_load_failed(["_"])
+        self.assert_load_failed(["la:_8.4.0"])
+        self.assert_load_failed(["8.4.0", "_8.4.0"])
+        self.assertEqual(load_schema_version(["lang_1.1.0"]).library, "lang")
+
 
 class TestMalformedSchemaInput(unittest.TestCase):
     """Malformed or unusual input gives a HedFileError or loads, never an unrelated exception."""

@@ -377,7 +377,7 @@ def parse_version_list(xml_version_list) -> dict:
     for version in xml_version_list:
         schema_namespace = ""
         if version and ":" in version:
-            schema_namespace, _, version = version.partition(":")
+            schema_namespace, version = _split_namespace(version)
         # Namespace names are case-insensitive (issue #1530): ts: and TS: are one namespace group,
         # written as first seen.
         schema_namespace = spellings.setdefault(schema_namespace.casefold(), schema_namespace)
@@ -396,6 +396,54 @@ def parse_version_list(xml_version_list) -> dict:
     }
 
     return out_versions
+
+
+def _split_namespace(version_spec):
+    """Split a version specification at its first colon into the namespace name and the rest.
+
+    Parameters:
+        version_spec (str): A version specification that contains a colon, such as ``ts:8.5.0``.
+
+    Returns:
+        tuple[str, str]: The namespace name and the text after the colon.
+
+    Raises:
+        HedFileError: SCHEMA_LOAD_FAILED when the namespace name is empty (``:8.5.0``): a namespace name is one
+            or more ASCII letters.
+    """
+    schema_namespace, _, rest = version_spec.partition(":")
+    if not schema_namespace:
+        raise HedFileError(
+            HedExceptions.SCHEMA_LOAD_FAILED,
+            f"Version specification '{version_spec}' has an empty namespace name before ':'; "
+            "a namespace name is one or more ASCII letters",
+            version_spec,
+        )
+    return schema_namespace, rest
+
+
+def _split_library(xml_version):
+    """Split a library version at its first underscore into the library name and the version.
+
+    Parameters:
+        xml_version (str): A library version that contains an underscore, such as ``score_2.1.0``.
+
+    Returns:
+        tuple[str, str]: The library name and the version.
+
+    Raises:
+        HedFileError: SCHEMA_LOAD_FAILED when the library name is empty (``_8.5.0``): a library version is the
+            library name, an underscore and the version.
+    """
+    library_name, _, version = xml_version.partition("_")
+    if not library_name:
+        raise HedFileError(
+            HedExceptions.SCHEMA_LOAD_FAILED,
+            f"Version specification '{xml_version}' has an empty library name before '_'; "
+            "a library version is the library name, an underscore and the version",
+            xml_version,
+        )
+    return library_name, version
 
 
 @functools.lru_cache(maxsize=MAX_MEMORY_CACHE)
@@ -424,7 +472,7 @@ def _load_schema_version(xml_version=None, xml_folder=None):
     name = xml_version
     if xml_version:
         if ":" in xml_version:
-            schema_namespace, _, xml_version = xml_version.partition(":")
+            schema_namespace, xml_version = _split_namespace(xml_version)
 
     if xml_version:
         xml_versions = xml_version.split(",")
@@ -508,7 +556,7 @@ def _resolve_version_path(xml_version, xml_folder=None):
     library_name = ""
     version_to_validate = xml_version
     if "_" in xml_version:
-        library_name, _, version_to_validate = xml_version.partition("_")
+        library_name, version_to_validate = _split_library(xml_version)
         # A library name is written in lowercase but read in any case: Score_2.1.0 names the file of score_2.1.0.
         library_name = library_name.lower()
 

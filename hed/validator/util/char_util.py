@@ -13,11 +13,11 @@ from hed.validator.util.character_sets import CharacterSets, code_point
 # slash that separates extension terms. Any other character is TAG_EXTENSION_INVALID,
 # except ``#``, which TagValidator.check_for_placeholder reports as PLACEHOLDER_INVALID.
 EXTENSION_SETS = ("name", "forward-slash")
+# Before standard schema 8.3.0 a tag extension is ASCII only: the ``name`` set without ``nonascii``.
+ASCII_EXTENSION_SETS = ("alphanumeric", "hyphen", "underscore", "forward-slash")
 # The value class used for a value whose placeholder declares no valueClass: such a placeholder takes textClass
 # values, and value-text is the textClass character set.
 UNCLASSED_VALUE_SETS = ("value-text",)
-# The version from which pre-8.3.0 schemas' ASCII-only rule no longer applies, for the message.
-ASCII_ONLY_BEFORE = "8.3.0"
 # Message clauses for the string-level checks (CHARACTER_INVALID).
 COLUMN_BRACES_RULE = "curly braces may appear only in a sidecar column reference"
 # The value class whose whole-value rule is a date-time. After the shape regex the date must exist in the
@@ -73,8 +73,10 @@ class CharValidator:
               braces of ``Label/{x}`` are one defect.
             - The forbidden characters come from ``character_sets.json`` ``hed_string.forbidden``: ``[ ] ~ "``
               and the control code ranges (0-31 and 127-159), whatever the schema version. Curly braces are
-              forbidden where placeholders are not allowed (CHARACTER_INVALID). Schemas before 8.3.0 also reject
-              every non-ASCII character.
+              forbidden where placeholders are not allowed (CHARACTER_INVALID).
+            - A non-ASCII character is not reported here for any schema version. Before standard schema 8.3.0
+              a tag extension and a nameClass value are ASCII only, which the extension and value class checks
+              report; a textClass value may hold a non-ASCII character under every version.
         """
         column_braces = self._sets.column_braces
         for index, character in enumerate(hed_string):
@@ -84,10 +86,6 @@ class CharValidator:
                 )
             elif character in column_braces and not allow_placeholders:
                 return self._report_invalid_character_error(hed_string, index, "structural", COLUMN_BRACES_RULE)
-            elif not self._validate_characters and ord(character) > 127:
-                return self._report_invalid_character_error(
-                    hed_string, index, "ascii", f"schemas before {ASCII_ONLY_BEFORE} allow only ASCII characters"
-                )
 
         return []
 
@@ -121,16 +119,31 @@ class CharValidator:
 
         Returns:
             list: Validation issues. Each issue is a dictionary.
+
+        Notes:
+            - Before standard schema 8.3.0 a tag extension may hold only ASCII characters.
         """
+        extension_sets = EXTENSION_SETS if self._non_ascii_names_allowed(original_tag) else ASCII_EXTENSION_SETS
         return self._check_invalid_chars(
             validate_text,
-            list(EXTENSION_SETS),
+            list(extension_sets),
             original_tag,
             starting_index=len(original_tag.org_base_tag) + 1 + index_offset,
             error_code=error_code or ValidationErrors.TAG_EXTENSION_INVALID,
             subject="a tag extension",
             skip_chars="#",
         )
+
+    def _non_ascii_names_allowed(self, tag) -> bool:
+        """Return True when the schema of *tag* allows non-ASCII characters in names (standard schema 8.3.0 on).
+
+        Parameters:
+            tag (HedTag): The tag being checked.
+
+        Returns:
+            bool: The rule of the schema this validator was built for.
+        """
+        return self._validate_characters
 
     def _check_invalid_chars(
         self, check_string, allowed_names, source_tag, starting_index=0, error_code=None, subject="a tag", skip_chars=""
@@ -267,6 +280,21 @@ class CharRexValidator(CharValidator):
         if self._hed_schema is None or tag is None:
             return None
         return self._hed_schema.schema_for_namespace(tag.schema_namespace)
+
+    def _non_ascii_names_allowed(self, tag) -> bool:
+        """Return True when the schema that owns *tag* allows non-ASCII characters in names (8.3.0 on).
+
+        Parameters:
+            tag (HedTag): The tag being checked.
+
+        Returns:
+            bool: The rule of the owning schema, or of the schema this validator was built for when the owner is
+            unknown.
+        """
+        owner = self.schema_for_tag(tag)
+        if owner is None:
+            return self._validate_characters
+        return owner.schema_83_props
 
     @property
     def character_sets(self) -> CharacterSets:

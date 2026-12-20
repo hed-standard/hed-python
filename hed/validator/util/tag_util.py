@@ -61,7 +61,8 @@ class TagValidator:
             - An extension term must contain at least one letter, for every schema
               version: ``Item/Blech/3`` and ``Item/1-2`` are TAG_EXTENSION_INVALID. A letter is any character for
               which ``str.isalpha`` is true. The specification limits letters to A-Z and a-z before 8.3.0, and that
-              needs no separate test: before 8.3.0 every non-ASCII character is already CHARACTER_INVALID.
+              needs no separate test: before 8.3.0 a non-ASCII character in an extension is already
+              TAG_EXTENSION_INVALID (``CharValidator.check_for_invalid_extension_chars``).
         """
         validation_issues = []
         if original_tag.is_basic_tag() or original_tag.is_takes_value_tag():

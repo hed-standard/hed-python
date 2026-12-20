@@ -147,6 +147,12 @@ class SchemaLoaderWiki(SchemaLoader):
             parse_func(lines_for_section)
 
     def _parse_extras(self, wiki_lines_by_section):
+        # Every section is required and may be empty. A file without a Sources, Prefixes or External annotations
+        # section loads, and check_compliance reports SCHEMA_SECTION_MISSING for each one it lacks.
+        present = {WIKI_EXTRA_DICT.get(key.strip("'"), None) for key in wiki_lines_by_section}
+        self._schema.missing_sections = [
+            name for key, name in df_constants.EXTRAS_SECTION_NAMES.items() if key not in present
+        ]
         self._schema.extras = {
             df_constants.SOURCES_KEY: pd.DataFrame([], columns=df_constants.source_columns),
             df_constants.PREFIXES_KEY: pd.DataFrame([], columns=df_constants.prefix_columns),

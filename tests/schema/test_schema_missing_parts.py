@@ -5,6 +5,9 @@
   have no Sources, Prefixes, or AnnotationPropertyExternal files.
 - A JSON schema with an absent section loads it as empty, records it in ``missing_sections``, and fails
   compliance with SCHEMA_SECTION_MISSING (issue #1466).
+- A MediaWiki, XML or TSV schema without a Sources, Prefixes or External annotations section (for TSV, the file of
+  one, where the schema loads without it) loads, and fails compliance with SCHEMA_SECTION_MISSING once for each:
+  every section is required and may be empty.
 - An unrecognized header attribute loads, is written back by every writer, and fails compliance with
   SCHEMA_HEADER_INVALID (issue #1510).
 """
@@ -16,7 +19,7 @@ import tempfile
 import unittest
 
 from hed.errors.exceptions import HedExceptions, HedFileError
-from hed.schema import from_string, load_schema, load_schema_version
+from hed.schema import from_dataframes, from_string, load_schema, load_schema_version
 from hed.schema.schema_io import df_constants, json_constants
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../data/schema_tests")
@@ -102,7 +105,9 @@ class TestTsvMissingFiles(unittest.TestCase):
         directory = self._copy("v830", SCHEMAS_830_TSV)
         for suffix in df_constants.DF_EXTRAS:
             self.assertFalse(os.path.exists(self._file(directory, suffix)))
-        self.assertEqual(load_schema(directory).version_number, "8.3.0")
+        loaded = load_schema(directory)
+        self.assertEqual(loaded.version_number, "8.3.0")
+        self.assertEqual(loaded.missing_sections, ["sources", "prefixes", "external annotations"])
         os.remove(self._file(directory, df_constants.TAG_KEY))
         with self.assertRaises(HedFileError) as context:
             load_schema(directory)
@@ -153,10 +158,144 @@ class TestJsonMissingSections(unittest.TestCase):
         self.assertEqual(without.missing_sections, ["epilogue"])
         self.assertEqual(without, with_epilogue)
 
-    def test_other_formats_record_nothing(self):
+    def test_complete_files_of_other_formats_record_nothing(self):
         schema = load_schema_version("8.4.0")
         self.assertEqual(schema.missing_sections, [])
         self.assertEqual(from_string(schema.get_as_mediawiki_string(), schema_format=".mediawiki").missing_sections, [])
+
+
+EXTRAS_SECTIONS = ["sources", "prefixes", "external annotations"]
+WIKI_EXTRAS_LINES = {
+    "sources": "'''Sources'''",
+    "prefixes": "'''Prefixes'''",
+    "external annotations": "'''External annotations'''",
+}
+XML_EXTRAS_ELEMENTS = {
+    "sources": "schemaSources",
+    "prefixes": "schemaPrefixes",
+    "external annotations": "externalAnnotations",
+}
+TSV_EXTRAS_SUFFIXES = {
+    "sources": df_constants.SOURCES_KEY,
+    "prefixes": df_constants.PREFIXES_KEY,
+    "external annotations": df_constants.EXTERNAL_ANNOTATION_KEY,
+}
+
+
+def _without_wiki_section(text, section):
+    """Remove the header line of an extras section and its rows from a MediaWiki schema."""
+    lines = text.split("\n")
+    start = lines.index(WIKI_EXTRAS_LINES[section])
+    end = start + 1
+    while end < len(lines) and not lines[end].startswith(("'''", "!#")):
+        end += 1
+    return "\n".join(lines[:start] + lines[end:])
+
+
+def _without_xml_section(text, section):
+    """Remove an extras section element from an XML schema, written either empty or with children."""
+    element = XML_EXTRAS_ELEMENTS[section]
+    if f"<{element}/>" in text:
+        return text.replace(f"<{element}/>", "", 1)
+    start, end = text.index(f"<{element}>"), text.index(f"</{element}>") + len(f"</{element}>")
+    return text[:start] + text[end:]
+
+
+def _section_missing(schema):
+    return [i["message"] for i in schema.check_compliance() if i["code"] == "SCHEMA_SECTION_MISSING"]
+
+
+class TestExtrasSectionsMissing(unittest.TestCase):
+    """A schema without a Sources, Prefixes or External annotations section loads and fails compliance."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temp_dir = tempfile.mkdtemp(prefix="hed_extras_missing_")
+        standard = load_schema_version("8.4.0")
+        cls.wiki = standard.get_as_mediawiki_string()
+        cls.xml = standard.get_as_xml_string()
+        # Standard schema 8.3.0 loads without the TSV files of these sections; from 8.4.0 a missing file of the
+        # layout fails to load (issue #1513).
+        cls.tsv_base = os.path.join(cls.temp_dir, "source", "HED8.3.0")
+        load_schema_version("8.3.0").save_as_dataframes(cls.tsv_base)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.temp_dir, ignore_errors=True)
+
+    def _tsv_without(self, name, sections):
+        directory = os.path.join(self.temp_dir, name, "HED8.3.0")
+        shutil.copytree(self.tsv_base, directory)
+        for section in sections:
+            os.remove(os.path.join(directory, f"HED8.3.0_{TSV_EXTRAS_SUFFIXES[section]}.tsv"))
+        return load_schema(directory)
+
+    def _check(self, schema, sections):
+        self.assertEqual(schema.missing_sections, sections)
+        messages = _section_missing(schema)
+        self.assertEqual(len(messages), len(sections), messages)
+        for section, message in zip(sections, messages, strict=True):
+            self.assertIn(f"'{section}'", message)
+
+    def test_complete_files_report_nothing(self):
+        self._check(from_string(self.wiki, schema_format=".mediawiki"), [])
+        self._check(from_string(self.xml, schema_format=".xml"), [])
+        self._check(self._tsv_without("tsv_complete", []), [])
+
+    def test_one_section_missing(self):
+        for section in EXTRAS_SECTIONS:
+            with self.subTest(section=section, schema_format="mediawiki"):
+                text = _without_wiki_section(self.wiki, section)
+                self._check(from_string(text, schema_format=".mediawiki"), [section])
+            with self.subTest(section=section, schema_format="xml"):
+                self._check(from_string(_without_xml_section(self.xml, section), schema_format=".xml"), [section])
+            with self.subTest(section=section, schema_format="tsv"):
+                self._check(self._tsv_without(f"tsv_{section.replace(' ', '_')}", [section]), [section])
+
+    def test_all_three_sections_missing(self):
+        wiki, xml = self.wiki, self.xml
+        for section in EXTRAS_SECTIONS:
+            wiki, xml = _without_wiki_section(wiki, section), _without_xml_section(xml, section)
+        self._check(from_string(wiki, schema_format=".mediawiki"), EXTRAS_SECTIONS)
+        self._check(from_string(xml, schema_format=".xml"), EXTRAS_SECTIONS)
+        self._check(self._tsv_without("tsv_none", EXTRAS_SECTIONS), EXTRAS_SECTIONS)
+
+    def test_in_memory_dataframes_without_a_section(self):
+        # In-memory input loads without an extras key at any version; the absent section is still reported.
+        for version in ("8.3.0", "8.4.0"):
+            frames = load_schema_version(version).get_as_dataframes()
+            with self.subTest(version=version, absent=[]):
+                self._check(from_dataframes(frames), [])
+            for absent in [[section] for section in EXTRAS_SECTIONS] + [EXTRAS_SECTIONS]:
+                with self.subTest(version=version, absent=absent):
+                    keys = {TSV_EXTRAS_SUFFIXES[section] for section in absent}
+                    self._check(from_dataframes({k: v for k, v in frames.items() if k not in keys}), absent)
+
+    def test_released_standard_schema_before_8_4_0(self):
+        # The released files of standard schemas before 8.4.0 have none of the three sections.
+        self._check(load_schema_version("8.3.0"), EXTRAS_SECTIONS)
+
+    def test_library_is_not_reported_for_its_partner(self):
+        # A library partnered with 8.3.0 is reported for its own file only, not for the sections 8.3.0 lacks.
+        lines = [
+            'HED version="1.0.0" library="testlib" withStandard="8.3.0" unmerged="true"',
+            "'''Prologue'''",
+            "!# start schema",
+            "'''Lib-tag''' [A tag of the library.]",
+            "!# end schema",
+            "'''Unit classes'''",
+            "'''Unit modifiers'''",
+            "'''Value classes'''",
+            "'''Schema attributes'''",
+            "'''Properties'''",
+            "'''Epilogue'''",
+            *WIKI_EXTRAS_LINES.values(),
+            "!# end hed",
+        ]
+        library = from_string("\n".join(lines), schema_format=".mediawiki")
+        self._check(library, [])
+        without_prefixes = [line for line in lines if line != WIKI_EXTRAS_LINES["prefixes"]]
+        self._check(from_string("\n".join(without_prefixes), schema_format=".mediawiki"), ["prefixes"])
 
 
 class TestUnknownHeaderAttribute(unittest.TestCase):

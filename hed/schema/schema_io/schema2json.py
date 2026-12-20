@@ -182,9 +182,10 @@ class Schema2JSON(Schema2Base):
         # Create the units section - all units with their attributes
         units_section = self._start_section(HedSectionKey.Units)
 
-        # Collect all units from all unit classes
+        # Collect all units from all unit classes. A partner unit class that the library names only to add units
+        # is skipped as a class, but its library units are written; the per-unit check below leaves out the rest.
         for unit_class_entry in unit_classes.values():
-            if self._should_skip(unit_class_entry):
+            if self._should_skip(unit_class_entry) and not self._adds_library_units(unit_class_entry):
                 continue
 
             for unit_entry in unit_class_entry.units.values():
@@ -217,15 +218,33 @@ class Schema2JSON(Schema2Base):
 
         for unit_class_entry in unit_classes.values():
             if self._should_skip(unit_class_entry):
-                # Check if has lib units
-                has_lib_unit = any(unit.attributes.get(HedKey.InLibrary) for unit in unit_class_entry.units.values())
-                if not self._save_lib or not has_lib_unit:
+                if not self._adds_library_units(unit_class_entry):
                     continue
+                # A partner unit class named only to add units is written as the XML and MediaWiki writers write
+                # it: the name alone, with the library's units and none of the partner's description, attributes
+                # or units.
+                unit_classes_section[unit_class_entry.name] = {
+                    json_constants.UNITS_LIST_KEY: [
+                        unit.name for unit in unit_class_entry.units.values() if not self._should_skip(unit)
+                    ]
+                }
+                continue
 
             # Use existing method which now writes just the unit names list
             self._write_entry(unit_class_entry, unit_classes_section, include_props=True)
 
         self._end_units_section()
+
+    def _adds_library_units(self, unit_class_entry) -> bool:
+        """Return True when a skipped partner unit class must still be written because the library adds units to it.
+
+        Parameters:
+            unit_class_entry (HedSchemaEntry): A unit class that ``_should_skip`` leaves out.
+
+        Returns:
+            bool: True when library elements are saved and the class has a unit with ``inLibrary``.
+        """
+        return self._save_lib and any(unit.has_attribute(HedKey.InLibrary) for unit in unit_class_entry.units.values())
 
     def _write_tag_entry(self, tag_entry, parent_node, level=0):
         """Write a tag entry to the output.

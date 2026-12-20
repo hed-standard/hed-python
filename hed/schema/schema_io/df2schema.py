@@ -63,6 +63,8 @@ class SchemaLoaderDF(SchemaLoader):
             dataframes = load_dataframes(self.filenames)
         else:
             dataframes = load_dataframes_from_strings(self.schema_as_strings_or_df)
+            # In-memory input is not checked for a complete layout, but an absent extras section is recorded.
+            self._absent_extras = sorted(key for key in constants.DF_EXTRAS if key not in dataframes)
 
         return dataframes
 
@@ -103,6 +105,10 @@ class SchemaLoaderDF(SchemaLoader):
         AnnotationPropertyExternal files, so those three are optional before 8.4.0.
         """
         missing = getattr(self, "_missing_files", [])
+        # Every section is required and may be empty. When the schema loads without an extras file, or from
+        # in-memory input without an extras key, check_compliance reports SCHEMA_SECTION_MISSING for it.
+        absent = set(missing) | set(getattr(self, "_absent_extras", []))
+        self._schema.missing_sections = [name for key, name in constants.EXTRAS_SECTION_NAMES.items() if key in absent]
         if missing and self._extras_files_optional():
             missing = [suffix for suffix in missing if suffix not in constants.DF_EXTRAS]
         if missing:

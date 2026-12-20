@@ -544,5 +544,39 @@ class TestStringAndPlaceholderChecks(unittest.TestCase):
                 self.assertEqual(self.codes(hed_string, allow_placeholders=True), [])
 
 
+class TestNonAsciiByVersion(unittest.TestCase):
+    """A textClass value may hold a non-ASCII character under every standard schema version; before 8.3.0 a tag
+    extension and a nameClass value are ASCII only."""
+
+    E_ACUTE = "\u00e9"
+
+    def codes(self, version, hed_string):
+        hed_schema = schema.load_schema_version(version)
+        validator = HedValidator(hed_schema, def_dicts=DefinitionDict(), definitions_allowed=True)
+        issues = validator.validate(HedString(hed_string, hed_schema), allow_placeholders=False)
+        return [issue["code"] for issue in issues if issue["severity"] == ErrorSeverity.ERROR]
+
+    def test_before_8_3_0(self):
+        e = self.E_ACUTE
+        self.assertEqual(self.codes("8.2.0", f"Description/caf{e} au lait"), [])
+        self.assertEqual(self.codes("8.2.0", "Sensory-event, Description/\u4e2d\u6587"), [])
+        self.assertEqual(self.codes("8.2.0", f"Label/caf{e}"), [ValidationErrors.CHARACTER_INVALID])
+        self.assertEqual(self.codes("8.2.0", f"(Definition/caf{e}, (Red))"), [ValidationErrors.CHARACTER_INVALID])
+        self.assertEqual(self.codes("8.2.0", f"Item/caf{e}"), [ValidationErrors.TAG_EXTENSION_INVALID])
+        self.assertEqual(self.codes("8.2.0", f"caf{e}"), [ValidationErrors.TAG_INVALID])
+
+    def test_from_8_3_0(self):
+        e = self.E_ACUTE
+        for version in ("8.3.0", "8.5.0"):
+            for hed_string in [
+                f"Description/caf{e} au lait",
+                f"Label/caf{e}",
+                f"(Definition/caf{e}, (Red))",
+                f"Item/caf{e}",
+            ]:
+                self.assertEqual(self.codes(version, hed_string), [], f"{version}: {hed_string}")
+            self.assertEqual(self.codes(version, f"caf{e}"), [ValidationErrors.TAG_INVALID], version)
+
+
 if __name__ == "__main__":
     unittest.main()
