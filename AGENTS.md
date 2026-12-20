@@ -14,10 +14,11 @@ Test framework: unittest. Never convert the suite to pytest style as a side effe
 - Lint and fix: `ruff check --fix --unsafe-fixes hed/ tests/`
 - Format: `ruff format hed/ tests/`
 - Spelling: `typos`
+- Markdown: `mdformat --wrap no --number docs/ *.md` (check only: add `--check`, exactly as CI runs it)
 - Docs: `sphinx-build -b html docs docs/_build/html`
 - CLI: `hedpy --help` (and `hedpy COMMAND --help` for exact syntax)
 
-CI runs ruff check, ruff format --check, typos, the unittest suite, and the spec tests; replicate those locally before asking for a push. Workflow details: `.rules/ci_cd.md`.
+CI runs ruff check, ruff format --check, typos, mdformat --check, the unittest suite, and the spec tests; replicate those locally before asking for a push. Workflow details: `.rules/ci_cd.md`.
 
 ## Layout
 
