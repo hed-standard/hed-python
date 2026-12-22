@@ -36,7 +36,7 @@ CI runs ruff check, ruff format --check, typos, mdformat --check, the unittest s
 - Google-style docstrings for public APIs, with `Parameters:` not `Args:`.
 - Markdown headers in sentence case: first word, proper nouns, and acronyms.
 - No mocks in tests: real schemas, real HED strings, real files (`.rules/testing.md`).
-- A code comment or docstring that explains a rule states the rule in words or names the error code (`TEMPORAL_TAG_ERROR`); it may cite an issue. Nothing cites a hed-specification section number, appendix letter or reason letter - not code, comments, docstrings, error messages, tests or user documentation - because they go stale when the specification is reorganized; a link to an error code's entry in the published specification is fine. No comment or docstring cites a working ruling, a person, or a `.status/` decision or plan.
+- A code comment or docstring that explains a rule states the rule in words or names the error code (`TEMPORAL_TAG_ERROR`); it may cite an issue. Nothing cites a hed-specification section number, appendix letter or reason letter - not code, comments, docstrings, error messages, tests or user documentation - because they go stale when the specification is reorganized; a link to an error code's entry in the published specification is fine. Two exceptions: an entry of `CHANGELOG.md` is a dated record and may name the section or reason as it was at that release, and the data files copied from hed-specification (`hed/validator/data/*.json`) are kept as copied. No comment or docstring cites a working ruling, a person, or a `.status/` decision or plan.
 - Commits: atomic, subject under 50 chars, no emoji, no AI attribution. PRs target `main` (`.rules/git.md`).
 
 ## Rules that are easy to get wrong
