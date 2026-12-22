@@ -713,7 +713,7 @@ class SchemaValidator:
     def _check_merged_extras_keys(self, with_standard):
         """Return a SCHEMA_LIBRARY_INVALID issue per row with inLibrary of a merged file that has a partner key.
 
-        Provisional: the rows of a merged file with inLibrary are the library's, so the rule for an unmerged
+        The rows of a merged file with inLibrary are the library's, so the rule for an unmerged
         file's rows applies to them, even when the row has the partner row's contents. Loading recorded the
         rows of each merged file, alone or in a group, since it keeps one copy of such a row, the partner's.
         """
@@ -1056,7 +1056,7 @@ class SchemaValidator:
 
         # Build lookup sets from extras
         extras = getattr(self.hed_schema, "extras", {}) or {}
-        # Provisional: a reference to a key of an extra section (a prefix, a prefix:id pair, a source name) matches
+        # A reference to a key of an extra section (a prefix, a prefix:id pair, a source name) matches
         # the key without regard to case, as the keys themselves are compared. The sets hold comparison keys.
         defined_prefixes = {
             df_util.extras_key([prefix])
@@ -1233,7 +1233,7 @@ class SchemaValidator:
         """Return True if a dc:source text names a Sources row (rule R1 of the annotation rules).
 
         The text names a row when it begins with the row's source name, compared without regard to case (a source
-        name is a key of the Sources section; provisional), or when it contains a URL
+        name is a key of the Sources section), or when it contains a URL
         that is the row's link or a path under it, compared without the scheme and without a trailing
         slash.
 
@@ -1304,7 +1304,7 @@ class SchemaValidator:
         ann_id = parts[0] if parts else remainder  # e.g. "source"
         rest_text = parts[1].strip() if len(parts) > 1 else ""  # e.g. "Beniczky ea 2017 Table 2."
 
-        # A reference to a key is compared without regard to case (provisional), as the keys are.
+        # A reference to a key is compared without regard to case, as the keys are.
         property_key = df_util.extras_key([ann_prefix, ann_id])
 
         # The prefix must be in Prefixes.

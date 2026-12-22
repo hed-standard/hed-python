@@ -1215,7 +1215,7 @@ class TestAnnotationPrefixNotationRule(unittest.TestCase):
         self.assertIn("is not an external term in prefix notation", issues[0]["message"])
 
     def test_non_mapping_property_keeps_free_text(self):
-        """Reason d clause 2 applies only to the mapping properties; other values may be free text."""
+        """Only a mapping property needs an external term in prefix notation; other values may be free text."""
         self.assertEqual(self._issues_for("rdfs:comment A note."), [])
 
     def test_non_mapping_property_still_checks_a_prefixed_value(self):
