@@ -961,7 +961,7 @@ class TestExtraSectionKeys(unittest.TestCase):
                 self.assertIn(section, issues[0]["message"])
 
     def test_a_library_row_with_a_partner_key_is_library_invalid_in_either_form(self):
-        # Provisional for the merged form: its rows with inLibrary are the library's, and a library does not repeat
+        # In the merged form too: its rows with inLibrary are the library's, and a library does not repeat
         # a key of its partner, even with the partner's contents.
         for form in ("unmerged", "merged"):
             for key in ("Original", "ORIGINAL"):
@@ -1064,7 +1064,7 @@ class TestExtraSectionKeys(unittest.TestCase):
         self.assertEqual(marks, ["probea", "probea"])
 
     def test_references_to_a_key_match_it_in_any_case(self):
-        # Provisional: a reference to an extra section key matches the key without regard to case.
+        # A reference to an extra section key matches the key without regard to case.
         tags = (
             "<node><name>Probe-referring</name><description>Probe.</description><attribute><name>annotation</name>"
             "<value>DC:source PROBEDB table 2</value><value>PX:THING value</value></attribute></node>"
