@@ -312,7 +312,8 @@ def _load_partner(with_standard, xml_folder=None):
         return _load_schema_version(xml_version=with_standard, xml_folder=xml_folder)
     except HedFileError as e:
         error = e
-        if xml_folder and e.code == HedExceptions.FILE_NOT_FOUND:
+        # The folder has no file for the version (SCHEMA_LOAD_FAILED), or has one that cannot be opened.
+        if xml_folder and e.code in (HedExceptions.SCHEMA_LOAD_FAILED, HedExceptions.FILE_NOT_FOUND):
             try:
                 return _load_schema_version(xml_version=with_standard, xml_folder=None)
             except HedFileError as e2:
@@ -537,7 +538,7 @@ def _resolve_version_path(xml_version, xml_folder=None):
         str: Path to the schema file.
 
     Raises:
-        HedFileError: SCHEMA_VERSION_INVALID for a malformed version, FILE_NOT_FOUND when no file exists,
+        HedFileError: SCHEMA_VERSION_INVALID for a malformed version, SCHEMA_LOAD_FAILED when no file exists,
             BAD_PARAMETERS when no version is given and the cache is empty.
     """
     if not xml_version:
@@ -591,7 +592,7 @@ def _resolve_version_path(xml_version, xml_folder=None):
         xml_folder, library_name=library_name if library_name else "all", check_prerelease=True
     )
     raise HedFileError(
-        HedExceptions.FILE_NOT_FOUND,
+        HedExceptions.SCHEMA_LOAD_FAILED,
         f"HED version {library_string}: '{version_to_validate}' not found. Check {hed_cache.get_cache_directory(xml_folder)} for cache or https://github.com/hed-standard/hed-schemas/tree/main/library_schemas. "
         f"Known versions {library_string}: {known_versions}.",
         "",
