@@ -118,7 +118,7 @@ class Test(unittest.TestCase):
         self.assertEqual(self.codes_for_annotation("\t"), ["CHARACTER_INVALID"])
 
     def test_empty_value_annotation_is_unchanged(self):
-        # Reason f is for categorical entries; a value entry without a # is a placeholder error.
+        # The empty-annotation error is for categorical entries; a value entry without a # is a placeholder error.
         sidecar = Sidecar(io.StringIO(json.dumps({"code": {"HED": ""}})))
         self.assertEqual([issue["code"] for issue in sidecar.validate(self.hed_schema)], ["PLACEHOLDER_INVALID"])
 
