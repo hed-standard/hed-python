@@ -1,3 +1,4 @@
 source	link	Attributes	description
 FoodDB	https://fooddb.example.org	inLibrary=testlocal	Botanical and nutritional database for fruits and vegetables.
+Original	https://www.hedtags.org		The definition was written by the schema authors and has no external source.
 Wikipedia	https://en.wikipedia.org		General definitions of concepts.

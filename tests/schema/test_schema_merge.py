@@ -248,8 +248,8 @@ class TestNamespaceGroups(unittest.TestCase):
         self.assertEqual(alone.schema_namespace, "ts:")
         self.assertIsNone(alone.get_tag_entry("ts:Red", schema_namespace="ts:"))
 
-    def test_missing_version_is_file_not_found(self):
-        self._assert_fails(["8.5.0", "testconflict_99.0.0"], code=HedExceptions.FILE_NOT_FOUND)
+    def test_missing_version_is_schema_load_failed(self):
+        self._assert_fails(["8.5.0", "testconflict_99.0.0"], code=HedExceptions.SCHEMA_LOAD_FAILED)
 
     # Element compatibility
     def test_identical_shared_element_merges_with_both_libraries(self):

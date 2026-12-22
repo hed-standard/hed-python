@@ -148,6 +148,7 @@ This schema is designed to be lazy partnered with prerelease 8.5.0.
 * Perform <nowiki>{hedId=HED_0012136} [Carry out or accomplish an action, task, or function.]</nowiki>
 ** Close <nowiki>{hedId=HED_0012137} [Act as to blocked against entry or passage.]</nowiki>
 ** Collide-with <nowiki>{hedId=HED_0012138} [Hit with force when moving.]</nowiki>
+** Consume <nowiki>{hedId=HED_0013234} [Take a substance into the body by eating or drinking.]</nowiki>
 ** Halt <nowiki>{hedId=HED_0012139} [Bring or come to an abrupt stop.]</nowiki>
 ** Modify <nowiki>{hedId=HED_0012140} [Change something.]</nowiki>
 ** Open <nowiki>{hedId=HED_0012141} [Widen an aperture, door, or gap, especially one allowing access to something.]</nowiki>
@@ -155,6 +156,7 @@ This schema is designed to be lazy partnered with prerelease 8.5.0.
 ** Play <nowiki>{hedId=HED_0012143} [Engage in activity for enjoyment and recreation rather than a serious or practical purpose.]</nowiki>
 ** Read <nowiki>{hedId=HED_0012144} [Interpret something that is written or printed.]</nowiki>
 ** Repeat <nowiki>{hedId=HED_0012145} [Make do or perform again.]</nowiki>
+** Report <nowiki>{hedId=HED_0013235} [Exhibit a specific behavioral response to indicate detection of a signal or the making of a decision. For example, a mouse places its snout into a specific illuminated port to report a choice.]</nowiki>
 ** Rest <nowiki>{hedId=HED_0012146} [Be inactive in order to regain strength, health, or energy.]</nowiki>
 ** Ride <nowiki>{hedId=HED_0012147} [Ride on an animal or in a vehicle. Ride conveys some notion that another agent has partial or total control of the motion.]</nowiki>
 ** Write <nowiki>{hedId=HED_0012148} [Communicate or express by means of letters or symbols written or imprinted on a surface.]</nowiki>
@@ -561,12 +563,12 @@ This schema is designed to be lazy partnered with prerelease 8.5.0.
 *** Nonbiological-artifact <nowiki>{hedId=HED_0012512} [A data artifact arising from a non-biological source.]</nowiki>
 **** Artificial-ventilation-artifact <nowiki>{hedId=HED_0012513} [Artifact stemming from mechanical ventilation. These can occur at the same rate as the ventilator, but also have other patterns.]</nowiki>
 **** Dialysis-artifact <nowiki>{hedId=HED_0012514} [Artifacts seen in recordings during continuous renal replacement therapy (dialysis).]</nowiki>
-**** Electrical-artifact <nowiki>[Signal Contamination due to extraneous or unwanted electrical signals.]</nowiki>
+**** Electrical-artifact <nowiki>{hedId=HED_0013236} [Signal Contamination due to extraneous or unwanted electrical signals.]</nowiki>
 ***** Induction-artifact <nowiki>{hedId=HED_0012517} [Artifacts induced by nearby equipment. In EEG, these are usually of high frequency.]</nowiki>
 ***** Line-noise-artifact <nowiki>{hedId=HED_0012518} [Power line noise at 50 Hz or 60 Hz.]</nowiki>
 ******  <nowiki># {takesValue, valueClass=numericClass, unitClass=frequencyUnits, hedId=HED_0012519}</nowiki>
 **** Electrode-movement-artifact <nowiki>{hedId=HED_0012515} [Artifact from electrode movement.]</nowiki>
-**** Localized-channel-artifact <nowiki>{suggestedTag=ID} [Transient artifact usually involving a single channel or a small subset of channels.]</nowiki>
+**** Localized-channel-artifact <nowiki>{suggestedTag=ID, hedId=HED_0013237} [Transient artifact usually involving a single channel or a small subset of channels.]</nowiki>
 ***** Electrode-pops-artifact <nowiki>{hedId=HED_0012516} [Brief artifact with a steep rise and slow fall of an electrophysiological signal, most often caused by a loose electrode.]</nowiki>
 ***** Salt-bridge-artifact <nowiki>{hedId=HED_0012520} [Artifact from salt-bridge between EEG electrodes.]</nowiki>
 ** Data-marker <nowiki>{hedId=HED_0012521} [An indicator placed to mark something.]</nowiki>
@@ -689,6 +691,8 @@ This schema is designed to be lazy partnered with prerelease 8.5.0.
 *****  <nowiki># {takesValue, valueClass=numericClass, hedId=HED_0012638}</nowiki>
 **** Percentage <nowiki>{hedId=HED_0012639} [A fraction or ratio with 100 understood as the denominator.]</nowiki>
 *****  <nowiki># {takesValue, valueClass=numericClass, hedId=HED_0012640}</nowiki>
+**** Quantity <nowiki>{hedId=HED_0013238} [A numeric value with a unit from any unit class of the schema. Use it for an amount whose kind is conveyed by its unit or by an accompanying tag, for example (Parameter-label/ISI, Quantity/500 ms).]</nowiki>
+*****  <nowiki># {takesValue, valueClass=numericClass, unitClass=anyUnits, hedId=HED_0013239}</nowiki>
 **** Ratio <nowiki>{hedId=HED_0012641} [A quotient of quantities of the same kind for different components within the same system.]</nowiki>
 *****  <nowiki># {takesValue, valueClass=numericClass, hedId=HED_0012642}</nowiki>
 *** Spatiotemporal-value <nowiki>{hedId=HED_0012643} [A property relating to space and/or time.]</nowiki>
@@ -810,7 +814,7 @@ This schema is designed to be lazy partnered with prerelease 8.5.0.
 * Informational-property <nowiki>{extensionAllowed, hedId=HED_0012755} [Something that pertains to a task.]</nowiki>
 ** Description <nowiki>{hedId=HED_0012756} [An explanation of what the tag group it is in means. If the description is at the top-level of an event string, the description applies to the event.]</nowiki>
 ***  <nowiki># {takesValue, valueClass=textClass, hedId=HED_0012757}</nowiki>
-** ID <nowiki>{hedId=HED_0012758} [An alphanumeric name that identifies either a unique object or a unique class of objects. Here the object or class may be an idea, physical countable object (or class), or physical uncountable substance (or class).]</nowiki>
+** ID <nowiki>{hedId=HED_0012758} [A text string that identifies either a unique object or a unique class of objects. Here the object or class may be an idea, physical countable object (or class), or physical uncountable substance (or class).]</nowiki>
 ***  <nowiki># {takesValue, valueClass=textClass, hedId=HED_0012759}</nowiki>
 ** Label <nowiki>{hedId=HED_0012760} [A string of 20 or fewer characters identifying something. Labels usually refer to general classes of things while IDs refer to specific instances. A term that is associated with some entity. A brief description given for purposes of identification. An identifying or descriptive marker that is attached to an object.]</nowiki>
 ***  <nowiki># {takesValue, valueClass=nameClass, hedId=HED_0012761}</nowiki>
@@ -1118,7 +1122,9 @@ This schema is designed to be lazy partnered with prerelease 8.5.0.
 ** Task-action-type <nowiki>{hedId=HED_0013063} [How an agent action should be interpreted in terms of the task specification.]</nowiki>
 *** Appropriate-action <nowiki>{relatedTag=Inappropriate-action, hedId=HED_0013064} [An action suitable or proper in the circumstances.]</nowiki>
 *** Correct-action <nowiki>{relatedTag=Incorrect-action, relatedTag=Indeterminate-action, hedId=HED_0013065} [An action that was a correct response in the context of the task.]</nowiki>
+**** Correct-rejection <nowiki>{hedId=HED_0013240} [An action correctly designating rejection in the context of the task.]</nowiki>
 *** Correction <nowiki>{hedId=HED_0013066} [An action offering an improvement to replace a mistake or error.]</nowiki>
+*** Cued <nowiki>{relatedTag=Uncued, hedId=HED_0013241} [An action performed in response to an explicit external signal indicating that the action should occur or when it should occur.]</nowiki>
 *** Done-indication <nowiki>{relatedTag=Ready-indication, hedId=HED_0013067} [An action that indicates that the participant has completed this step in the task.]</nowiki>
 *** Imagined-action <nowiki>{hedId=HED_0013068} [Form a mental image or concept of something. This is used to identity something that only happened in the imagination of the participant as in imagined movements in motor imagery paradigms.]</nowiki>
 *** Inappropriate-action <nowiki>{relatedTag=Appropriate-action, hedId=HED_0013069} [An action not in keeping with what is correct or proper for the task.]</nowiki>
@@ -1128,6 +1134,7 @@ This schema is designed to be lazy partnered with prerelease 8.5.0.
 *** Near-miss <nowiki>{relatedTag=Miss, hedId=HED_0013073} [An action barely satisfied the requirements of the task. In a driving experiment for example this could pertain to a narrowly avoided collision or other accident.]</nowiki>
 *** Omitted-action <nowiki>{hedId=HED_0013074} [An expected response was skipped.]</nowiki>
 *** Ready-indication <nowiki>{relatedTag=Done-indication, hedId=HED_0013075} [An action that indicates that the participant is ready to perform the next step in the task.]</nowiki>
+*** Uncued <nowiki>{relatedTag=Cued, hedId=HED_0013242} [An action initiated by the agent without an explicit external signal indicating that the action should occur or when it should occur.]</nowiki>
 ** Task-attentional-demand <nowiki>{hedId=HED_0013076} [Strategy for allocating attention toward goal-relevant information.]</nowiki>
 *** Bottom-up-attention <nowiki>{relatedTag=Top-down-attention, hedId=HED_0013077} [Attentional guidance purely by externally driven factors to stimuli that are salient because of their inherent properties relative to the background. Sometimes this is referred to as stimulus driven.]</nowiki>
 *** Covert-attention <nowiki>{relatedTag=Overt-attention, hedId=HED_0013078} [Paying attention without moving the eyes.]</nowiki>
@@ -1153,6 +1160,7 @@ This schema is designed to be lazy partnered with prerelease 8.5.0.
 *** Mishap <nowiki>{hedId=HED_0013096} [Unplanned disruption such as an equipment or experiment control abnormality or experimenter error.]</nowiki>
 *** Participant-response <nowiki>{hedId=HED_0013097} [Something related to a participant actions in performing the task.]</nowiki>
 *** Task-activity <nowiki>{hedId=HED_0013098} [Something that is part of the overall task or is necessary to the overall experiment but is not directly part of a stimulus-response cycle. Examples would be taking a survey or provided providing a silva sample.]</nowiki>
+*** Trial-abort <nowiki>{hedId=HED_0013243} [An event that causes the trial to terminate because of a time-out, because the subject response violated the requirements of the task, or because something unexpected interrupted the trial.]</nowiki>
 *** Warning <nowiki>{hedId=HED_0013099} [Something that should warn the participant that the parameters of the task have been or are about to be exceeded such as a warning message about getting too close to the shoulder of the road in a driving task.]</nowiki>
 ** Task-relationship <nowiki>{hedId=HED_0013100} [Specifying organizational importance of sub-tasks.]</nowiki>
 *** Background-subtask <nowiki>{hedId=HED_0013101} [A part of the task which should be performed in the background as for example inhibiting blinks due to instruction while performing the primary task.]</nowiki>
@@ -1161,26 +1169,29 @@ This schema is designed to be lazy partnered with prerelease 8.5.0.
 *** Distractor <nowiki>{hedId=HED_0013105} [A person or thing that distracts or a plausible but incorrect option in a multiple-choice question. In psychological studies this is sometimes referred to as a foil.]</nowiki>
 *** Expected <nowiki>{relatedTag=Unexpected, suggestedTag=Target, hedId=HED_0013106} [Considered likely, probable or anticipated. Something of low information value as in frequent non-targets in an RSVP paradigm.]</nowiki>
 *** Extraneous <nowiki>{hedId=HED_0013107} [Irrelevant or unrelated to the subject being dealt with.]</nowiki>
-*** Go-signal <nowiki>{relatedTag=Stop-signal, hedId=HED_0013109} [An indicator to proceed with a planned action.]</nowiki>
+*** Go-signal <nowiki>{relatedTag=No-go-signal, relatedTag=Stop-signal, hedId=HED_0013109} [A stimulus indicating that a task response is required.]</nowiki>
 *** Meaningful <nowiki>{hedId=HED_0013110} [Conveying significant or relevant information.]</nowiki>
 *** Newly-learned <nowiki>{hedId=HED_0013111} [Representing recently acquired information or understanding.]</nowiki>
+*** No-go-signal <nowiki>{relatedTag=Go-signal, relatedTag=Stop-signal, hedId=HED_0013244} [A stimulus indicating that the subject should withhold or suppress the task response.]</nowiki>
 *** Non-informative <nowiki>{hedId=HED_0013112} [Something that is not useful in forming an opinion or judging an outcome.]</nowiki>
 *** Non-target <nowiki>{relatedTag=Target, hedId=HED_0013113} [Something other than that done or looked for. Also tag Expected if the Non-target is frequent.]</nowiki>
 *** Not-meaningful <nowiki>{hedId=HED_0013114} [Not having a serious, important, or useful quality or purpose.]</nowiki>
 *** Novel <nowiki>{hedId=HED_0013115} [Having no previous example or precedent or parallel.]</nowiki>
 *** Oddball <nowiki>{relatedTag=Unexpected, suggestedTag=Target, hedId=HED_0013116} [Something unusual, or infrequent.]</nowiki>
-*** Omitted-presentation <nowiki>[Something that is expected to happen or usually happens but doesn't.]</nowiki>
+*** Omitted-presentation <nowiki>{hedId=HED_0013245} [Something that is expected to happen or usually happens but doesn't.]</nowiki>
 *** Penalty <nowiki>{hedId=HED_0013117} [A disadvantage, loss, or hardship due to some action.]</nowiki>
 *** Planned <nowiki>{relatedTag=Unplanned, hedId=HED_0013118} [Something that was decided on or arranged in advance.]</nowiki>
 *** Priming <nowiki>{hedId=HED_0013119} [An implicit memory effect in which exposure to a stimulus influences response to a later stimulus.]</nowiki>
 *** Query <nowiki>{hedId=HED_0013120} [A sentence of inquiry that asks for a reply.]</nowiki>
 *** Reward <nowiki>{hedId=HED_0013121} [A positive reinforcement for a desired action, behavior or response.]</nowiki>
-*** Stop-signal <nowiki>{relatedTag=Go-signal, hedId=HED_0013122} [An indicator that the agent should stop the current activity.]</nowiki>
+*** Stop-signal <nowiki>{relatedTag=Go-signal, relatedTag=No-go-signal, hedId=HED_0013122} [An indicator that the agent should stop the current activity regardless of the activity's purpose.]</nowiki>
 *** Target <nowiki>{hedId=HED_0013123} [Something fixed as a goal, destination, or point of examination.]</nowiki>
 *** Threat <nowiki>{hedId=HED_0013124} [An indicator that signifies hostility and predicts an increased probability of attack.]</nowiki>
 *** Timed <nowiki>{hedId=HED_0013125} [Something planned or scheduled to be done at a particular time or lasting for a specified amount of time.]</nowiki>
 *** Unexpected <nowiki>{relatedTag=Expected, hedId=HED_0013126} [Something that is not anticipated.]</nowiki>
 *** Unplanned <nowiki>{relatedTag=Planned, hedId=HED_0013127} [Something that has not been planned as part of the task.]</nowiki>
+** Task-trial-role <nowiki>{hedId=HED_0013246} [The type of a trial with respect to the task in a trial-based experiment.]</nowiki>
+*** Catch-trial <nowiki>{hedId=HED_0013247} [A control trial randomly interleaved within a trial-based experiment in which the target stimulus, predictive cue, or environmental perturbation is withheld, altered, or presented at a highly obvious baseline level. Its primary purpose is to empirically measure a subject’s false alarm (false positive) rate, allowing researchers to isolate true sensory/cognitive sensitivity from individual response bias, guessing, or lapses in attention.]</nowiki>
 
 '''Relation''' <nowiki>{extensionAllowed, hedId=HED_0013128} [Concerns the way in which two or more people or things are connected.]</nowiki>
 * Comparative-relation <nowiki>{hedId=HED_0013129} [Something considered in comparison to something else. The first entity is the focus.]</nowiki>
@@ -1259,116 +1270,147 @@ This schema is designed to be lazy partnered with prerelease 8.5.0.
 !# end schema
 
 '''Unit classes'''
-* accelerationUnits <nowiki>{defaultUnits=m-per-s^2, hedId=HED_0011500}</nowiki>
+* accelerationUnits <nowiki>{defaultUnits=m-per-s^2, hedId=HED_0011500} [Units of acceleration, for example the acceleration of a limb or head measured by an accelerometer.]</nowiki>
 ** m-per-s^2 <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, allowedCharacter=caret, hedId=HED_0011600}</nowiki>
-* angleUnits <nowiki>{defaultUnits=radian, hedId=HED_0011501}</nowiki>
+* angleUnits <nowiki>{defaultUnits=radian, hedId=HED_0011501} [Units of plane angle, for example visual angle or joint rotation.]</nowiki>
 ** radian <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011601}</nowiki>
 ** rad <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011602}</nowiki>
 ** degree <nowiki>{conversionFactor=0.0174533, hedId=HED_0011603}</nowiki>
-* areaUnits <nowiki>{defaultUnits=m^2, hedId=HED_0011502}</nowiki>
+* anyUnits <nowiki>{hedId=HED_0011516} [Pseudo unit class with no units of its own. A placeholder with unitClass=anyUnits accepts a unit from any unit class of the schema; the value converts to the default unit of the class that unit belongs to.]</nowiki>
+* areaUnits <nowiki>{defaultUnits=m^2, hedId=HED_0011502} [Units of area, for example the size of a stimulus region or a surface on a display.]</nowiki>
 ** m^2 <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, allowedCharacter=caret, hedId=HED_0011604}</nowiki>
-* currencyUnits <nowiki>{defaultUnits=$, hedId=HED_0011503} [Units indicating the worth of something.]</nowiki>
+* chargeUnits <nowiki>{defaultUnits=C, hedId=HED_0011517} [Units of electric charge, for example the charge per phase delivered by electrical stimulation.]</nowiki>
+** coulomb <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011646}</nowiki>
+** C <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011647}</nowiki>
+* concentrationUnits <nowiki>{defaultUnits=mol-per-L, hedId=HED_0011518} [Units of molar concentration (amount of substance per unit volume).]</nowiki>
+** molar <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011648} [One mole per liter.]</nowiki>
+** mol-per-L <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011649}</nowiki>
+* currencyUnits <nowiki>{defaultUnits=dollar, hedId=HED_0011503} [Units indicating the worth of something.]</nowiki>
 ** dollar <nowiki>{conversionFactor=1.0, hedId=HED_0011605}</nowiki>
-** $ <nowiki>{unitPrefix, unitSymbol, conversionFactor=1.0, allowedCharacter=dollar, hedId=HED_0011606}</nowiki>
+** $ <nowiki>{deprecatedFrom=8.4.0, unitPrefix, unitSymbol, conversionFactor=1.0, allowedCharacter=dollar, hedId=HED_0011606} [Prefix units are no longer supported. Use dollar.]</nowiki>
 ** euro <nowiki>{hedId=HED_0011607} [The official currency of a large subset of member countries of the European Union.]</nowiki>
 ** point <nowiki>{hedId=HED_0011608} [An arbitrary unit of value, usually an integer indicating reward or penalty.]</nowiki>
-* electricPotentialUnits <nowiki>{defaultUnits=uV, hedId=HED_0011504}</nowiki>
-** V <nowiki>{SIUnit, unitSymbol, conversionFactor=0.000001, hedId=HED_0011609}</nowiki>
-** volt <nowiki>{SIUnit, conversionFactor=0.000001, hedId=HED_0011610}</nowiki>
-* frequencyUnits <nowiki>{defaultUnits=Hz, hedId=HED_0011505}</nowiki>
+* currentUnits <nowiki>{defaultUnits=mA, hedId=HED_0011519} [Units of electric current, for example the current delivered by electrical stimulation.]</nowiki>
+** ampere <nowiki>{SIUnit, conversionFactor=1000, hedId=HED_0011650}</nowiki>
+** A <nowiki>{SIUnit, unitSymbol, conversionFactor=1000, hedId=HED_0011651}</nowiki>
+* electricPotentialUnits <nowiki>{defaultUnits=uV, hedId=HED_0011504} [Units of electric potential, for example EEG and other electrophysiological signal amplitudes.]</nowiki>
+** V <nowiki>{SIUnit, unitSymbol, conversionFactor=1000000, hedId=HED_0011609}</nowiki>
+** volt <nowiki>{SIUnit, conversionFactor=1000000, hedId=HED_0011610}</nowiki>
+* energyUnits <nowiki>{defaultUnits=J, hedId=HED_0011520} [Units of energy, for example the energy of a stimulation pulse or metabolic energy.]</nowiki>
+** joule <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011652}</nowiki>
+** J <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011653}</nowiki>
+** calorie <nowiki>{SIUnit, conversionFactor=4.184, hedId=HED_0011654} [Thermochemical calorie. Use the kilo modifier for dietary kilocalories.]</nowiki>
+* forceUnits <nowiki>{defaultUnits=N, hedId=HED_0011521} [Units of force, for example grip force or the reading of a force plate.]</nowiki>
+** newton <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011655}</nowiki>
+** N <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011656}</nowiki>
+* frequencyUnits <nowiki>{defaultUnits=Hz, hedId=HED_0011505} [Units of frequency, for example sampling rates, flicker rates, and tone frequencies.]</nowiki>
 ** hertz <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011611}</nowiki>
 ** Hz <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011612}</nowiki>
-* intensityUnits <nowiki>{defaultUnits=dB, hedId=HED_0011506}</nowiki>
+* intensityUnits <nowiki>{defaultUnits=dB, hedId=HED_0011506} [Units of intensity expressed as a ratio to a reference level, for example sound pressure level in dB, together with candela for luminous intensity.]</nowiki>
 ** dB <nowiki>{unitSymbol, conversionFactor=1.0, hedId=HED_0011613} [Intensity expressed as ratio to a threshold. May be used for sound intensity.]</nowiki>
 ** candela <nowiki>{SIUnit, hedId=HED_0011614} [Units used to express light intensity.]</nowiki>
 ** cd <nowiki>{SIUnit, unitSymbol, hedId=HED_0011615} [Units used to express light intensity.]</nowiki>
-* jerkUnits <nowiki>{defaultUnits=m-per-s^3, hedId=HED_0011507}</nowiki>
-** m-per-s^3 <nowiki>{unitSymbol, conversionFactor=1.0, allowedCharacter=caret, hedId=HED_0011616}</nowiki>
-* magneticFieldUnits <nowiki>{defaultUnits=T, hedId=HED_0011508}</nowiki>
-** tesla <nowiki>{SIUnit, conversionFactor=10e-15, hedId=HED_0011617}</nowiki>
-** T <nowiki>{SIUnit, unitSymbol, conversionFactor=10e-15, hedId=HED_0011618}</nowiki>
-* memorySizeUnits <nowiki>{defaultUnits=B, hedId=HED_0011509}</nowiki>
+* jerkUnits <nowiki>{defaultUnits=m-per-s^3, hedId=HED_0011507} [Units of jerk, the rate of change of acceleration, for example in measures of movement smoothness.]</nowiki>
+** m-per-s^3 <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, allowedCharacter=caret, hedId=HED_0011616}</nowiki>
+* magneticFieldUnits <nowiki>{defaultUnits=T, hedId=HED_0011508} [Units of magnetic flux density, for example MEG signal amplitudes and MRI field strength.]</nowiki>
+** tesla <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011617}</nowiki>
+** T <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011618}</nowiki>
+* memorySizeUnits <nowiki>{defaultUnits=B, hedId=HED_0011509} [Units of digital storage size, for example the size of a data file. Byte is treated as an SI unit for prefix purposes although it is not part of the SI.]</nowiki>
 ** byte <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011619}</nowiki>
 ** B <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011620}</nowiki>
-* physicalLengthUnits <nowiki>{defaultUnits=m, hedId=HED_0011510}</nowiki>
+* physicalLengthUnits <nowiki>{defaultUnits=m, hedId=HED_0011510} [Units of length, for example distances, positions, and sizes of objects or stimuli.]</nowiki>
 ** foot <nowiki>{conversionFactor=0.3048, hedId=HED_0011621}</nowiki>
 ** inch <nowiki>{conversionFactor=0.0254, hedId=HED_0011622}</nowiki>
 ** meter <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011623}</nowiki>
 ** metre <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011624}</nowiki>
 ** m <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011625}</nowiki>
 ** mile <nowiki>{conversionFactor=1609.34, hedId=HED_0011626}</nowiki>
-* speedUnits <nowiki>{defaultUnits=m-per-s, hedId=HED_0011511}</nowiki>
+* powerUnits <nowiki>{defaultUnits=mW, hedId=HED_0011522} [Units of power, for example the output of an optogenetic light source or ultrasound transducer.]</nowiki>
+** watt <nowiki>{SIUnit, conversionFactor=1000, hedId=HED_0011657}</nowiki>
+** W <nowiki>{SIUnit, unitSymbol, conversionFactor=1000, hedId=HED_0011658}</nowiki>
+* pressureUnits <nowiki>{defaultUnits=Pa, hedId=HED_0011523} [Units of pressure, for example blood pressure or the pressure of a tactile or pneumatic stimulus.]</nowiki>
+** pascal <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011659}</nowiki>
+** Pa <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011660}</nowiki>
+** mmHg <nowiki>{unitSymbol, conversionFactor=133.322, hedId=HED_0011661} [Millimeters of mercury, the conventional unit for blood pressure and intracranial pressure.]</nowiki>
+* resistanceUnits <nowiki>{defaultUnits=kOhm, hedId=HED_0011524} [Units of electrical resistance or impedance, for example electrode impedance.]</nowiki>
+** ohm <nowiki>{SIUnit, conversionFactor=0.001, hedId=HED_0011662}</nowiki>
+** Ohm <nowiki>{SIUnit, unitSymbol, conversionFactor=0.001, hedId=HED_0011663} [ASCII spelling of the ohm symbol.]</nowiki>
+* speedUnits <nowiki>{defaultUnits=m-per-s, hedId=HED_0011511} [Units of speed, for example the speed of a moving stimulus or of a participant.]</nowiki>
 ** m-per-s <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011627}</nowiki>
 ** mph <nowiki>{unitSymbol, conversionFactor=0.44704, hedId=HED_0011628}</nowiki>
 ** kph <nowiki>{unitSymbol, conversionFactor=0.277778, hedId=HED_0011629}</nowiki>
-* temperatureUnits <nowiki>{defaultUnits=degree-Celsius, hedId=HED_0011512}</nowiki>
+* temperatureUnits <nowiki>{defaultUnits=degree-Celsius, hedId=HED_0011512} [Units of temperature, for example ambient or skin temperature.]</nowiki>
 ** degree-Celsius <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011630}</nowiki>
 ** degree Celsius <nowiki>{deprecatedFrom=8.2.0, SIUnit, conversionFactor=1.0, hedId=HED_0011631} [Units are not allowed to have spaces. Use degree-Celsius or oC.]</nowiki>
 ** oC <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011632}</nowiki>
-* timeUnits <nowiki>{defaultUnits=s, hedId=HED_0011513}</nowiki>
+* timeUnits <nowiki>{defaultUnits=s, hedId=HED_0011513} [Units of time, for example durations, delays, and intervals between events.]</nowiki>
 ** second <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011633}</nowiki>
 ** s <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011634}</nowiki>
 ** day <nowiki>{conversionFactor=86400, hedId=HED_0011635}</nowiki>
+** week <nowiki>{conversionFactor=604800, hedId=HED_0011664}</nowiki>
 ** month <nowiki>{hedId=HED_0011645}</nowiki>
 ** minute <nowiki>{conversionFactor=60, hedId=HED_0011636}</nowiki>
 ** hour <nowiki>{conversionFactor=3600, hedId=HED_0011637} [Should be in 24-hour format.]</nowiki>
 ** year <nowiki>{hedId=HED_0011638} [Years do not have a constant conversion factor to seconds.]</nowiki>
-* volumeUnits <nowiki>{defaultUnits=m^3, hedId=HED_0011514}</nowiki>
+* volumeUnits <nowiki>{defaultUnits=m^3, hedId=HED_0011514} [Units of volume, for example the amount of liquid reward delivered or the volume of an infusion.]</nowiki>
 ** m^3 <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, allowedCharacter=caret, hedId=HED_0011639}</nowiki>
-* weightUnits <nowiki>{defaultUnits=g, hedId=HED_0011515}</nowiki>
+** liter <nowiki>{SIUnit, conversionFactor=0.001, hedId=HED_0011665}</nowiki>
+** litre <nowiki>{SIUnit, conversionFactor=0.001, hedId=HED_0011666}</nowiki>
+** L <nowiki>{SIUnit, unitSymbol, conversionFactor=0.001, hedId=HED_0011667}</nowiki>
+* weightUnits <nowiki>{defaultUnits=g, hedId=HED_0011515} [Units of mass, for example body weight or the mass of a delivered substance.]</nowiki>
 ** g <nowiki>{SIUnit, unitSymbol, conversionFactor=1.0, hedId=HED_0011640}</nowiki>
 ** gram <nowiki>{SIUnit, conversionFactor=1.0, hedId=HED_0011641}</nowiki>
 ** pound <nowiki>{conversionFactor=453.592, hedId=HED_0011642}</nowiki>
 ** lb <nowiki>{conversionFactor=453.592, hedId=HED_0011643}</nowiki>
 
 '''Unit modifiers'''
-* deca <nowiki>{SIUnitModifier, conversionFactor=10.0, hedId=HED_0011400} [SI unit multiple representing 10e1.]</nowiki>
-* da <nowiki>{SIUnitSymbolModifier, conversionFactor=10.0, hedId=HED_0011401} [SI unit multiple representing 10e1.]</nowiki>
-* hecto <nowiki>{SIUnitModifier, conversionFactor=100.0, hedId=HED_0011402} [SI unit multiple representing 10e2.]</nowiki>
-* h <nowiki>{SIUnitSymbolModifier, conversionFactor=100.0, hedId=HED_0011403} [SI unit multiple representing 10e2.]</nowiki>
-* kilo <nowiki>{SIUnitModifier, conversionFactor=1000.0, hedId=HED_0011404} [SI unit multiple representing 10e3.]</nowiki>
-* k <nowiki>{SIUnitSymbolModifier, conversionFactor=1000.0, hedId=HED_0011405} [SI unit multiple representing 10e3.]</nowiki>
-* mega <nowiki>{SIUnitModifier, conversionFactor=10e6, hedId=HED_0011406} [SI unit multiple representing 10e6.]</nowiki>
-* M <nowiki>{SIUnitSymbolModifier, conversionFactor=10e6, hedId=HED_0011407} [SI unit multiple representing 10e6.]</nowiki>
-* giga <nowiki>{SIUnitModifier, conversionFactor=10e9, hedId=HED_0011408} [SI unit multiple representing 10e9.]</nowiki>
-* G <nowiki>{SIUnitSymbolModifier, conversionFactor=10e9, hedId=HED_0011409} [SI unit multiple representing 10e9.]</nowiki>
-* tera <nowiki>{SIUnitModifier, conversionFactor=10e12, hedId=HED_0011410} [SI unit multiple representing 10e12.]</nowiki>
-* T <nowiki>{SIUnitSymbolModifier, conversionFactor=10e12, hedId=HED_0011411} [SI unit multiple representing 10e12.]</nowiki>
-* peta <nowiki>{SIUnitModifier, conversionFactor=10e15, hedId=HED_0011412} [SI unit multiple representing 10e15.]</nowiki>
-* P <nowiki>{SIUnitSymbolModifier, conversionFactor=10e15, hedId=HED_0011413} [SI unit multiple representing 10e15.]</nowiki>
-* exa <nowiki>{SIUnitModifier, conversionFactor=10e18, hedId=HED_0011414} [SI unit multiple representing 10e18.]</nowiki>
-* E <nowiki>{SIUnitSymbolModifier, conversionFactor=10e18, hedId=HED_0011415} [SI unit multiple representing 10e18.]</nowiki>
-* zetta <nowiki>{SIUnitModifier, conversionFactor=10e21, hedId=HED_0011416} [SI unit multiple representing 10e21.]</nowiki>
-* Z <nowiki>{SIUnitSymbolModifier, conversionFactor=10e21, hedId=HED_0011417} [SI unit multiple representing 10e21.]</nowiki>
-* yotta <nowiki>{SIUnitModifier, conversionFactor=10e24, hedId=HED_0011418} [SI unit multiple representing 10e24.]</nowiki>
-* Y <nowiki>{SIUnitSymbolModifier, conversionFactor=10e24, hedId=HED_0011419} [SI unit multiple representing 10e24.]</nowiki>
-* deci <nowiki>{SIUnitModifier, conversionFactor=0.1, hedId=HED_0011420} [SI unit submultiple representing 10e-1.]</nowiki>
-* d <nowiki>{SIUnitSymbolModifier, conversionFactor=0.1, hedId=HED_0011421} [SI unit submultiple representing 10e-1.]</nowiki>
-* centi <nowiki>{SIUnitModifier, conversionFactor=0.01, hedId=HED_0011422} [SI unit submultiple representing 10e-2.]</nowiki>
-* c <nowiki>{SIUnitSymbolModifier, conversionFactor=0.01, hedId=HED_0011423} [SI unit submultiple representing 10e-2.]</nowiki>
-* milli <nowiki>{SIUnitModifier, conversionFactor=0.001, hedId=HED_0011424} [SI unit submultiple representing 10e-3.]</nowiki>
-* m <nowiki>{SIUnitSymbolModifier, conversionFactor=0.001, hedId=HED_0011425} [SI unit submultiple representing 10e-3.]</nowiki>
-* micro <nowiki>{SIUnitModifier, conversionFactor=10e-6, hedId=HED_0011426} [SI unit submultiple representing 10e-6.]</nowiki>
-* u <nowiki>{SIUnitSymbolModifier, conversionFactor=10e-6, hedId=HED_0011427} [SI unit submultiple representing 10e-6.]</nowiki>
-* nano <nowiki>{SIUnitModifier, conversionFactor=10e-9, hedId=HED_0011428} [SI unit submultiple representing 10e-9.]</nowiki>
-* n <nowiki>{SIUnitSymbolModifier, conversionFactor=10e-9, hedId=HED_0011429} [SI unit submultiple representing 10e-9.]</nowiki>
-* pico <nowiki>{SIUnitModifier, conversionFactor=10e-12, hedId=HED_0011430} [SI unit submultiple representing 10e-12.]</nowiki>
-* p <nowiki>{SIUnitSymbolModifier, conversionFactor=10e-12, hedId=HED_0011431} [SI unit submultiple representing 10e-12.]</nowiki>
-* femto <nowiki>{SIUnitModifier, conversionFactor=10e-15, hedId=HED_0011432} [SI unit submultiple representing 10e-15.]</nowiki>
-* f <nowiki>{SIUnitSymbolModifier, conversionFactor=10e-15, hedId=HED_0011433} [SI unit submultiple representing 10e-15.]</nowiki>
-* atto <nowiki>{SIUnitModifier, conversionFactor=10e-18, hedId=HED_0011434} [SI unit submultiple representing 10e-18.]</nowiki>
-* a <nowiki>{SIUnitSymbolModifier, conversionFactor=10e-18, hedId=HED_0011435} [SI unit submultiple representing 10e-18.]</nowiki>
-* zepto <nowiki>{SIUnitModifier, conversionFactor=10e-21, hedId=HED_0011436} [SI unit submultiple representing 10e-21.]</nowiki>
-* z <nowiki>{SIUnitSymbolModifier, conversionFactor=10e-21, hedId=HED_0011437} [SI unit submultiple representing 10e-21.]</nowiki>
-* yocto <nowiki>{SIUnitModifier, conversionFactor=10e-24, hedId=HED_0011438} [SI unit submultiple representing 10e-24.]</nowiki>
-* y <nowiki>{SIUnitSymbolModifier, conversionFactor=10e-24, hedId=HED_0011439} [SI unit submultiple representing 10e-24.]</nowiki>
+* deca <nowiki>{SIUnitModifier, conversionFactor=10.0, hedId=HED_0011400} [SI unit multiple representing 10^1.]</nowiki>
+* da <nowiki>{SIUnitSymbolModifier, conversionFactor=10.0, hedId=HED_0011401} [SI unit multiple representing 10^1.]</nowiki>
+* hecto <nowiki>{SIUnitModifier, conversionFactor=100.0, hedId=HED_0011402} [SI unit multiple representing 10^2.]</nowiki>
+* h <nowiki>{SIUnitSymbolModifier, conversionFactor=100.0, hedId=HED_0011403} [SI unit multiple representing 10^2.]</nowiki>
+* kilo <nowiki>{SIUnitModifier, conversionFactor=1000.0, hedId=HED_0011404} [SI unit multiple representing 10^3.]</nowiki>
+* k <nowiki>{SIUnitSymbolModifier, conversionFactor=1000.0, hedId=HED_0011405} [SI unit multiple representing 10^3.]</nowiki>
+* mega <nowiki>{SIUnitModifier, conversionFactor=1e6, hedId=HED_0011406} [SI unit multiple representing 10^6.]</nowiki>
+* M <nowiki>{SIUnitSymbolModifier, conversionFactor=1e6, hedId=HED_0011407} [SI unit multiple representing 10^6.]</nowiki>
+* giga <nowiki>{SIUnitModifier, conversionFactor=1e9, hedId=HED_0011408} [SI unit multiple representing 10^9.]</nowiki>
+* G <nowiki>{SIUnitSymbolModifier, conversionFactor=1e9, hedId=HED_0011409} [SI unit multiple representing 10^9.]</nowiki>
+* tera <nowiki>{SIUnitModifier, conversionFactor=1e12, hedId=HED_0011410} [SI unit multiple representing 10^12.]</nowiki>
+* T <nowiki>{SIUnitSymbolModifier, conversionFactor=1e12, hedId=HED_0011411} [SI unit multiple representing 10^12.]</nowiki>
+* peta <nowiki>{SIUnitModifier, conversionFactor=1e15, hedId=HED_0011412} [SI unit multiple representing 10^15.]</nowiki>
+* P <nowiki>{SIUnitSymbolModifier, conversionFactor=1e15, hedId=HED_0011413} [SI unit multiple representing 10^15.]</nowiki>
+* exa <nowiki>{SIUnitModifier, conversionFactor=1e18, hedId=HED_0011414} [SI unit multiple representing 10^18.]</nowiki>
+* E <nowiki>{SIUnitSymbolModifier, conversionFactor=1e18, hedId=HED_0011415} [SI unit multiple representing 10^18.]</nowiki>
+* zetta <nowiki>{SIUnitModifier, conversionFactor=1e21, hedId=HED_0011416} [SI unit multiple representing 10^21.]</nowiki>
+* Z <nowiki>{SIUnitSymbolModifier, conversionFactor=1e21, hedId=HED_0011417} [SI unit multiple representing 10^21.]</nowiki>
+* yotta <nowiki>{SIUnitModifier, conversionFactor=1e24, hedId=HED_0011418} [SI unit multiple representing 10^24.]</nowiki>
+* Y <nowiki>{SIUnitSymbolModifier, conversionFactor=1e24, hedId=HED_0011419} [SI unit multiple representing 10^24.]</nowiki>
+* deci <nowiki>{SIUnitModifier, conversionFactor=0.1, hedId=HED_0011420} [SI unit submultiple representing 10^-1.]</nowiki>
+* d <nowiki>{SIUnitSymbolModifier, conversionFactor=0.1, hedId=HED_0011421} [SI unit submultiple representing 10^-1.]</nowiki>
+* centi <nowiki>{SIUnitModifier, conversionFactor=0.01, hedId=HED_0011422} [SI unit submultiple representing 10^-2.]</nowiki>
+* c <nowiki>{SIUnitSymbolModifier, conversionFactor=0.01, hedId=HED_0011423} [SI unit submultiple representing 10^-2.]</nowiki>
+* milli <nowiki>{SIUnitModifier, conversionFactor=0.001, hedId=HED_0011424} [SI unit submultiple representing 10^-3.]</nowiki>
+* m <nowiki>{SIUnitSymbolModifier, conversionFactor=0.001, hedId=HED_0011425} [SI unit submultiple representing 10^-3.]</nowiki>
+* micro <nowiki>{SIUnitModifier, conversionFactor=1e-6, hedId=HED_0011426} [SI unit submultiple representing 10^-6.]</nowiki>
+* u <nowiki>{SIUnitSymbolModifier, conversionFactor=1e-6, hedId=HED_0011427} [SI unit submultiple representing 10^-6.]</nowiki>
+* nano <nowiki>{SIUnitModifier, conversionFactor=1e-9, hedId=HED_0011428} [SI unit submultiple representing 10^-9.]</nowiki>
+* n <nowiki>{SIUnitSymbolModifier, conversionFactor=1e-9, hedId=HED_0011429} [SI unit submultiple representing 10^-9.]</nowiki>
+* pico <nowiki>{SIUnitModifier, conversionFactor=1e-12, hedId=HED_0011430} [SI unit submultiple representing 10^-12.]</nowiki>
+* p <nowiki>{SIUnitSymbolModifier, conversionFactor=1e-12, hedId=HED_0011431} [SI unit submultiple representing 10^-12.]</nowiki>
+* femto <nowiki>{SIUnitModifier, conversionFactor=1e-15, hedId=HED_0011432} [SI unit submultiple representing 10^-15.]</nowiki>
+* f <nowiki>{SIUnitSymbolModifier, conversionFactor=1e-15, hedId=HED_0011433} [SI unit submultiple representing 10^-15.]</nowiki>
+* atto <nowiki>{SIUnitModifier, conversionFactor=1e-18, hedId=HED_0011434} [SI unit submultiple representing 10^-18.]</nowiki>
+* a <nowiki>{SIUnitSymbolModifier, conversionFactor=1e-18, hedId=HED_0011435} [SI unit submultiple representing 10^-18.]</nowiki>
+* zepto <nowiki>{SIUnitModifier, conversionFactor=1e-21, hedId=HED_0011436} [SI unit submultiple representing 10^-21.]</nowiki>
+* z <nowiki>{SIUnitSymbolModifier, conversionFactor=1e-21, hedId=HED_0011437} [SI unit submultiple representing 10^-21.]</nowiki>
+* yocto <nowiki>{SIUnitModifier, conversionFactor=1e-24, hedId=HED_0011438} [SI unit submultiple representing 10^-24.]</nowiki>
+* y <nowiki>{SIUnitSymbolModifier, conversionFactor=1e-24, hedId=HED_0011439} [SI unit submultiple representing 10^-24.]</nowiki>
 
 '''Value classes'''
-* dateTimeClass <nowiki>{allowedCharacter=digits, allowedCharacter=T, allowedCharacter=hyphen, allowedCharacter=colon, hedId=HED_0011301} [Date-times should conform to ISO8601 date-time format YYYY-MM-DDThh:mm:ss.000000Z (year, month, day, hour (24h), minute, second, optional fractional seconds, and optional UTC time indicator. Any variation on the full form is allowed.]</nowiki>
-* nameClass <nowiki>{allowedCharacter=letters, allowedCharacter=digits, allowedCharacter=underscore, allowedCharacter=hyphen, hedId=HED_0011302} [Value class designating values that have the characteristics of node names. The allowed characters are alphanumeric, hyphen, and underscore.]</nowiki>
+* dateTimeClass <nowiki>{allowedCharacter=digits, allowedCharacter=T, allowedCharacter=hyphen, allowedCharacter=colon, allowedCharacter=period, allowedCharacter=Z, allowedCharacter=plus, hedId=HED_0011301} [Date-times conform to the BIDS Datetime format, RFC 3339 with an optional offset: YYYY-MM-DDThh:mm:ss (year, month, day, hour (24h), minute, second), an optional fraction of one to six digits, and an optional Z for UTC or a +hh:mm or -hh:mm offset.]</nowiki>
+* nameClass <nowiki>{allowedCharacter=letters, allowedCharacter=digits, allowedCharacter=underscore, allowedCharacter=hyphen, allowedCharacter=nonascii, hedId=HED_0011302} [Value class designating values that have the characteristics of node names. The allowed characters are alphanumeric, hyphen, underscore, and non-ASCII characters.]</nowiki>
 * numericClass <nowiki>{allowedCharacter=digits, allowedCharacter=E, allowedCharacter=e, allowedCharacter=plus, allowedCharacter=hyphen, allowedCharacter=period, hedId=HED_0011303} [Value must be a valid numerical value.]</nowiki>
 * posixPath <nowiki>{allowedCharacter=digits, allowedCharacter=letters, allowedCharacter=slash, allowedCharacter=colon, hedId=HED_0011304} [Posix path specification.]</nowiki>
-* textClass <nowiki>{allowedCharacter=text, hedId=HED_0011305} [Values that have the characteristics of text such as in descriptions. The text characters include printable characters (32 <= ASCII< 127) excluding comma, square bracket and curly braces as well as non ASCII (ASCII codes > 127).]</nowiki>
+* textClass <nowiki>{allowedCharacter=value-text, hedId=HED_0011305} [Values that have the characteristics of text. The allowed characters are the printable characters (32 <= ASCII < 127) and non-ASCII characters, excluding comma, square brackets, curly braces, parentheses, number sign, and tilde, which are structural in HED strings.]</nowiki>
 
 '''Schema attributes'''
 * annotation <nowiki>{elementDomain, stringRange, hedId=HED_0010504, annotationProperty} [A annotation link to an item in another ontology or item.]</nowiki>
@@ -1394,7 +1436,7 @@ This schema is designed to be lazy partnered with prerelease 8.5.0.
 * tagGroup <nowiki>{tagDomain, boolRange, hedId=HED_0010314} [This tag can only appear inside a tag group.]</nowiki>
 * topLevelTagGroup <nowiki>{tagDomain, boolRange, hedId=HED_0010315} [This tag (or its descendants) can only appear in a top-level tag group. There are additional tag-specific restrictions on what other tags can appear in the group with this tag.]</nowiki>
 * unique <nowiki>{tagDomain, boolRange, hedId=HED_0010316} [Only one of this tag or its descendants can be used in the event-level HED string.]</nowiki>
-* unitPrefix <nowiki>{unitDomain, boolRange, hedId=HED_0010317} [This unit is a prefix unit (e.g., dollar sign in the currency units).]</nowiki>
+* unitPrefix <nowiki>{deprecatedFrom=8.4.0, unitDomain, boolRange, hedId=HED_0010317} [This unit is a prefix unit (e.g., dollar sign in the currency units). Prefix units are no longer supported.]</nowiki>
 * unitSymbol <nowiki>{unitDomain, boolRange, hedId=HED_0010318} [This tag is an abbreviation or symbol representing a type of unit. Unit symbols represent both the singular and the plural and thus cannot be pluralized.]</nowiki>
 
 '''Properties'''
@@ -1418,6 +1460,7 @@ A final section.
 
 '''Sources'''
 * <nowiki>{inLibrary=testlocal} source=FoodDB,link=https://fooddb.example.org,description=Botanical and nutritional database for fruits and vegetables.</nowiki>
+* <nowiki>source=Original,link=https://www.hedtags.org,description=The definition was written by the schema authors and has no external source.</nowiki>
 * <nowiki>source=Wikipedia,link=https://en.wikipedia.org,description=General definitions of concepts.</nowiki>
 
 '''Prefixes'''
@@ -1454,6 +1497,8 @@ A final section.
 * <nowiki>{inLibrary=testlocal} prefix=foodonto:,id=has_botanical_name,iri=http://purl.obolibrary.org/obo/FOODON_00001234,description=The botanical or scientific name of a food item.</nowiki>
 * <nowiki>prefix=obogo:,id=has_dbxref,iri=http://www.geneontology.org/formats/oboInOwl#hasDbXref,description=Property indicating that an ontology term has a cross-reference to a database.</nowiki>
 * <nowiki>prefix=rdfs:,id=comment,iri=http://www.w3.org/2000/01/rdf-schema#comment,description=Standard way to provide a human-readable description.</nowiki>
+* <nowiki>prefix=skos:,id=closeMatch,iri=http://www.w3.org/2004/02/skos/core#closeMatch,description=The element denotes a concept close enough to the external term given as the value to be used interchangeably in most applications.</nowiki>
+* <nowiki>prefix=skos:,id=exactMatch,iri=http://www.w3.org/2004/02/skos/core#exactMatch,description=The element denotes the same concept as the external term given as the value.</nowiki>
 * <nowiki>prefix=terms:,id=license,iri=http://purl.org/dc/terms/license,description=A legal document giving official permission to do something with the resource.</nowiki>
 
 !# end hed

@@ -4,20 +4,31 @@ HED_0011601	radian	TestlocalUnit	SIUnit, conversionFactor=1.0		angleUnits
 HED_0011602	rad	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		angleUnits
 HED_0011603	degree	TestlocalUnit	conversionFactor=0.0174533		angleUnits
 HED_0011604	m^2	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0, allowedCharacter=caret		areaUnits
+HED_0011646	coulomb	TestlocalUnit	SIUnit, conversionFactor=1.0		chargeUnits
+HED_0011647	C	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		chargeUnits
+HED_0011648	molar	TestlocalUnit	SIUnit, conversionFactor=1.0	One mole per liter.	concentrationUnits
+HED_0011649	mol-per-L	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		concentrationUnits
 HED_0011605	dollar	TestlocalUnit	conversionFactor=1.0		currencyUnits
-HED_0011606	$	TestlocalUnit	unitPrefix, unitSymbol, conversionFactor=1.0, allowedCharacter=dollar		currencyUnits
+HED_0011606	$	TestlocalUnit	deprecatedFrom=8.4.0, unitPrefix, unitSymbol, conversionFactor=1.0, allowedCharacter=dollar	Prefix units are no longer supported. Use dollar.	currencyUnits
 HED_0011607	euro	TestlocalUnit		The official currency of a large subset of member countries of the European Union.	currencyUnits
 HED_0011608	point	TestlocalUnit		An arbitrary unit of value, usually an integer indicating reward or penalty.	currencyUnits
-HED_0011609	V	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=0.000001		electricPotentialUnits
-HED_0011610	volt	TestlocalUnit	SIUnit, conversionFactor=0.000001		electricPotentialUnits
+HED_0011650	ampere	TestlocalUnit	SIUnit, conversionFactor=1000		currentUnits
+HED_0011651	A	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1000		currentUnits
+HED_0011609	V	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1000000		electricPotentialUnits
+HED_0011610	volt	TestlocalUnit	SIUnit, conversionFactor=1000000		electricPotentialUnits
+HED_0011652	joule	TestlocalUnit	SIUnit, conversionFactor=1.0		energyUnits
+HED_0011653	J	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		energyUnits
+HED_0011654	calorie	TestlocalUnit	SIUnit, conversionFactor=4.184	Thermochemical calorie. Use the kilo modifier for dietary kilocalories.	energyUnits
+HED_0011655	newton	TestlocalUnit	SIUnit, conversionFactor=1.0		forceUnits
+HED_0011656	N	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		forceUnits
 HED_0011611	hertz	TestlocalUnit	SIUnit, conversionFactor=1.0		frequencyUnits
 HED_0011612	Hz	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		frequencyUnits
 HED_0011613	dB	TestlocalUnit	unitSymbol, conversionFactor=1.0	Intensity expressed as ratio to a threshold. May be used for sound intensity.	intensityUnits
 HED_0011614	candela	TestlocalUnit	SIUnit	Units used to express light intensity.	intensityUnits
 HED_0011615	cd	TestlocalUnit	SIUnit, unitSymbol	Units used to express light intensity.	intensityUnits
-HED_0011616	m-per-s^3	TestlocalUnit	unitSymbol, conversionFactor=1.0, allowedCharacter=caret		jerkUnits
-HED_0011617	tesla	TestlocalUnit	SIUnit, conversionFactor=10e-15		magneticFieldUnits
-HED_0011618	T	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=10e-15		magneticFieldUnits
+HED_0011616	m-per-s^3	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0, allowedCharacter=caret		jerkUnits
+HED_0011617	tesla	TestlocalUnit	SIUnit, conversionFactor=1.0		magneticFieldUnits
+HED_0011618	T	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		magneticFieldUnits
 HED_0011619	byte	TestlocalUnit	SIUnit, conversionFactor=1.0		memorySizeUnits
 HED_0011620	B	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		memorySizeUnits
 HED_0011621	foot	TestlocalUnit	conversionFactor=0.3048		physicalLengthUnits
@@ -26,6 +37,13 @@ HED_0011623	meter	TestlocalUnit	SIUnit, conversionFactor=1.0		physicalLengthUnit
 HED_0011624	metre	TestlocalUnit	SIUnit, conversionFactor=1.0		physicalLengthUnits
 HED_0011625	m	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		physicalLengthUnits
 HED_0011626	mile	TestlocalUnit	conversionFactor=1609.34		physicalLengthUnits
+HED_0011657	watt	TestlocalUnit	SIUnit, conversionFactor=1000		powerUnits
+HED_0011658	W	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1000		powerUnits
+HED_0011659	pascal	TestlocalUnit	SIUnit, conversionFactor=1.0		pressureUnits
+HED_0011660	Pa	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		pressureUnits
+HED_0011661	mmHg	TestlocalUnit	unitSymbol, conversionFactor=133.322	Millimeters of mercury, the conventional unit for blood pressure and intracranial pressure.	pressureUnits
+HED_0011662	ohm	TestlocalUnit	SIUnit, conversionFactor=0.001		resistanceUnits
+HED_0011663	Ohm	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=0.001	ASCII spelling of the ohm symbol.	resistanceUnits
 HED_0011627	m-per-s	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		speedUnits
 HED_0011628	mph	TestlocalUnit	unitSymbol, conversionFactor=0.44704		speedUnits
 HED_0011629	kph	TestlocalUnit	unitSymbol, conversionFactor=0.277778		speedUnits
@@ -35,11 +53,15 @@ HED_0011632	oC	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		temperatu
 HED_0011633	second	TestlocalUnit	SIUnit, conversionFactor=1.0		timeUnits
 HED_0011634	s	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		timeUnits
 HED_0011635	day	TestlocalUnit	conversionFactor=86400		timeUnits
+HED_0011664	week	TestlocalUnit	conversionFactor=604800		timeUnits
 HED_0011645	month	TestlocalUnit			timeUnits
 HED_0011636	minute	TestlocalUnit	conversionFactor=60		timeUnits
 HED_0011637	hour	TestlocalUnit	conversionFactor=3600	Should be in 24-hour format.	timeUnits
 HED_0011638	year	TestlocalUnit		Years do not have a constant conversion factor to seconds.	timeUnits
 HED_0011639	m^3	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0, allowedCharacter=caret		volumeUnits
+HED_0011665	liter	TestlocalUnit	SIUnit, conversionFactor=0.001		volumeUnits
+HED_0011666	litre	TestlocalUnit	SIUnit, conversionFactor=0.001		volumeUnits
+HED_0011667	L	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=0.001		volumeUnits
 HED_0011640	g	TestlocalUnit	SIUnit, unitSymbol, conversionFactor=1.0		weightUnits
 HED_0011641	gram	TestlocalUnit	SIUnit, conversionFactor=1.0		weightUnits
 HED_0011642	pound	TestlocalUnit	conversionFactor=453.592		weightUnits
