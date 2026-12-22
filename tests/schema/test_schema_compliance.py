@@ -425,6 +425,19 @@ class TestLibraryPartnerRules(unittest.TestCase):
     HEADER_MERGED = 'HED version="1.0.0" library="testconflict" withStandard="8.4.0"'
     HEADER_UNPARTNERED = 'HED version="1.0.0" library="testconflict"'
     WIKI = "'''"
+    # The 8.4.0 items that the reduced merged schemas hold, without the attributes that those schemas do not define.
+    EVENT_840 = (
+        "'''Event''' <nowiki>[Something that happens at a given time and (typically) place. Elements of this tag "
+        "subtree designate the general category in which an event falls.]</nowiki>"
+    )
+    IN_LIBRARY_840 = (
+        "* inLibrary <nowiki>{elementDomain, stringRange} [The named library schema that this schema element is from. "
+        "This attribute is added by tools when a library schema is merged into its partnered standard schema.]</nowiki>"
+    )
+    SUGGESTED_TAG_840 = (
+        "* suggestedTag <nowiki>{tagDomain, tagRange} [A tag that is often associated with this tag. This attribute is "
+        "used by tagging tools to provide tagging suggestions.]</nowiki>"
+    )
 
     @classmethod
     def setUpClass(cls):
@@ -448,6 +461,16 @@ class TestLibraryPartnerRules(unittest.TestCase):
     @classmethod
     def tag(cls, text):
         return f"{cls.WIKI}{text}{cls.WIKI}"
+
+    @classmethod
+    def standard_path(cls, name, attributes=""):
+        """Return the mediawiki lines of an 8.4.0 tag and its ancestors, with the given attributes on the tag."""
+        tags = schema.load_schema_version("8.4.0").tags
+        lines = []
+        for level, term in enumerate(tags[name].name.split("/")):
+            start = f"{'*' * level} {term}" if level else cls.tag(term)
+            lines.append(f"{start} <nowiki>{attributes if term == name else ''}[{tags[term].description}]</nowiki>")
+        return lines
 
     @staticmethod
     def library_issues(hed_schema):
@@ -482,13 +505,10 @@ class TestLibraryPartnerRules(unittest.TestCase):
 
     def _merged(self, properties):
         tags = [
-            self.tag("Event") + " <nowiki>[Something that happens at a given place and time.]</nowiki>",
+            self.EVENT_840,
             "* Rooted-tag <nowiki>{rooted=Event, inLibrary=testconflict}[A library subtree rooted under Event.]</nowiki>",
         ]
-        attributes = [
-            "* inLibrary <nowiki>{elementDomain, stringRange} [The named library schema that this schema element is "
-            "from.]</nowiki>",
-        ]
+        attributes = [self.IN_LIBRARY_840]
         return self.schema_from(self.HEADER_MERGED, tags, properties, attributes)
 
     def test_merged_library_properties_equal_to_the_partner_are_clean(self):
@@ -514,6 +534,69 @@ class TestLibraryPartnerRules(unittest.TestCase):
             "Property 'extraRange' of library 'testconflict', merged with HED 8.4.0, is not a property", messages[0]
         )
         self.assertIn("Property 'tagRange' of library 'testconflict', merged with HED 8.4.0, is missing", messages[1])
+
+    def _merged_messages(self, tags, attributes=()):
+        """Load a reduced merged schema (it must load) and return its SCHEMA_LIBRARY_INVALID messages."""
+        attributes = [self.IN_LIBRARY_840, *attributes]
+        hed_schema = self.schema_from(self.HEADER_MERGED, tags, self.PROPERTIES_840, attributes)
+        return [i["message"] for i in self.library_issues(hed_schema)]
+
+    def test_merged_library_with_unchanged_standard_items(self):
+        # Most standard items are left out, and so are the definitions of hedId, annotation and suggestedTag, which
+        # Event has in 8.4.0: neither is a changed item.
+        self.assertEqual(self._merged_messages([self.EVENT_840]), [])
+
+    def test_merged_library_with_a_changed_description_loads_and_is_reported(self):
+        hed_schema = self.schema_from(
+            self.HEADER_MERGED,
+            [self.tag("Event") + " <nowiki>[Another description.]</nowiki>"],
+            self.PROPERTIES_840,
+            [self.IN_LIBRARY_840],
+        )
+        self.assertEqual(hed_schema.tags["Event"].description, "Another description.")
+        self.assertEqual(hed_schema.load_issues, [])
+        self.assertEqual(
+            [i["message"] for i in self.library_issues(hed_schema)],
+            [
+                "The standard schema tag 'Event' has a different description in merged library schema "
+                "'testconflict_1.0.0' than in its standard schema partner '8.4.0'."
+            ],
+        )
+
+    def test_merged_library_with_changed_attributes(self):
+        # The file defines suggestedTag, so an Event without its suggestedTag or with another one is changed.
+        for event in (self.EVENT_840, self.EVENT_840.replace("<nowiki>", "<nowiki>{suggestedTag=Event}")):
+            messages = self._merged_messages([event], [self.SUGGESTED_TAG_840])
+            self.assertEqual(len(messages), 1, messages)
+            self.assertIn("The standard schema tag 'Event' has different attributes (suggestedTag)", messages[0])
+        # A schema attribute is an item too; this one lacks its tagRange property.
+        changed = self.SUGGESTED_TAG_840.replace("tagDomain, tagRange", "tagDomain")
+        event = self.EVENT_840.replace("<nowiki>", "<nowiki>{suggestedTag=Task-property}")
+        messages = self._merged_messages([event], [changed])
+        self.assertEqual(len(messages), 1, messages)
+        self.assertIn("schema attribute 'suggestedTag' has different attributes (tagRange)", messages[0])
+
+    def test_merged_library_with_a_tag_the_partner_lacks(self):
+        messages = self._merged_messages([self.EVENT_840, "* Not-in-partner <nowiki>[No inLibrary.]</nowiki>"])
+        self.assertEqual(
+            messages,
+            [
+                "The tag 'Not-in-partner' of merged library schema 'testconflict_1.0.0' has no inLibrary attribute, but "
+                "its standard schema partner '8.4.0' has no such tag."
+            ],
+        )
+
+    def test_merged_library_with_a_standard_tag_under_another_parent(self):
+        partner = schema.load_schema_version("8.4.0")
+        item = f"* Item <nowiki>[{partner.tags['Item'].description}]</nowiki>"
+        messages = self._merged_messages([self.EVENT_840, item])
+        self.assertEqual(len(messages), 1, messages)
+        self.assertIn("The standard schema tag 'Item' has a different parent", messages[0])
+
+    def test_merged_library_with_a_respelled_standard_tag_is_reported_once(self):
+        messages = self._merged_messages([self.EVENT_840.replace("Event'''", "EVENT'''")])
+        self.assertEqual(len(messages), 1, messages)
+        self.assertIn("The standard schema tag 'Event' is written 'EVENT'", messages[0])
 
     def test_reserved_in_a_partnered_library(self):
         hed_schema = self.schema_from(self.HEADER_UNMERGED, [self.tag("NewTag") + " <nowiki>{reserved}</nowiki>"], [])
@@ -550,11 +633,11 @@ class TestLibraryPartnerRules(unittest.TestCase):
     def test_reserved_on_an_own_element_of_a_merged_file(self):
         # In a merged file the library's own elements are those with inLibrary; the partner's keep reserved.
         tags = [
-            self.tag("Event") + " <nowiki>[Something that happens at a given place and time.]</nowiki>",
+            self.EVENT_840,
             "* Rooted-tag <nowiki>{rooted=Event, inLibrary=testconflict, reserved}[A library subtree.]</nowiki>",
-            self.tag("Def") + " <nowiki>{reserved}[A partner tag that is reserved.]</nowiki>",
+            *self.standard_path("Def", "{reserved}"),
         ]
-        attributes = ["* inLibrary <nowiki>{elementDomain, stringRange} [The library of this element.]</nowiki>"]
+        attributes = [self.IN_LIBRARY_840]
         hed_schema = self.schema_from(self.HEADER_MERGED, tags, self.PROPERTIES_840, attributes)
         self.assertEqual(hed_schema.unmerged_libraries, frozenset())
         messages = [i["message"] for i in self.library_issues(hed_schema)]
@@ -585,10 +668,10 @@ class TestLibraryPartnerRules(unittest.TestCase):
 
     def test_own_tag_of_a_merged_file_with_a_reserved_name(self):
         tags = [
-            self.tag("Event") + " <nowiki>[Something that happens at a given place and time.]</nowiki>",
+            self.EVENT_840,
             "* Task <nowiki>{rooted=Event, inLibrary=testconflict}[A library tag with a reserved name.]</nowiki>",
         ]
-        attributes = ["* inLibrary <nowiki>{elementDomain, stringRange} [The library of this element.]</nowiki>"]
+        attributes = [self.IN_LIBRARY_840]
         hed_schema = self.schema_from(self.HEADER_MERGED, tags, self.PROPERTIES_840, attributes)
         messages = [i["message"] for i in self.library_issues(hed_schema)]
         self.assertEqual(len(messages), 1, messages)
@@ -603,11 +686,13 @@ class TestLibraryPartnerRules(unittest.TestCase):
         self.assertIn("under the reserved tag", messages[0])
 
     def test_merged_library_node_under_a_reserved_tag(self):
+        onset = self.standard_path("Onset")
         tags = [
-            self.tag("Onset") + " <nowiki>[A partner tag.]</nowiki>",
-            "* Library-child <nowiki>{inLibrary=testconflict}[A library node under a reserved tag.]</nowiki>",
+            *onset,
+            "*" * len(onset)
+            + " Library-child <nowiki>{inLibrary=testconflict}[A library node under a reserved tag.]</nowiki>",
         ]
-        attributes = ["* inLibrary <nowiki>{elementDomain, stringRange} [The library of this element.]</nowiki>"]
+        attributes = [self.IN_LIBRARY_840]
         hed_schema = self.schema_from(self.HEADER_MERGED, tags, self.PROPERTIES_840, attributes)
         messages = [i["message"] for i in self.library_issues(hed_schema)]
         self.assertEqual(len(messages), 1, messages)

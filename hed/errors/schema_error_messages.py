@@ -48,6 +48,19 @@ def schema_error_library_properties_mismatch(tag, library, with_standard, differ
     )
 
 
+@hed_error(SchemaErrors.SCHEMA_LIBRARY_STANDARD_ITEM_CHANGED, actual_code=SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
+def schema_error_library_standard_item_changed(tag, kind, library_version, with_standard, difference=""):
+    if not difference:
+        return (
+            f"The {kind} '{tag}' of merged library schema '{library_version}' has no inLibrary attribute, but its "
+            f"standard schema partner '{with_standard}' has no such {kind}."
+        )
+    return (
+        f"The standard schema {kind} '{tag}' has {difference} in merged library schema '{library_version}' than in "
+        f"its standard schema partner '{with_standard}'."
+    )
+
+
 @hed_error(SchemaErrors.SCHEMA_LIBRARY_PARTNER_TOO_OLD, actual_code=SchemaErrors.SCHEMA_DUPLICATE_FROM_LIBRARY)
 def schema_error_library_partner_too_old(library, with_standard):
     return (

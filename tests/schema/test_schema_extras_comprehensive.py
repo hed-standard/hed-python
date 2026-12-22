@@ -39,9 +39,9 @@ class TestSchemaExtrasAllFormats(unittest.TestCase):
 
         # Expected totals for testlocal 4.0.0 paired with 8.5.0
         # = library-specific + base-schema entries
-        cls.expected_sources = 2  # 1 library + 1 base
+        cls.expected_sources = 3  # 1 library + 2 base
         cls.expected_prefixes = 14  # 1 library + 13 base
-        cls.expected_externals = 18  # 1 library + 17 base
+        cls.expected_externals = 20  # 1 library + 19 base
         cls.library_name = "testlocal"
         cls.with_standard = "8.5.0"
 

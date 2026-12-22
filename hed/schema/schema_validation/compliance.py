@@ -476,14 +476,16 @@ class SchemaValidator:
               names, descriptions and attributes other than ``inLibrary`` and ``hedId``, which are
               tool bookkeeping. The partner is loaded through the schema cache; when it cannot be loaded the
               comparison is skipped, since compliance never raises.
+            - Every other standard schema item a merged file holds (one without ``inLibrary``) is compared with
+              the partner's item of that name. Items the file leaves out are not reported.
             - An unpartnered library is self-contained and may declare properties.
             - Reserved names are read from reserved_tags.json through ReservedChecker (the nine structural
               tags) plus its list of the ten organizational ones.
         """
         self.summary.start_check(
             "library_partner_rules",
-            "Check a library's Properties section, its use of the reserved attribute, and its tags that "
-            "share a reserved tag's name or sit under a reserved tag.",
+            "Check a library's Properties section, its copy of its standard schema partner, its use of the "
+            "reserved attribute, and its tags that share a reserved tag's name or sit under a reserved tag.",
         )
         issues = []
         library = self.hed_schema.library
@@ -506,6 +508,7 @@ class SchemaValidator:
                 issues += self._check_unmerged_extras_keys(with_standard)
             else:
                 issues += self._compare_properties_with_partner(library, with_standard)
+                issues += self._compare_standard_items_with_partner(with_standard)
                 issues += self._check_library_reserved_attribute(library)
             # A group that mixes merged and unmerged files has rows of both kinds.
             issues += self._check_merged_extras_keys(with_standard)
@@ -768,6 +771,91 @@ class SchemaValidator:
         if own_attributes != their_attributes:
             return "has different attributes"
         return ""
+
+    # The sections whose standard schema items are compared with the partner's, with the kind of item named in the
+    # message. The Properties section has its own comparison.
+    _STANDARD_ITEM_KINDS = {
+        HedSectionKey.Tags: "tag",
+        HedSectionKey.UnitClasses: "unit class",
+        HedSectionKey.Units: "unit",
+        HedSectionKey.UnitModifiers: "unit modifier",
+        HedSectionKey.ValueClasses: "value class",
+        HedSectionKey.Attributes: "schema attribute",
+    }
+
+    def _compare_standard_items_with_partner(self, with_standard):
+        """Return a SCHEMA_LIBRARY_INVALID issue per difference between a merged file's standard items and the partner's.
+
+        A merged partnered library file holds a copy of standard schema items, those without ``inLibrary``. Each must
+        be the partner's item of the same name: the same description, the same attributes and, for a tag, the same
+        parent. An item that the file leaves out is not reported, and neither is an attribute that an item lacks
+        because the file leaves out the definition of that attribute. Names are matched as the section matches them;
+        a name in another case is recorded on loading. When the partner cannot be loaded the comparison is skipped,
+        since compliance never raises.
+        """
+        from hed.schema.hed_schema_io import _load_schema_version  # noqa: PLC0415 (avoids an import cycle)
+
+        try:
+            partner = _load_schema_version(xml_version=with_standard)
+        except HedFileError:
+            return []
+        issues = []
+        for section_key, kind in self._STANDARD_ITEM_KINDS.items():
+            for entry in self.hed_schema[section_key].all_entries:
+                if entry.has_attribute(HedKey.InLibrary):
+                    continue
+                # A tag is looked up by its own name, so that one under another parent is still found.
+                name = self._own_tag_name(entry.name) if section_key == HedSectionKey.Tags else entry.name
+                partner_entry = partner[section_key].get(name)
+                differences = [""] if partner_entry is None else self._standard_item_differences(entry, partner_entry)
+                for difference in differences:
+                    issues += self.error_handler.format_error_with_context(
+                        SchemaErrors.SCHEMA_LIBRARY_STANDARD_ITEM_CHANGED,
+                        name,
+                        kind=kind,
+                        library_version=self.hed_schema.version,
+                        with_standard=with_standard,
+                        difference=difference,
+                    )
+        return issues
+
+    @staticmethod
+    def _own_tag_name(long_name):
+        """Return the last term of a tag's long name, with the term before it for a placeholder (``Label/#``)."""
+        terms = long_name.split("/")
+        return "/".join(terms[-2:]) if terms[-1] == "#" else terms[-1]
+
+    def _standard_item_differences(self, own, theirs):
+        """Say how a merged file's copy of a standard schema item differs from the partner's item, as a list."""
+        differences = []
+        if (own.description or "") != (theirs.description or ""):
+            differences.append("a different description")
+        names = sorted((set(own.attributes) | set(theirs.attributes)) - {HedKey.InLibrary})
+        changed = [
+            name
+            for name in names
+            if not self._same_attribute_value(name, own, theirs)
+            and (name in own.attributes or self._defines_attribute(name))
+        ]
+        if changed:
+            differences.append(f"different attributes ({', '.join(changed)})")
+        if own.section_key == HedSectionKey.Tags:
+            own_parent, their_parent = (entry.name.rpartition("/")[0].rpartition("/")[2] for entry in (own, theirs))
+            if own_parent.casefold() != their_parent.casefold():
+                differences.append("a different parent")
+        return differences
+
+    def _defines_attribute(self, name):
+        """Return True if the schema defines a schema attribute, or a property of schema attributes, of this name."""
+        return name in self.hed_schema[HedSectionKey.Attributes] or name in self.hed_schema[HedSectionKey.Properties]
+
+    @staticmethod
+    def _same_attribute_value(name, own, theirs):
+        """Return True if two items have the same value or values of an attribute, in any order."""
+        values = [entry.attributes.get(name) for entry in (own, theirs)]
+        if all(isinstance(value, str) for value in values):
+            values = [sorted(value.split(",")) for value in values]
+        return values[0] == values[1]
 
     def check_redundant_units(self):
         """Check that no unit is derivable from another unit of the same unit class.
