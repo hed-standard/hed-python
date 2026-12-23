@@ -74,6 +74,14 @@ class TestNotFound(LoadCodesBase):
         # Port 9 on this machine refuses the connection; nothing leaves the machine.
         self.assert_fails(load_schema, "http://127.0.0.1:9/HED8.5.0.xml", message="Cannot read the schema at URL")
 
+    def test_schema_folder_that_is_a_file(self):
+        not_a_folder = self.write("not_a_folder", "text")
+        for version in ("8.99.0", "mouse_1.0.0"):
+            with self.subTest(version=version):
+                self.assert_fails(
+                    load_schema_version, version, xml_folder=not_a_folder, message="Cannot read the schema cache"
+                )
+
     def test_version_not_semantic(self):
         for version in ("8.5", ["8.5"], "score_2.1", "ts:8.5"):
             with self.subTest(version=version):

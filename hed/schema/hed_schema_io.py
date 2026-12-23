@@ -607,19 +607,25 @@ def _resolve_version_path(xml_version, xml_folder=None):
             xml_version,
         )
 
-    hed_file_path = hed_cache.get_hed_version_path(
-        version_to_validate,
-        library_name=library_name,
-        local_hed_directory=xml_folder,
-    )
-
-    if hed_file_path:
-        return hed_file_path
+    try:
+        hed_file_path = hed_cache.get_hed_version_path(
+            version_to_validate,
+            library_name=library_name,
+            local_hed_directory=xml_folder,
+        )
+        if hed_file_path:
+            return hed_file_path
+        known_versions = hed_cache.get_hed_versions(
+            xml_folder, library_name=library_name if library_name else "all", check_prerelease=True
+        )
+    except OSError as e:
+        raise HedFileError(
+            HedExceptions.SCHEMA_LOAD_FAILED,
+            f"Cannot read the schema cache {hed_cache.get_cache_directory(xml_folder)}: {e}",
+            xml_version,
+        ) from e
 
     library_string = f"for library '{library_name}'" if library_name else ""
-    known_versions = hed_cache.get_hed_versions(
-        xml_folder, library_name=library_name if library_name else "all", check_prerelease=True
-    )
     raise HedFileError(
         HedExceptions.SCHEMA_LOAD_FAILED,
         f"HED version {library_string}: '{version_to_validate}' not found. Check {hed_cache.get_cache_directory(xml_folder)} for cache or https://github.com/hed-standard/hed-schemas/tree/main/library_schemas. "
