@@ -352,14 +352,14 @@ class Test(unittest.TestCase):
         schema, issues = issues_of("'''Base-tag''' {relatedTag=Event}[A description]")
         self.assertEqual(schema.tags["Base-tag"].attributes.get("relatedTag"), "Event")
         self.assertEqual(issues, [])
-        # Unmatched or repeated braces on a line are still WIKI_DELIMITERS_INVALID.
+        # Unmatched or repeated braces on a line still make the schema fail to load.
         for node_line in [
             "'''Base-tag''' [A description with { one brace]",
             "'''Base-tag''' {relatedTag=Event}[A description with { braces }]",
         ]:
             with self.subTest(node_line=node_line), self.assertRaises(HedFileError) as context:
                 issues_of(node_line)
-            self.assertEqual(context.exception.code, "WIKI_DELIMITERS_INVALID")
+            self.assertEqual(context.exception.code, "SCHEMA_LOAD_FAILED")
 
     def test_deprecatedFrom(self):
         tag_entry = self.hed_schema.tags["Event/Measurement-event"]

@@ -41,7 +41,7 @@ DF_SUFFIXES = {
 DF_EXTRAS = {PREFIXES_KEY, EXTERNAL_ANNOTATION_KEY, SOURCES_KEY}
 
 # The names under which a reader records an absent extras section in HedSchema.missing_sections, in file order.
-# They are the names the JSON reader uses (json_constants.REQUIRED_SECTION_KEYS).
+# They are the names the JSON reader uses (json_constants.FILE_SECTION_KEYS).
 EXTRAS_SECTION_NAMES = {
     SOURCES_KEY: "sources",
     PREFIXES_KEY: "prefixes",

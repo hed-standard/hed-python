@@ -79,3 +79,19 @@ ATTRIBUTE_PROPERTY_ELEMENTS = {
     HedSectionKey.Attributes: ATTRIBUTE_PROPERTY_ELEMENT,
     HedSectionKey.Properties: ATTRIBUTE_PROPERTY_ELEMENT,
 }
+
+# The top-level elements of a schema file, in the order in which they must appear. An element out of this order is
+# still read and the schema loads; check_compliance reports it.
+SECTION_ORDER = (
+    PROLOGUE_ELEMENT,
+    SCHEMA_ELEMENT,
+    UNIT_CLASS_SECTION_ELEMENT,
+    UNIT_MODIFIER_SECTION_ELEMENT,
+    SCHEMA_VALUE_CLASSES_SECTION_ELEMENT,
+    SCHEMA_ATTRIBUTES_SECTION_ELEMENT,
+    SCHEMA_PROPERTIES_SECTION_ELEMENT,
+    EPILOGUE_ELEMENT,
+    SCHEMA_SOURCE_SECTION_ELEMENT,
+    SCHEMA_PREFIX_SECTION_ELEMENT,
+    SCHEMA_EXTERNAL_SECTION_ELEMENT,
+)

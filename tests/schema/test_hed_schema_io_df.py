@@ -106,6 +106,14 @@ class TestHedSchemaDF(unittest.TestCase):
                 + 'and (unmerged value "True")'
             ],
         }
+        # Every schema has a prologue and an epilogue row, even when they are empty.
+        for name, cls in (("LangPrologue", "HedPrologue"), ("LangEpilogue", "HedEpilogue")):
+            data["hedId"].append("")
+            data["rdfs:label"].append(name)
+            data["Attributes"].append("")
+            data["omn:SubClassOf"].append(cls)
+            data["dc:description"].append("")
+            data["omn:EquivalentTo"].append("")
 
         df = pd.DataFrame(data)
         return df
@@ -167,7 +175,7 @@ class TestHedSchemaDF(unittest.TestCase):
 
         with self.assertRaises(HedFileError) as error:
             _ = from_dataframes(dataframes)
-        self.assertEqual(error.exception.args[0], HedExceptions.SCHEMA_TAG_TSV_BAD_PARENT)
+        self.assertEqual(error.exception.args[0], HedExceptions.SCHEMA_LOAD_FAILED)
 
         dataframes = create_empty_dataframes()
         struct_df = self._create_structure_df()
@@ -182,7 +190,7 @@ class TestHedSchemaDF(unittest.TestCase):
 
         with self.assertRaises(HedFileError) as error:
             _ = from_dataframes(dataframes)
-        self.assertEqual(error.exception.args[0], HedExceptions.SCHEMA_TAG_TSV_BAD_PARENT)
+        self.assertEqual(error.exception.args[0], HedExceptions.SCHEMA_LOAD_FAILED)
 
     def test_empty_tag_dataframe_has_headers(self):
         """Test that when a schema has no tags, the tag DataFrame still has proper column headers."""

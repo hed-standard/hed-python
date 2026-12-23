@@ -41,7 +41,7 @@ def validate_version_string(version_string):
 
 
 header_attribute_validators = {
-    constants.VERSION_ATTRIBUTE: (validate_version_string, HedExceptions.SCHEMA_VERSION_INVALID),
+    constants.VERSION_ATTRIBUTE: (validate_version_string, HedExceptions.SCHEMA_LOAD_FAILED),
     constants.LIBRARY_ATTRIBUTE: (validate_library_name, HedExceptions.SCHEMA_LIBRARY_INVALID),
 }
 
@@ -82,7 +82,7 @@ def validate_attributes(attrib_dict, name):
 
     Raises:
         HedFileError: If any of the following issues are found:
-        - Invalid or missing version
+        - Invalid or missing version (SCHEMA_LOAD_FAILED)
         - Invalid combinations of attributes in header
 
     An attribute the specification does not define is kept, not raised: check_compliance reports it as
@@ -99,8 +99,12 @@ def validate_attributes(attrib_dict, name):
                 # The name still identifies the schema, so it loads.
                 issues.append({"code": error_code, "message": had_error})
             elif had_error:
-                raise HedFileError(error_code, had_error, name)
+                raise HedFileError(error_code, f"The header version is not a semantic version: {had_error}", name)
 
     if constants.VERSION_ATTRIBUTE not in attrib_dict:
-        raise HedFileError(HedExceptions.SCHEMA_VERSION_INVALID, "No version attribute found in header", filename=name)
+        raise HedFileError(
+            HedExceptions.SCHEMA_LOAD_FAILED,
+            "No version attribute found in header: the file is not a HED schema or its header is damaged",
+            filename=name,
+        )
     return issues

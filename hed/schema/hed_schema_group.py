@@ -37,7 +37,7 @@ class HedSchemaGroup(HedSchemaBase):
         super().__init__()
         if len(schema_list) == 0:
             raise HedFileError(
-                HedExceptions.BAD_PARAMETERS, "Empty list passed to HedSchemaGroup constructor.", filename=self.name
+                HedExceptions.SCHEMA_LOAD_FAILED, "Empty list passed to HedSchemaGroup constructor.", filename=self.name
             )
         # Namespace names are case-insensitive (issue #1530).
         schema_prefixes = [hed_schema._namespace.casefold() for hed_schema in schema_list]

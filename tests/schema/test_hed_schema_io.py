@@ -119,14 +119,17 @@ class TestHedSchema(unittest.TestCase):
         self.assertTrue(schema.get_tag_entry("Wßord"))
         self.assertTrue(schema.get_tag_entry("Wssord"))
 
-    def test_load_schema_version_default_resolves_latest(self):
-        """Test that empty version resolves to the highest released standard schema."""
-        schema_default = load_schema_version("")
-        self.assertIsInstance(schema_default, HedSchema)
-        # Should be the highest standard version in the cache
-        versions = hed_cache.get_hed_versions(check_prerelease=False)
-        self.assertIsInstance(versions, list)
-        self.assertEqual(schema_default.version_number, versions[0])
+    def test_load_schema_version_requires_a_version(self):
+        """No schema version is chosen for the caller: a missing or empty version is SCHEMA_LOAD_FAILED."""
+        for version in (None, "", "  ", [], [""], "ts:", ["8.5.0", ""], ["ts:8.5.0", "ts:"], "8.5.0,", '[""]', "[]"):
+            with self.subTest(version=version):
+                with self.assertRaises(HedFileError) as context:
+                    load_schema_version(version)
+                self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
+                self.assertIn("A schema version must be given", context.exception.message)
+        with self.assertRaises(HedFileError) as context:
+            load_schema_version()
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
 
     def test_get_hed_versions_includes_bundled_score(self):
         """Score library is bundled with hedtools and must always be locally available.
@@ -514,8 +517,8 @@ class TestHedSchema(unittest.TestCase):
         # proves a real retry happened instead.
         self.assertGreater(etag_cache[unreachable_url]["timestamp"], first_failure_timestamp)
 
-    def test_load_schema_version_default_no_standard_raises(self):
-        """Test that empty version with only library schemas raises HedFileError."""
+    def test_load_schema_version_empty_with_folder_raises(self):
+        """An empty version is SCHEMA_LOAD_FAILED even when xml_folder holds schemas."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             # Copy only a library schema into the temp directory (no standard schemas)
             src = os.path.join(
@@ -525,8 +528,8 @@ class TestHedSchema(unittest.TestCase):
 
             with self.assertRaises(HedFileError) as context:
                 load_schema_version("", xml_folder=tmp_dir)
-            self.assertEqual(context.exception.args[0], "BAD_PARAMETERS")
-            self.assertIn("No version specified", str(context.exception))
+            self.assertEqual(context.exception.args[0], "SCHEMA_LOAD_FAILED")
+            self.assertIn("A schema version must be given", str(context.exception))
 
     def test_load_and_verify_tags(self):
         # Load 'testconflict' by itself
@@ -681,7 +684,8 @@ class TestBundledSchemasInCache(unittest.TestCase):
         self._fill_as_older_release()
         self.assertIn("8.5.0", hed_cache.get_hed_versions())
         self.assertIn("2.2.0", hed_cache.get_hed_versions(library_name="score"))
-        self.assertEqual(load_schema_version().version_number, hed_cache.get_hed_versions()[0])
+        highest = hed_cache.get_hed_versions()[0]
+        self.assertEqual(load_schema_version(highest).version_number, highest)
 
     def test_custom_folder_keeps_its_own_file(self):
         folder = tempfile.mkdtemp()

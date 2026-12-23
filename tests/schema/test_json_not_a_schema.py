@@ -12,7 +12,7 @@ from hed.schema.schema_io.json2schema import SchemaLoaderJSON
 
 
 class TestJSONNotASchema(unittest.TestCase):
-    """JSON that is not a schema raises INVALID_HED_FORMAT, never a misleading header error."""
+    """JSON that is not a schema raises SCHEMA_LOAD_FAILED with a message that says why, never a header error."""
 
     # Shaped like the hed-schemas repository manifest schema_versions.json.
     MANIFEST = {
@@ -45,7 +45,7 @@ class TestJSONNotASchema(unittest.TestCase):
             with self.subTest(name=name):
                 with self.assertRaises(HedFileError) as context:
                     SchemaLoaderJSON.load(schema_as_string=json.dumps(data), name=name)
-                self.assertEqual(context.exception.code, HedExceptions.INVALID_HED_FORMAT)
+                self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
                 self.assertEqual(context.exception.message, message)
                 self.assertEqual(context.exception.filename, name)
 
@@ -57,14 +57,14 @@ class TestJSONNotASchema(unittest.TestCase):
                     json.dump(data, f)
                 with self.assertRaises(HedFileError) as context:
                     load_schema(path)
-                self.assertEqual(context.exception.code, HedExceptions.INVALID_HED_FORMAT)
+                self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
                 self.assertEqual(context.exception.message, message.replace(name, path, 1))
                 self.assertEqual(context.exception.filename, path)
 
     def test_empty_object_rejected(self):
         with self.assertRaises(HedFileError) as context:
             SchemaLoaderJSON.load(schema_as_string="{}", name="empty.json")
-        self.assertEqual(context.exception.code, HedExceptions.INVALID_HED_FORMAT)
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
         self.assertIn("(top-level keys: none)", context.exception.message)
 
     def test_valid_json_schema_still_loads(self):

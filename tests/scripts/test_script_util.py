@@ -206,7 +206,7 @@ class TestValidateAllSchemaFormats(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             issues = validate_all_schema_formats(os.path.join(self.base_path, self.basename))
         self.assertTrue(issues)
-        self.assertEqual(issues[0], "Error loading schema: No such file or directory")
+        self.assertEqual(issues[0], "Error loading schema: Cannot open the schema file: No such file or directory")
         schema.save_as_mediawiki(os.path.join(self.base_path, self.basename + ".mediawiki"))
         schema.save_as_json(os.path.join(self.base_path, self.basename + ".json"))
 

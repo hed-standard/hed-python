@@ -34,8 +34,9 @@ no_wiki_end_tag = "</nowiki>"
 # The description pair of an extras row: at the start of the row or after a comma.
 _description_pair_pattern = re.compile(r"(?:^|,)\s*description\s*=")
 
+# The prologue and epilogue may be absent, like the Sources, Prefixes and External annotations sections: the schema
+# loads and check_compliance reports SCHEMA_SECTION_MISSING.
 required_sections = [
-    HedWikiSection.Prologue,
     HedWikiSection.Schema,
     HedWikiSection.EndSchema,
     HedWikiSection.UnitsClasses,
@@ -43,11 +44,14 @@ required_sections = [
     HedWikiSection.ValueClasses,
     HedWikiSection.Attributes,
     HedWikiSection.Properties,
-    HedWikiSection.Epilogue,
     HedWikiSection.EndHed,
 ]
 
 required_keys = [wiki_constants.SectionStarts[sec] for sec in required_sections]
+# The sections that are not extras: the required ones and the prologue and epilogue.
+standard_keys = required_keys + [
+    wiki_constants.SectionStarts[sec] for sec in (HedWikiSection.Prologue, HedWikiSection.Epilogue)
+]
 
 # The header attributes that identify a schema and its partner, and unmerged, which says how the file is loaded
 # (with its partner or as a merged file); a malformed one stops the load.
@@ -104,7 +108,7 @@ class SchemaLoaderWiki(SchemaLoader):
                 hed_attributes = self._get_header_attributes_internal(line[len(wiki_constants.HEADER_LINE_STRING) :])
                 return hed_attributes
         msg = f"First line of file should be HED, instead found: {line}"
-        raise HedFileError(HedExceptions.SCHEMA_HEADER_INVALID, msg, filename=self.name)
+        raise HedFileError(HedExceptions.SCHEMA_LOAD_FAILED, msg, filename=self.name)
 
     def _parse_data(self):
         wiki_lines_by_section = self._split_lines_into_sections(self.input_data)
@@ -136,7 +140,7 @@ class SchemaLoaderWiki(SchemaLoader):
         # Validate we didn't miss any required sections.
         for section in required_keys:
             if section not in wiki_lines_by_section:
-                error_code = HedExceptions.SCHEMA_SECTION_MISSING
+                error_code = HedExceptions.SCHEMA_LOAD_FAILED
                 msg = f"Required section separator '{section}' not found in file"
                 raise HedFileError(error_code, msg, filename=self.name)
 
@@ -147,10 +151,16 @@ class SchemaLoaderWiki(SchemaLoader):
             parse_func(lines_for_section)
 
     def _parse_extras(self, wiki_lines_by_section):
-        # Every section is required and may be empty. A file without a Sources, Prefixes or External annotations
-        # section loads, and check_compliance reports SCHEMA_SECTION_MISSING for each one it lacks.
+        # Every section is written and may be empty. A file without a prologue, an epilogue, or a Sources, Prefixes
+        # or External annotations section loads, and check_compliance reports SCHEMA_SECTION_MISSING for each one it
+        # lacks.
+        absent_text = [
+            name
+            for section, name in ((HedWikiSection.Prologue, "prologue"), (HedWikiSection.Epilogue, "epilogue"))
+            if wiki_constants.SectionStarts[section] not in wiki_lines_by_section
+        ]
         present = {WIKI_EXTRA_DICT.get(key.strip("'"), None) for key in wiki_lines_by_section}
-        self._schema.missing_sections = [
+        self._schema.missing_sections = absent_text + [
             name for key, name in df_constants.EXTRAS_SECTION_NAMES.items() if key not in present
         ]
         self._schema.extras = {
@@ -163,7 +173,7 @@ class SchemaLoaderWiki(SchemaLoader):
         extra_keys = [
             key
             for key in wiki_lines_by_section.keys()
-            if key not in required_keys and key != wiki_constants.HEADER_LINE_STRING
+            if key not in standard_keys and key != wiki_constants.HEADER_LINE_STRING
         ]
         for extra_key in extra_keys:
             lines_for_section = wiki_lines_by_section[extra_key]
@@ -171,8 +181,8 @@ class SchemaLoaderWiki(SchemaLoader):
             for line_number, line in lines_for_section:
                 bad_pieces = self.find_unpaired_pieces(line.strip())
                 if bad_pieces:
-                    # WIKI_DELIMITERS_INVALID: a piece before the description pair that is not name=value,
-                    # as a comma inside a non-description value produces.
+                    # A piece before the description pair that is not name=value, as a comma inside a
+                    # non-description value produces: the line cannot be read (SCHEMA_LOAD_FAILED).
                     self._add_fatal_error(
                         line_number,
                         line,
@@ -347,7 +357,7 @@ class SchemaLoaderWiki(SchemaLoader):
                         row_number,
                         row,
                         "Line has too many *'s at front. You cannot skip a level.",
-                        HedExceptions.WIKI_LINE_START_INVALID,
+                        HedExceptions.SCHEMA_LOAD_FAILED,
                     )
                     continue
 
@@ -379,17 +389,20 @@ class SchemaLoaderWiki(SchemaLoader):
             # This is a unit class
             if level == 1:
                 unit_class_entry = self._create_entry(line_number, line, HedSectionKey.UnitClasses)
-                unit_class_entry = self._add_to_dict(line_number, line, unit_class_entry, HedSectionKey.UnitClasses)
+                if unit_class_entry is not None:
+                    unit_class_entry = self._add_to_dict(line_number, line, unit_class_entry, HedSectionKey.UnitClasses)
             # This is a unit class unit
             elif unit_class_entry is None:
                 self._add_fatal_error(
                     line_number,
                     line,
                     "Unit line appears before any unit class.",
-                    HedExceptions.WIKI_LINE_START_INVALID,
+                    HedExceptions.SCHEMA_LOAD_FAILED,
                 )
             else:
                 unit_class_unit_entry = self._create_entry(line_number, line, HedSectionKey.Units)
+                if unit_class_unit_entry is None:
+                    continue
                 self._add_to_dict(line_number, line, unit_class_unit_entry, HedSectionKey.Units)
                 unit_class_entry.add_unit(unit_class_unit_entry)
 
@@ -397,6 +410,9 @@ class SchemaLoaderWiki(SchemaLoader):
         self._schema._initialize_attributes(section_key)
         for line_number, line in lines:
             new_entry = self._create_entry(line_number, line, section_key)
+            if new_entry is None:
+                # The line cannot be read; _create_entry recorded it and the load fails.
+                continue
             self._add_to_dict(line_number, line, new_entry, section_key)
 
     def _read_unit_modifiers(self, lines):
@@ -440,7 +456,7 @@ class SchemaLoaderWiki(SchemaLoader):
             if _names_identifying_attribute(m) or VERSION_ATTRIBUTE not in attributes:
                 # version, library and withStandard identify the schema and its partner: without them it
                 # cannot be loaded.
-                raise HedFileError(code=HedExceptions.SCHEMA_HEADER_INVALID, message=message, filename=self.name)
+                raise HedFileError(code=HedExceptions.SCHEMA_LOAD_FAILED, message=message, filename=self.name)
             # Anything else is ignored and the schema loads; check_compliance reports it.
             self._pending_load_issues.append({"code": HedExceptions.SCHEMA_HEADER_INVALID, "message": message})
         return attributes
@@ -461,7 +477,7 @@ class SchemaLoaderWiki(SchemaLoader):
             if divider_index == -1:
                 msg = f"Found poorly matched key:value pair in header: {pair}"
                 if _names_identifying_attribute(pair):
-                    raise HedFileError(HedExceptions.SCHEMA_HEADER_INVALID, msg, filename=self.name)
+                    raise HedFileError(HedExceptions.SCHEMA_LOAD_FAILED, msg, filename=self.name)
                 # Ignored and the schema loads; check_compliance reports it.
                 self._pending_load_issues.append({"code": HedExceptions.SCHEMA_HEADER_INVALID, "message": msg})
                 continue
@@ -552,7 +568,7 @@ class SchemaLoaderWiki(SchemaLoader):
         attr_string, attribute_end = self._get_line_section(row, starting_index, "{", "}")
         # The attributes come before the description (node-name {attributes}[description]), so a matched pair of
         # curly braces after the [ that starts the description is part of the description, not an attribute block.
-        # Unmatched or repeated braces anywhere on the line are still WIKI_DELIMITERS_INVALID.
+        # Unmatched or repeated braces anywhere on the line still make the line unreadable (SCHEMA_LOAD_FAILED).
         description_start = row.find("[", starting_index)
         if attr_string is not None and description_start != -1 and row.find("{", starting_index) > description_start:
             attr_string = ""
@@ -641,7 +657,7 @@ class SchemaLoaderWiki(SchemaLoader):
             return None, current_section_number
         if current_section_number == HedWikiSection.EndHed:
             msg = f"Found content {line} after end of schema"
-            raise HedFileError(HedExceptions.WIKI_LINE_INVALID, msg, filename)
+            raise HedFileError(HedExceptions.SCHEMA_LOAD_FAILED, msg, filename)
         if not (line.startswith(wiki_constants.ROOT_TAG) or line.startswith(wiki_constants.END_TAG)):
             return None, current_section_number
 
@@ -651,7 +667,7 @@ class SchemaLoaderWiki(SchemaLoader):
             return key_name, wiki_constants.SectionReversed[key_name]
         elif line.startswith(wiki_constants.END_TAG):
             msg = f"Section separator '{line}' is invalid"
-            raise HedFileError(HedExceptions.WIKI_SEPARATOR_INVALID, msg, filename=filename)
+            raise HedFileError(HedExceptions.SCHEMA_LOAD_FAILED, msg, filename=filename)
         else:
             return None, current_section_number
 
@@ -690,7 +706,7 @@ class SchemaLoaderWiki(SchemaLoader):
             if new_section_name:
                 if new_section_name in strings_for_section:
                     msg = f"Found section {new_section_name} twice"
-                    raise HedFileError(HedExceptions.WIKI_SEPARATOR_INVALID, msg, filename=self.name)
+                    raise HedFileError(HedExceptions.SCHEMA_LOAD_FAILED, msg, filename=self.name)
                 if current_section_number < previous_section_number:
                     # The section is still read and the schema loads; check_compliance reports it.
                     msg = f"Found section {new_section_name} out of order in file"
@@ -754,7 +770,7 @@ class SchemaLoaderWiki(SchemaLoader):
             row_number,
             row,
             "Schema term is empty or the line is malformed",
-            error_code=HedExceptions.WIKI_DELIMITERS_INVALID,
+            error_code=HedExceptions.SCHEMA_LOAD_FAILED,
         )
 
     def _add_to_dict(self, row_number, row, entry, key_class):

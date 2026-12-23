@@ -180,7 +180,13 @@ class SchemaLoaderDF(SchemaLoader):
             self._schema.extras[key] = df
 
     def _get_prologue_epilogue(self, file_data):
+        """Return the prologue and the epilogue, recording each the Structure file has no row for as missing."""
         prologue, epilogue = "", ""
+        classes = set(file_data[constants.STRUCT_KEY][constants.subclass_of])
+        absent = [
+            name for cls, name in (("HedPrologue", "prologue"), ("HedEpilogue", "epilogue")) if cls not in classes
+        ]
+        self._schema.missing_sections = absent + list(self._schema.missing_sections)
         for _row_number, row in file_data[constants.STRUCT_KEY].iterrows():
             cls = row[constants.subclass_of]
             description = row[constants.dcdescription]
@@ -235,7 +241,7 @@ class SchemaLoaderDF(SchemaLoader):
                         f"Cannot resolve parent tag. "
                         f"There is probably an issue with circular parent tags of {tag_name} on row {row_number}."
                     )
-                    self._add_fatal_error(row_number, row, msg, HedExceptions.SCHEMA_TAG_TSV_BAD_PARENT)
+                    self._add_fatal_error(row_number, row, msg, HedExceptions.SCHEMA_LOAD_FAILED)
                 break
             current_rows = next_round_rows
 
@@ -276,7 +282,7 @@ class SchemaLoaderDF(SchemaLoader):
                 long_tag_name = tag_name
             return self._create_entry(row_number, row, HedSectionKey.Tags, long_tag_name)
 
-        self._add_fatal_error(row_number, row, "No tag name found in row.", error_code=HedExceptions.GENERIC_ERROR)
+        self._add_fatal_error(row_number, row, "No tag name found in row.", error_code=HedExceptions.SCHEMA_LOAD_FAILED)
 
     def _read_section(self, df, section_key):
         self._schema._initialize_attributes(section_key)

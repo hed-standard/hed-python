@@ -50,7 +50,9 @@ class SchemaLoaderXML(SchemaLoader):
             else:
                 root = ElementTree.fromstring(self.schema_as_string)
         except xml.etree.ElementTree.ParseError as e:
-            raise HedFileError(HedExceptions.CANNOT_PARSE_XML, e.msg, self.name) from e
+            raise HedFileError(
+                HedExceptions.SCHEMA_LOAD_FAILED, f"The XML is not well formed: {e.msg}", self.name
+            ) from e
 
         return root
 
@@ -70,10 +72,25 @@ class SchemaLoaderXML(SchemaLoader):
             HedSectionKey.ValueClasses: partial(self._populate_section, HedSectionKey.ValueClasses),
             HedSectionKey.Tags: self._populate_tag_dictionaries,
         }
+        self._check_section_order()
         self._schema.prologue = self._read_prologue()
         self._schema.epilogue = self._read_epilogue()
         self._read_extras()
         self._parse_sections(self._root_element, parse_order)
+
+    def _check_section_order(self):
+        """Record each top-level section that comes before a section it must follow; the schema still loads."""
+        order = {name: index for index, name in enumerate(xml_constants.SECTION_ORDER)}
+        latest = -1
+        for child in self._root_element:
+            index = order.get(child.tag)
+            if index is None:
+                continue
+            if index < latest:
+                self._add_load_issue(
+                    HedExceptions.SCHEMA_SECTION_MISSING, f"Found section {child.tag} out of order in file"
+                )
+            latest = max(latest, index)
 
     def _parse_sections(self, root_element, parse_order):
         for section_key in parse_order:
@@ -83,7 +100,10 @@ class SchemaLoaderXML(SchemaLoader):
                 section_element = section_element[0]
             if isinstance(section_element, list):
                 raise HedFileError(
-                    HedExceptions.INVALID_HED_FORMAT, "Attempting to load an outdated or invalid XML schema", self.name
+                    HedExceptions.SCHEMA_LOAD_FAILED,
+                    f"The schema file has no '{section_name}' element; every section but the prologue, the epilogue, "
+                    f"sources, prefixes and external annotations is required, even if empty",
+                    self.name,
                 )
             parse_func = parse_order[section_key]
             parse_func(section_element)
@@ -109,14 +129,20 @@ class SchemaLoaderXML(SchemaLoader):
         return ""
 
     def _read_extras(self):
-        # Every section is required and may be empty. A file without a Sources, Prefixes or External annotations
-        # section loads, and check_compliance reports SCHEMA_SECTION_MISSING for each one it lacks.
+        # Every section is written and may be empty. A file without a prologue, an epilogue, or a Sources, Prefixes
+        # or External annotations section loads, and check_compliance reports SCHEMA_SECTION_MISSING for each one it
+        # lacks.
+        absent_text = [
+            name
+            for name in (xml_constants.PROLOGUE_ELEMENT, xml_constants.EPILOGUE_ELEMENT)
+            if self._root_element.find(name) is None
+        ]
         section_elements = {
             df_constants.SOURCES_KEY: xml_constants.SCHEMA_SOURCE_SECTION_ELEMENT,
             df_constants.PREFIXES_KEY: xml_constants.SCHEMA_PREFIX_SECTION_ELEMENT,
             df_constants.EXTERNAL_ANNOTATION_KEY: xml_constants.SCHEMA_EXTERNAL_SECTION_ELEMENT,
         }
-        self._schema.missing_sections = [
+        self._schema.missing_sections = absent_text + [
             name
             for key, name in df_constants.EXTRAS_SECTION_NAMES.items()
             if self._root_element.find(section_elements[key]) is None
@@ -390,7 +416,7 @@ class SchemaLoaderXML(SchemaLoader):
         if element is not None:
             if element.text is None and tag_name != "units":
                 raise HedFileError(
-                    HedExceptions.HED_SCHEMA_NODE_NAME_INVALID,
+                    HedExceptions.SCHEMA_LOAD_FAILED,
                     f"A Schema node is empty for tag of element name: '{tag_name}'.",
                     self.name,
                 )

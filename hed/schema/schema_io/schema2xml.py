@@ -30,9 +30,9 @@ class Schema2XML(Schema2Base):
             self.hed_node.set(attrib_name, attrib_value)
 
     def _output_prologue(self, prologue):
-        if prologue:
-            prologue_node = SubElement(self.hed_node, xml_constants.PROLOGUE_ELEMENT)
-            prologue_node.text = prologue
+        # Written even when empty: a file without it is reported as missing the section.
+        prologue_node = SubElement(self.hed_node, xml_constants.PROLOGUE_ELEMENT)
+        prologue_node.text = prologue or ""
 
     def _output_annotations(self, hed_schema):
         pass
@@ -114,9 +114,9 @@ class Schema2XML(Schema2Base):
                 self._write_in_library_attribute(external_node, str(in_lib))
 
     def _output_epilogue(self, epilogue):
-        if epilogue:
-            prologue_node = SubElement(self.hed_node, xml_constants.EPILOGUE_ELEMENT)
-            prologue_node.text = epilogue
+        # Written even when empty: a file without it is reported as missing the section.
+        epilogue_node = SubElement(self.hed_node, xml_constants.EPILOGUE_ELEMENT)
+        epilogue_node.text = epilogue or ""
 
     def _output_footer(self):
         pass
