@@ -12,31 +12,31 @@ class TestHedSchema(unittest.TestCase):
     def setUpClass(cls):
         cls.full_base_folder = os.path.join(os.path.dirname(os.path.realpath(__file__)), cls.base_schema_dir)
         cls.files_and_errors = {
-            "HED_schema_no_start.mediawiki": HedExceptions.SCHEMA_SECTION_MISSING,
-            "HED_schema_no_end.mediawiki": HedExceptions.SCHEMA_SECTION_MISSING,
-            "HED_hed_no_end.mediawiki": HedExceptions.SCHEMA_SECTION_MISSING,
-            "HED_separator_invalid.mediawiki": HedExceptions.WIKI_SEPARATOR_INVALID,
-            "HED_header_missing.mediawiki": HedExceptions.SCHEMA_HEADER_INVALID,
-            "HED_header_invalid.mediawiki": HedExceptions.SCHEMA_HEADER_INVALID,
-            "empty_file.mediawiki": HedExceptions.WIKI_LINE_INVALID,
-            "HED_header_invalid_version.mediawiki": HedExceptions.SCHEMA_VERSION_INVALID,
-            "HED_header_missing_version.mediawiki": HedExceptions.SCHEMA_VERSION_INVALID,
+            "HED_schema_no_start.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "HED_schema_no_end.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "HED_hed_no_end.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "HED_separator_invalid.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "HED_header_missing.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "HED_header_invalid.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "empty_file.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "HED_header_invalid_version.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "HED_header_missing_version.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
             # No version: the invalid library name alone would load, the missing version does not.
-            "HED_header_bad_library.mediawiki": HedExceptions.SCHEMA_VERSION_INVALID,
-            "HED_schema_out_of_order.mediawiki": HedExceptions.SCHEMA_SECTION_MISSING,
-            "empty_node.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
-            "malformed_line.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
-            "malformed_line2.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
-            "malformed_line3.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
-            "malformed_line4.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
-            "malformed_line5.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
-            "malformed_line6.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
-            "malformed_line7.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
-            "empty_node.xml": HedExceptions.HED_SCHEMA_NODE_NAME_INVALID,
-            "nowiki_end_only.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
-            "nowiki_start_only.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
-            "asterisk_only_line.mediawiki": HedExceptions.WIKI_DELIMITERS_INVALID,
-            "unit_before_class.mediawiki": HedExceptions.WIKI_LINE_START_INVALID,
+            "HED_header_bad_library.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "HED_schema_out_of_order.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "empty_node.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "malformed_line.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "malformed_line2.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "malformed_line3.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "malformed_line4.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "malformed_line5.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "malformed_line6.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "malformed_line7.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "empty_node.xml": HedExceptions.SCHEMA_LOAD_FAILED,
+            "nowiki_end_only.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "nowiki_start_only.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "asterisk_only_line.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
+            "unit_before_class.mediawiki": HedExceptions.SCHEMA_LOAD_FAILED,
         }
 
         cls.expected_count = {
@@ -79,6 +79,9 @@ class TestHedSchema(unittest.TestCase):
                 for issue, expected in zip(context.exception.issues, expected_line_numbers, strict=False):
                     self.assertEqual(issue[ErrorContext.ROW], expected)
             issues = context.exception.issues
+            # Each line error carries the one code of the failure, with its own row and message.
+            for issue in issues:
+                self.assertEqual(issue["code"], HedExceptions.SCHEMA_LOAD_FAILED, filename)
 
             self.assertIsInstance(get_printable_issue_string(issues), str)
             self.assertEqual(

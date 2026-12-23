@@ -97,9 +97,9 @@ class SchemaLoaderJSON(SchemaLoader):
                 data = json.loads(self.schema_as_string)
             return data
         except json.JSONDecodeError as e:
-            raise HedFileError(HedExceptions.CANNOT_PARSE_JSON, str(e), self.name) from e
+            raise HedFileError(HedExceptions.SCHEMA_LOAD_FAILED, f"The JSON cannot be parsed: {e}", self.name) from e
         except Exception as e:
-            raise HedFileError(HedExceptions.FILE_NOT_FOUND, str(e), self.name) from e
+            raise HedFileError(HedExceptions.SCHEMA_LOAD_FAILED, f"Cannot read the schema file: {e}", self.name) from e
 
     def _get_header_attributes(self, json_data):
         """Gets the schema attributes from the JSON root"""
@@ -138,19 +138,19 @@ class SchemaLoaderJSON(SchemaLoader):
             json_data: The parsed JSON value.
 
         :raises HedFileError:
-            - INVALID_HED_FORMAT if the root is not an object or has no version key.
+            - SCHEMA_LOAD_FAILED if the root is not an object or has no version key.
         """
         source = self.name if self.name else "JSON input"
         if not isinstance(json_data, dict):
             raise HedFileError(
-                HedExceptions.INVALID_HED_FORMAT,
+                HedExceptions.SCHEMA_LOAD_FAILED,
                 f"{source} is not a HED schema JSON file: the root is not an object",
                 self.name,
             )
         if json_constants.VERSION_KEY not in json_data:
             keys = ", ".join(json_data.keys()) if json_data else "none"
             raise HedFileError(
-                HedExceptions.INVALID_HED_FORMAT,
+                HedExceptions.SCHEMA_LOAD_FAILED,
                 f"{source} is not a HED schema JSON file: the root object has no version key (top-level keys: {keys})",
                 self.name,
             )
@@ -175,10 +175,17 @@ class SchemaLoaderJSON(SchemaLoader):
     def _parse_data(self):
         """Loads the schema data from the JSON dictionary."""
         self._json_data = self.input_data
-        # An absent section loads as empty and is reported by check_compliance (issue #1466).
-        self._schema.missing_sections = [
-            section for key, section in json_constants.REQUIRED_SECTION_KEYS.items() if key not in self._json_data
-        ]
+        absent = [key for key in json_constants.FILE_SECTION_KEYS if key not in self._json_data]
+        required_absent = [key for key in absent if key not in json_constants.OPTIONAL_SECTION_KEYS]
+        if required_absent:
+            raise HedFileError(
+                HedExceptions.SCHEMA_LOAD_FAILED,
+                f"The schema file has no {required_absent} key(s); every section but the prologue, the epilogue, "
+                f"sources, prefixes and external annotations is required, even if empty",
+                self.name,
+            )
+        # An absent optional section loads as empty and is reported by check_compliance (issue #1466).
+        self._schema.missing_sections = [json_constants.FILE_SECTION_KEYS[key] for key in absent]
 
         # Initialize unit entries dictionary for use by unit classes
         self._unit_entries = {}

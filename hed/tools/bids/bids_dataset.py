@@ -3,6 +3,7 @@
 import logging
 import os
 
+from hed.errors.exceptions import HedExceptions
 from hed.tools.bids import bids_util
 from hed.tools.bids.bids_file_group import BidsFileGroup
 from hed.tools.util import io_util
@@ -46,6 +47,8 @@ class BidsDataset:
         self.root_path = os.path.realpath(root_path)
         logger.debug(f"Real root path resolved to: {self.root_path}")
 
+        # Why the schema of dataset_description.json could not be loaded (a HedFileError), or None.
+        self.schema_load_error = None
         if schema:
             self.schema = schema
             logger.debug(
@@ -53,7 +56,7 @@ class BidsDataset:
             )
         else:
             logger.debug("Loading schema from dataset description...")
-            self.schema = bids_util.get_schema_from_description(self.root_path)
+            self.schema, self.schema_load_error = bids_util._load_schema_from_description(self.root_path)
             if self.schema:
                 logger.info(f"Loaded schema from dataset: {self.schema.get_schema_versions()}")
             else:
@@ -107,10 +110,12 @@ class BidsDataset:
             logger.debug(f"Using dataset schema for validation: {this_schema.get_schema_versions()}")
         else:
             logger.error("No valid schema available for validation")
+            reason = f": {self.schema_load_error.message}" if self.schema_load_error else ""
             return [
                 {
-                    "code": "SCHEMA_LOAD_FAILED",
-                    "message": "BIDS dataset_description.json has invalid HEDVersion and passed schema was invalid",
+                    "code": HedExceptions.SCHEMA_LOAD_FAILED,
+                    "message": f"No schema was passed and the HEDVersion of the BIDS dataset_description.json "
+                    f"could not be loaded{reason}",
                 }
             ]
 

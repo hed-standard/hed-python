@@ -1,7 +1,6 @@
 """Known error codes as reported in the HED specification.
 
-The two lists hold the HED validation errors and the schema validation errors of the HED specification; a listed
-code need not be reported by hedtools (XML_SYNTAX_INVALID is not).
+The two lists hold the HED validation errors and the schema validation errors of the HED specification.
 """
 
 known_error_codes = {
@@ -48,10 +47,5 @@ known_error_codes = {
         "SCHEMA_PLACEHOLDER_INVALID",
         "SCHEMA_RESERVED_INVALID",
         "SCHEMA_SECTION_MISSING",
-        "SCHEMA_VERSION_INVALID",
-        "WIKI_DELIMITERS_INVALID",
-        "WIKI_LINE_START_INVALID",
-        "WIKI_SEPARATOR_INVALID",
-        "XML_SYNTAX_INVALID",
     ],
 }

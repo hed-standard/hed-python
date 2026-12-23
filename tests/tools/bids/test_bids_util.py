@@ -4,7 +4,14 @@ import shutil
 import tempfile
 import unittest
 
-from hed.tools.bids.bids_util import get_schema_from_description, group_by_suffix, parse_bids_filename
+from hed.errors.exceptions import HedExceptions
+from hed.tools.bids.bids_dataset import BidsDataset
+from hed.tools.bids.bids_util import (
+    _load_schema_from_description,
+    get_schema_from_description,
+    group_by_suffix,
+    parse_bids_filename,
+)
 
 
 class TestGetSchemaFromDescription(unittest.TestCase):
@@ -57,15 +64,32 @@ class TestGetSchemaFromDescription(unittest.TestCase):
         self.assertIsNone(result)
 
     def test_missing_hed_version(self):
-        """Test that a missing HEDVersion key calls load_schema_version with None"""
-        # Create JSON file without HEDVersion
-        desc_file = os.path.join(self.test_dir, "dataset_description.json")
-        with open(desc_file, "w") as f:
-            json.dump({}, f)
+        """A description without HEDVersion loads no schema: no version is chosen by default."""
+        for description in ({}, {"HEDVersion": ""}, {"HEDVersion": []}):
+            with self.subTest(description=description):
+                with open(os.path.join(self.test_dir, "dataset_description.json"), "w") as f:
+                    json.dump(description, f)
+                self.assertIsNone(get_schema_from_description(self.test_dir))
+                schema, error = _load_schema_from_description(self.test_dir)
+                self.assertIsNone(schema)
+                self.assertEqual(error.code, HedExceptions.SCHEMA_LOAD_FAILED)
+                self.assertIn("A schema version must be given", error.message)
 
-        result = get_schema_from_description(self.test_dir)
-        # The function should still work, just load default schema
-        self.assertIsNotNone(result)
+    def test_unreadable_description_gives_the_reason(self):
+        with open(os.path.join(self.test_dir, "dataset_description.json"), "w") as f:
+            f.write("invalid json")
+        schema, error = _load_schema_from_description(self.test_dir)
+        self.assertIsNone(schema)
+        self.assertEqual(error.code, HedExceptions.SCHEMA_LOAD_FAILED)
+        self.assertIn("dataset_description.json", error.message)
+
+    def test_dataset_validate_reports_the_reason(self):
+        with open(os.path.join(self.test_dir, "dataset_description.json"), "w") as f:
+            json.dump({"HEDVersion": "8.5"}, f)
+        issues = BidsDataset(self.test_dir).validate()
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0]["code"], HedExceptions.SCHEMA_LOAD_FAILED)
+        self.assertIn("'8.5' is not a semantic version", issues[0]["message"])
 
 
 class TestGroupBySuffixes(unittest.TestCase):

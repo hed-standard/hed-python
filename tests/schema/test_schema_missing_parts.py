@@ -3,11 +3,11 @@
 - A TSV schema with a missing file of its layout, or a last row cut short, fails to load (issue #1513;
   SCHEMA_LOAD_FAILED). Standard schema 8.3.0 and its partnered libraries
   have no Sources, Prefixes, or AnnotationPropertyExternal files.
-- A JSON schema with an absent section loads it as empty, records it in ``missing_sections``, and fails
-  compliance with SCHEMA_SECTION_MISSING (issue #1466).
-- A MediaWiki, XML or TSV schema without a Sources, Prefixes or External annotations section (for TSV, the file of
-  one, where the schema loads without it) loads, and fails compliance with SCHEMA_SECTION_MISSING once for each:
-  every section is required and may be empty.
+- A schema file without a section that holds elements or attributes fails to load (SCHEMA_LOAD_FAILED), in every
+  format.
+- A schema without a prologue, an epilogue, or a Sources, Prefixes or External annotations section (for TSV, the
+  file or row of one, where the schema loads without it) loads, records it in ``missing_sections``, and fails
+  compliance with SCHEMA_SECTION_MISSING once for each: every section is written and may be empty.
 - An unrecognized header attribute loads, is written back by every writer, and fails compliance with
   SCHEMA_HEADER_INVALID (issue #1510).
 """
@@ -114,16 +114,24 @@ class TestTsvMissingFiles(unittest.TestCase):
         self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
 
 
+def _required_only_json(version="8.4.0"):
+    """Return a JSON schema with every section needed to load, each empty, and none of the optional ones."""
+    data = {"version": version}
+    for key in json_constants.FILE_SECTION_KEYS:
+        if key not in json_constants.OPTIONAL_SECTION_KEYS:
+            data[key] = {}
+    return json.dumps(data)
+
+
 class TestJsonMissingSections(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.full = json.loads(load_schema_version("8.4.0").get_as_json_string())
 
     def test_writer_writes_every_section(self):
-        self.assertEqual(set(json_constants.REQUIRED_SECTION_KEYS) - set(self.full), set())
-        empty = from_string('{"version": "8.4.0"}', schema_format=".json")
-        written = json.loads(empty.get_as_json_string())
-        self.assertEqual(set(json_constants.REQUIRED_SECTION_KEYS) - set(written), set())
+        self.assertEqual(set(json_constants.FILE_SECTION_KEYS) - set(self.full), set())
+        written = json.loads(from_string(_required_only_json(), schema_format=".json").get_as_json_string())
+        self.assertEqual(set(json_constants.FILE_SECTION_KEYS) - set(written), set())
         self.assertEqual(written[json_constants.PROLOGUE_KEY], "")
         self.assertEqual(written[json_constants.EPILOGUE_KEY], "")
 
@@ -133,10 +141,17 @@ class TestJsonMissingSections(unittest.TestCase):
         self.assertNotIn("SCHEMA_SECTION_MISSING", _codes(schema))
 
     def test_each_absent_key(self):
-        for key, section in json_constants.REQUIRED_SECTION_KEYS.items():
+        for key, section in json_constants.FILE_SECTION_KEYS.items():
             with self.subTest(key=key):
                 data = dict(self.full)
                 del data[key]
+                if key not in json_constants.OPTIONAL_SECTION_KEYS:
+                    # A section that holds elements or attributes is needed to load.
+                    with self.assertRaises(HedFileError) as context:
+                        from_string(json.dumps(data), schema_format=".json")
+                    self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
+                    self.assertIn(f"'{key}'", context.exception.message)
+                    continue
                 schema = from_string(json.dumps(data), schema_format=".json")
                 self.assertEqual(schema.missing_sections, [section])
                 issues = [i for i in schema.check_compliance() if i["code"] == "SCHEMA_SECTION_MISSING"]
@@ -144,10 +159,16 @@ class TestJsonMissingSections(unittest.TestCase):
                 self.assertIn(f"'{section}'", issues[0]["message"])
 
     def test_version_only(self):
-        # Issue #1466: this loaded with no sign of the absent sections.
-        schema = from_string('{"version": "8.4.0"}', schema_format=".json")
-        self.assertEqual(schema.missing_sections, list(json_constants.REQUIRED_SECTION_KEYS.values()))
-        self.assertEqual(_codes(schema).count("SCHEMA_SECTION_MISSING"), len(json_constants.REQUIRED_SECTION_KEYS))
+        # Issue #1466: this loaded with no sign of the absent sections; now it does not load.
+        with self.assertRaises(HedFileError) as context:
+            from_string('{"version": "8.4.0"}', schema_format=".json")
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
+
+    def test_required_sections_only(self):
+        schema = from_string(_required_only_json(), schema_format=".json")
+        expected = [json_constants.FILE_SECTION_KEYS[key] for key in json_constants.OPTIONAL_SECTION_KEYS]
+        self.assertEqual(schema.missing_sections, expected)
+        self.assertEqual(_codes(schema).count("SCHEMA_SECTION_MISSING"), len(expected))
 
     def test_missing_sections_not_compared(self):
         data = dict(self.full)
@@ -354,8 +375,8 @@ class TestUnknownHeaderAttribute(unittest.TestCase):
                 loaded = from_string(wiki.replace(header, bad_header, 1), schema_format=".mediawiki")
                 self.assertIn(code, [issue["code"] for issue in loaded.check_compliance()])
         for bad_header, code in (
-            ('HED unknownAttribute="other"', HedExceptions.SCHEMA_VERSION_INVALID),
-            ('HED version="8.5.0" withStandard=8.4.0', HedExceptions.SCHEMA_HEADER_INVALID),
+            ('HED unknownAttribute="other"', HedExceptions.SCHEMA_LOAD_FAILED),
+            ('HED version="8.5.0" withStandard=8.4.0', HedExceptions.SCHEMA_LOAD_FAILED),
         ):
             with self.subTest(header=bad_header):
                 with self.assertRaises(HedFileError) as context:
@@ -414,7 +435,7 @@ class TestSingleSchemaErrorsLoad(unittest.TestCase):
         header = 'HED version="1.0.0" library="lenient" withStandard="8.5.0" unmerged=true'
         with self.assertRaises(HedFileError) as context:
             from_string(self._unmerged_library("'''Lenient-tag'''", header), schema_format=".mediawiki")
-        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_HEADER_INVALID)
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
 
     def test_malformed_attribute_named_like_an_identifying_one_loads(self):
         # Names are compared whole: libraryNote is not library.

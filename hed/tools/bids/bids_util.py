@@ -4,7 +4,7 @@ import json
 import os
 
 import hed.schema.hed_schema_io as hed_schema_io
-from hed.errors.exceptions import HedFileError
+from hed.errors.exceptions import HedExceptions, HedFileError
 from hed.tools.util.io_util import get_full_extension
 
 
@@ -15,17 +15,38 @@ def get_schema_from_description(root_path):
         root_path (str): Root path of the BIDS dataset.
 
     Returns:
-        HedSchema or None: The loaded schema, or None if loading fails.
+        HedSchema or None: The loaded schema, or None if loading fails, including when the description has no
+            HEDVersion: no schema version is chosen by default.
 
     """
+    return _load_schema_from_description(root_path)[0]
+
+
+def _load_schema_from_description(root_path):
+    """Load the HED schema version declared in the BIDS dataset_description.json, keeping the reason of a failure.
+
+    Parameters:
+        root_path (str): Root path of the BIDS dataset.
+
+    Returns:
+        tuple: The loaded schema (HedSchema or HedSchemaGroup) and None, or None and the HedFileError that says why
+            no schema was loaded (SCHEMA_LOAD_FAILED when the description cannot be read or has no HEDVersion).
+    """
+    description_path = os.path.abspath(os.path.join(root_path, "dataset_description.json"))
     try:
-        description_path = os.path.abspath(os.path.join(root_path, "dataset_description.json"))
         with open(description_path, encoding="utf-8") as fp:
             dataset_description = json.load(fp)
-            version = dataset_description.get("HEDVersion", None)
-            return hed_schema_io.load_schema_version(version)
-    except (OSError, ValueError, HedFileError):
-        return None
+    except (OSError, ValueError) as e:
+        return None, HedFileError(
+            HedExceptions.SCHEMA_LOAD_FAILED,
+            f"Cannot read the HEDVersion of the BIDS dataset_description.json: {e}",
+            description_path,
+        )
+    version = dataset_description.get("HEDVersion", None) if isinstance(dataset_description, dict) else None
+    try:
+        return hed_schema_io.load_schema_version(version), None
+    except HedFileError as e:
+        return None, e
 
 
 def group_by_suffix(file_list):

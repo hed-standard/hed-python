@@ -200,15 +200,15 @@ class TestLocal(unittest.TestCase):
         # This test was moved here from schema io as it will throw errors on github rate limiting like the cache tests.
         with self.assertRaises(HedFileError) as context1:
             load_schema_version("x.0.1")
-        self.assertEqual(context1.exception.args[0], "SCHEMA_VERSION_INVALID")
+        self.assertEqual(context1.exception.args[0], "SCHEMA_LOAD_FAILED")
 
         with self.assertRaises(HedFileError) as context2:
             load_schema_version("base:score_x.0.1")
-        self.assertEqual(context2.exception.args[0], "SCHEMA_VERSION_INVALID")
+        self.assertEqual(context2.exception.args[0], "SCHEMA_LOAD_FAILED")
 
         with self.assertRaises(HedFileError) as context3:
             load_schema_version(["", None])
-        self.assertEqual(context3.exception.args[0], "SCHEMA_VERSION_INVALID")
+        self.assertEqual(context3.exception.args[0], "SCHEMA_LOAD_FAILED")
 
         with self.assertRaises(HedFileError) as context4:
             load_schema_version(["8.2.0", "score_1.0.0"])

@@ -2,7 +2,7 @@
 
 The value of ``description`` runs from ``description=`` to the end of the row and may contain commas; the row is
 split at commas only before the description pair. A piece before the
-description pair that is not a ``name=value`` pair is WIKI_DELIMITERS_INVALID.
+description pair that is not a ``name=value`` pair makes the schema fail to load (SCHEMA_LOAD_FAILED).
 """
 
 import unittest
@@ -108,7 +108,7 @@ class TestWikiExtrasDescriptionLoad(unittest.TestCase):
         text = STANDARD_WIKI.format(sources=_row("Bad.", link="https://x.org/a,b"))
         with self.assertRaises(HedFileError) as context:
             from_string(text, schema_format=".mediawiki")
-        self.assertEqual(context.exception.code, HedExceptions.WIKI_DELIMITERS_INVALID)
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
         self.assertIn("['b']", context.exception.issues[0]["message"])
 
 

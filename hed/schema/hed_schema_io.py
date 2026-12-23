@@ -36,7 +36,8 @@ def load_schema_version(xml_version=None, xml_folder=None) -> HedSchema | HedSch
     """Return a HedSchema or HedSchemaGroup extracted from xml_version
 
     Parameters:
-        xml_version (str or list): List or str specifying which official HED schemas to use.
+        xml_version (str or list): List or str specifying which official HED schemas to use. It must be given:
+                                           no schema is loaded by default.
                                            A json str format is also supported,
                                            based on the output of HedSchema.get_formatted_version
                                            Basic format: `[schema_namespace:][library_name_]X.Y.Z`.
@@ -46,18 +47,21 @@ def load_schema_version(xml_version=None, xml_folder=None) -> HedSchema | HedSch
         Union[HedSchema, HedSchemaGroup]: The schema or schema group extracted.
 
     Raises:
-        HedFileError: The xml_version is not valid.
-        HedFileError: The specified version cannot be found or loaded.
-        HedFileError: Other fatal errors loading the schema (These are unlikely if you are not editing them locally).
-        HedFileError: The prefix is invalid.
+        HedFileError: SCHEMA_LOAD_FAILED for every failure: no version is given (None, an empty string or list, an
+            empty entry, or a namespace with no version), a version is not a semantic version, the specified version
+            cannot be found or loaded, or the versions cannot be combined.
     """
+    _require_version(xml_version)
     # Check if we start and end with a square bracket, or double quote. This might be valid json
-    if xml_version and isinstance(xml_version, str) and ((xml_version[0], xml_version[-1]) in [("[", "]"), ('"', '"')]):
+    if isinstance(xml_version, str) and ((xml_version[0], xml_version[-1]) in [("[", "]"), ('"', '"')]):
         try:
             xml_version = json.loads(xml_version)
         except json.decoder.JSONDecodeError as e:
-            raise HedFileError(HedExceptions.CANNOT_PARSE_JSON, str(e), xml_version) from e
-    if xml_version and isinstance(xml_version, list):
+            raise HedFileError(
+                HedExceptions.SCHEMA_LOAD_FAILED, f"Version specification is not valid JSON: {e}", xml_version
+            ) from e
+        _require_version(xml_version)
+    if isinstance(xml_version, list):
         xml_versions = parse_version_list(xml_version)
         schemas = [
             _load_schema_version(xml_version=version, xml_folder=xml_folder) for version in xml_versions.values()
@@ -69,6 +73,36 @@ def load_schema_version(xml_version=None, xml_folder=None) -> HedSchema | HedSch
         return HedSchemaGroup(schemas, name=name)
     else:
         return _load_schema_version(xml_version=xml_version, xml_folder=xml_folder)
+
+
+def _require_version(xml_version):
+    """Raise SCHEMA_LOAD_FAILED unless a version specification is given: no schema version is chosen for the caller.
+
+    Parameters:
+        xml_version: The version specification passed to load_schema_version.
+
+    Raises:
+        HedFileError: SCHEMA_LOAD_FAILED if the value is None, empty, only blanks, an empty list, or neither a
+            string nor a list.
+    """
+    if isinstance(xml_version, str) and xml_version.strip():
+        return
+    if isinstance(xml_version, list) and xml_version:
+        return
+    raise HedFileError(
+        HedExceptions.SCHEMA_LOAD_FAILED,
+        f"A schema version must be given; found {xml_version!r}",
+        None,
+    )
+
+
+def _missing_version_error(version_spec):
+    """Return the SCHEMA_LOAD_FAILED error for a version specification with an empty entry or no version."""
+    return HedFileError(
+        HedExceptions.SCHEMA_LOAD_FAILED,
+        f"A schema version must be given; the version specification {version_spec!r} has an entry with no version",
+        version_spec,
+    )
 
 
 def load_schema(hed_path, schema_namespace=None, schema=None, name=None, xml_folder=None) -> HedSchema:
@@ -99,16 +133,16 @@ def load_schema(hed_path, schema_namespace=None, schema=None, name=None, xml_fol
 
     """
     if not hed_path:
-        raise HedFileError(
-            HedExceptions.FILE_NOT_FOUND, "Empty file path passed to HedSchema.load_file", filename=hed_path
-        )
+        raise HedFileError(HedExceptions.SCHEMA_LOAD_FAILED, "Empty file path passed to load_schema", filename=hed_path)
 
     is_url = hed_cache._check_if_url(hed_path)
     if is_url:
         try:
             file_as_string = schema_util.url_to_string(hed_path)
         except URLError as e:
-            raise HedFileError(HedExceptions.URL_ERROR, str(e), hed_path) from e
+            raise HedFileError(
+                HedExceptions.SCHEMA_LOAD_FAILED, f"Cannot read the schema at URL '{hed_path}': {e}", hed_path
+            ) from e
         return from_string(
             file_as_string,
             schema_format=os.path.splitext(hed_path.lower())[1],
@@ -124,7 +158,7 @@ def load_schema(hed_path, schema_namespace=None, schema=None, name=None, xml_fol
     if lower_path.endswith(".tsv") or os.path.isdir(hed_path):
         if schema is not None:
             raise HedFileError(
-                HedExceptions.INVALID_HED_FORMAT,
+                HedExceptions.SCHEMA_LOAD_FAILED,
                 "Cannot pass a schema to merge into spreadsheet loading currently.",
                 filename=name,
             )
@@ -132,7 +166,11 @@ def load_schema(hed_path, schema_namespace=None, schema=None, name=None, xml_fol
     elif lower_path.endswith((".xml", ".mediawiki", ".json")):
         loader = _open_schema_loader(os.path.splitext(lower_path)[1], filename=hed_path, schema=schema, name=name)
     else:
-        raise HedFileError(HedExceptions.INVALID_EXTENSION, "Unknown schema extension", filename=hed_path)
+        raise HedFileError(
+            HedExceptions.SCHEMA_LOAD_FAILED,
+            "Unknown schema extension: a schema file ends in .xml, .mediawiki, .json or .tsv, or is a TSV folder",
+            filename=hed_path,
+        )
 
     hed_schema = _finish_load(loader, xml_folder)
     if schema_namespace:
@@ -172,7 +210,7 @@ def from_string(
 
     """
     if not schema_string:
-        raise HedFileError(HedExceptions.BAD_PARAMETERS, "Empty string passed to HedSchema.from_string", filename=name)
+        raise HedFileError(HedExceptions.SCHEMA_LOAD_FAILED, "Empty string passed to from_string", filename=name)
 
     _warn_if_schema_parameter(schema)
     if isinstance(schema_string, str):
@@ -208,7 +246,7 @@ def from_dataframes(schema_data, schema_namespace=None, name=None) -> HedSchema:
     """
     if not schema_data or not isinstance(schema_data, dict):
         raise HedFileError(
-            HedExceptions.BAD_PARAMETERS, "Empty or non dict value passed to HedSchema.from_dataframes", filename=name
+            HedExceptions.SCHEMA_LOAD_FAILED, "Empty or non dict value passed to from_dataframes", filename=name
         )
 
     loader = SchemaLoaderDF(None, schema_data, name=name or "")
@@ -246,14 +284,16 @@ def _open_schema_loader(schema_format, filename=None, schema_as_string=None, sch
             to parse the body.
 
     Raises:
-        HedFileError: INVALID_EXTENSION for any other format.
+        HedFileError: SCHEMA_LOAD_FAILED for any other format.
     """
     loaders = {".xml": SchemaLoaderXML, ".mediawiki": SchemaLoaderWiki, ".json": SchemaLoaderJSON}
     for extension, loader_class in loaders.items():
         if schema_format.endswith(extension):
             return loader_class(filename, schema_as_string, schema, None, name or "")
     raise HedFileError(
-        HedExceptions.INVALID_EXTENSION, f"Unknown schema extension {schema_format}", filename=filename or name
+        HedExceptions.SCHEMA_LOAD_FAILED,
+        f"Unknown schema format '{schema_format}': a schema is .xml, .mediawiki or .json",
+        filename=filename or name,
     )
 
 
@@ -312,8 +352,8 @@ def _load_partner(with_standard, xml_folder=None):
         return _load_schema_version(xml_version=with_standard, xml_folder=xml_folder)
     except HedFileError as e:
         error = e
-        # The folder has no file for the version (SCHEMA_LOAD_FAILED), or has one that cannot be opened.
-        if xml_folder and e.code in (HedExceptions.SCHEMA_LOAD_FAILED, HedExceptions.FILE_NOT_FOUND):
+        # The folder has no file for the version, or has one that cannot be loaded.
+        if xml_folder and e.code == HedExceptions.SCHEMA_LOAD_FAILED:
             try:
                 return _load_schema_version(xml_version=with_standard, xml_folder=None)
             except HedFileError as e2:
@@ -377,18 +417,19 @@ def parse_version_list(xml_version_list) -> dict:
     spellings = {}
     for version in xml_version_list:
         schema_namespace = ""
-        if version and ":" in version:
-            schema_namespace, version = _split_namespace(version)
-        # Namespace names are case-insensitive (issue #1530): ts: and TS: are one namespace group,
-        # written as first seen.
-        schema_namespace = spellings.setdefault(schema_namespace.casefold(), schema_namespace)
-
         if not isinstance(version, str):
             raise HedFileError(
-                HedExceptions.SCHEMA_VERSION_INVALID,
+                HedExceptions.SCHEMA_LOAD_FAILED,
                 f"Must specify schema version by number, found no version on {xml_version_list} schema.",
                 filename=None,
             )
+        if ":" in version:
+            schema_namespace, version = _split_namespace(version)
+        if not version.strip():
+            raise _missing_version_error(xml_version_list)
+        # Namespace names are case-insensitive (issue #1530): ts: and TS: are one namespace group,
+        # written as first seen.
+        schema_namespace = spellings.setdefault(schema_namespace.casefold(), schema_namespace)
         # A repeated schema is kept so the namespace-group rules report it.
         out_versions[schema_namespace].append(version)
 
@@ -471,15 +512,13 @@ def _load_schema_version(xml_version=None, xml_folder=None):
     """
     schema_namespace = ""
     name = xml_version
-    if xml_version:
-        if ":" in xml_version:
-            schema_namespace, xml_version = _split_namespace(xml_version)
-
-    if xml_version:
-        xml_versions = xml_version.split(",")
-    # Add a blank entry to generate an error if we have no xml version
-    else:
-        xml_versions = [""]
+    if not isinstance(xml_version, str) or not xml_version.strip():
+        raise _missing_version_error(xml_version)
+    if ":" in xml_version:
+        schema_namespace, xml_version = _split_namespace(xml_version)
+    xml_versions = xml_version.split(",")
+    if any(not version.strip() for version in xml_versions):
+        raise _missing_version_error(name)
 
     if len(xml_versions) == 1:
         return _load_schema_version_sub(xml_versions[0], schema_namespace, xml_folder=xml_folder, name=name)
@@ -505,7 +544,6 @@ def _load_schema_version_sub(xml_version, schema_namespace="", xml_folder=None, 
 
     Parameters:
         xml_version (str): HED version format string. Expected format: '[library_name_]X.Y.Z'.
-                           If empty, the latest released standard schema version from the cache is used.
         schema_namespace (str): The prefix this will have
         xml_folder (str): Path to a folder containing schema
         schema (HedSchema or None): A HED schema to merge this new file into.
@@ -531,27 +569,18 @@ def _resolve_version_path(xml_version, xml_folder=None):
     """Return the path of the cached (or xml_folder) file for one version string.
 
     Parameters:
-        xml_version (str): '[library_name_]X.Y.Z'; empty means the latest released standard version.
+        xml_version (str): '[library_name_]X.Y.Z'; it must not be empty.
         xml_folder (str or None): Folder to search instead of the cache.
 
     Returns:
         str: Path to the schema file.
 
     Raises:
-        HedFileError: SCHEMA_VERSION_INVALID for a malformed version, SCHEMA_LOAD_FAILED when no file exists,
-            BAD_PARAMETERS when no version is given and the cache is empty.
+        HedFileError: SCHEMA_LOAD_FAILED when no version is given, the version is not a semantic version, or no
+            file exists for it.
     """
-    if not xml_version:
-        versions = hed_cache.get_hed_versions(xml_folder, check_prerelease=False)
-        if isinstance(versions, list) and versions:
-            xml_version = versions[0]
-        else:
-            raise HedFileError(
-                HedExceptions.BAD_PARAMETERS,
-                "No version specified and no HED standard schema versions found in cache. "
-                "Run hed.schema.cache_xml_versions() or install hedtools to populate the cache.",
-                "",
-            )
+    if not xml_version or not xml_version.strip():
+        raise _missing_version_error(xml_version)
 
     # Parse library name from version string before validation
     library_name = ""
@@ -565,8 +594,8 @@ def _resolve_version_path(xml_version, xml_folder=None):
     validation_error = validate_version_string(version_to_validate)
     if validation_error:
         raise HedFileError(
-            HedExceptions.SCHEMA_VERSION_INVALID,
-            f"Invalid version format '{version_to_validate}': {validation_error}",
+            HedExceptions.SCHEMA_LOAD_FAILED,
+            f"Version '{version_to_validate}' is not a semantic version: {validation_error}",
             xml_version,
         )
     # A version specification may not name a standard schema earlier than 8.0.0
@@ -578,19 +607,25 @@ def _resolve_version_path(xml_version, xml_folder=None):
             xml_version,
         )
 
-    hed_file_path = hed_cache.get_hed_version_path(
-        version_to_validate,
-        library_name=library_name,
-        local_hed_directory=xml_folder,
-    )
-
-    if hed_file_path:
-        return hed_file_path
+    try:
+        hed_file_path = hed_cache.get_hed_version_path(
+            version_to_validate,
+            library_name=library_name,
+            local_hed_directory=xml_folder,
+        )
+        if hed_file_path:
+            return hed_file_path
+        known_versions = hed_cache.get_hed_versions(
+            xml_folder, library_name=library_name if library_name else "all", check_prerelease=True
+        )
+    except OSError as e:
+        raise HedFileError(
+            HedExceptions.SCHEMA_LOAD_FAILED,
+            f"Cannot read the schema cache {hed_cache.get_cache_directory(xml_folder)}: {e}",
+            xml_version,
+        ) from e
 
     library_string = f"for library '{library_name}'" if library_name else ""
-    known_versions = hed_cache.get_hed_versions(
-        xml_folder, library_name=library_name if library_name else "all", check_prerelease=True
-    )
     raise HedFileError(
         HedExceptions.SCHEMA_LOAD_FAILED,
         f"HED version {library_string}: '{version_to_validate}' not found. Check {hed_cache.get_cache_directory(xml_folder)} for cache or https://github.com/hed-standard/hed-schemas/tree/main/library_schemas. "

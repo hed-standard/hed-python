@@ -23,9 +23,9 @@ PREFIXES_KEY = "prefixes"
 EXTERNAL_ANNOTATIONS_KEY = "external_annotations"
 IN_LIBRARY_KEY = "inLibrary"
 
-# Every one of these keys is present in every JSON schema file, in this order;
+# Every one of these keys is written in every JSON schema file, in this order;
 # the value is the name of the section reported when the key is absent.
-REQUIRED_SECTION_KEYS = {
+FILE_SECTION_KEYS = {
     PROLOGUE_KEY: "prologue",
     TAGS_KEY: "schema",
     UNITS_KEY: "units",
@@ -39,6 +39,10 @@ REQUIRED_SECTION_KEYS = {
     PREFIXES_KEY: "prefixes",
     EXTERNAL_ANNOTATIONS_KEY: "external annotations",
 }
+
+# A file without one of these keys may still load: the section is read as empty and check_compliance reports
+# SCHEMA_SECTION_MISSING. A file without any other key of FILE_SECTION_KEYS does not load.
+OPTIONAL_SECTION_KEYS = (PROLOGUE_KEY, EPILOGUE_KEY, SOURCES_KEY, PREFIXES_KEY, EXTERNAL_ANNOTATIONS_KEY)
 
 # Tag entry keys
 SHORT_FORM_KEY = "short_form"

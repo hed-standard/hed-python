@@ -372,7 +372,7 @@ def load_dataframes(filenames):
             pass  # The caller gets an empty DataFrame; SchemaLoaderDF raises for a missing file of the layout
         except OSError as e:
             raise HedFileError(
-                HedExceptions.INVALID_FILE_FORMAT, f"Could not load schema file '{filename}': {e}", filename
+                HedExceptions.SCHEMA_LOAD_FAILED, f"Could not load schema file '{filename}': {e}", filename
             ) from e
     return dataframes
 

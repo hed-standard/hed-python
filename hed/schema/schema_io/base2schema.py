@@ -32,7 +32,9 @@ class SchemaLoader(ABC):
             name(str or None): Optional user supplied identifier, by default uses filename
         """
         if schema_as_string and filename:
-            raise HedFileError(HedExceptions.BAD_PARAMETERS, "Invalid parameters to schema creation.", filename)
+            raise HedFileError(
+                HedExceptions.SCHEMA_LOAD_FAILED, "Both a filename and a schema string were given.", filename
+            )
         self.file_format = file_format
         self.filename = filename
         self.name = name if name else filename
@@ -43,11 +45,11 @@ class SchemaLoader(ABC):
         try:
             self.input_data = self._open_file()
         except OSError as e:
-            raise HedFileError(HedExceptions.FILE_NOT_FOUND, e.strerror, self.name) from e
-        except TypeError as e:
-            raise HedFileError(HedExceptions.FILE_NOT_FOUND, str(e), self.name) from e
-        except ValueError as e:
-            raise HedFileError(HedExceptions.FILE_NOT_FOUND, str(e), self.name) from e
+            raise HedFileError(
+                HedExceptions.SCHEMA_LOAD_FAILED, f"Cannot open the schema file: {e.strerror}", self.name
+            ) from e
+        except (TypeError, ValueError) as e:
+            raise HedFileError(HedExceptions.SCHEMA_LOAD_FAILED, f"Cannot read the schema: {e}", self.name) from e
 
         # self._schema.filename = filename
         hed_attributes = self._get_header_attributes(self.input_data)
@@ -301,7 +303,7 @@ class SchemaLoader(ABC):
         line_number,
         line,
         warning_message="Schema term is empty or the line is malformed",
-        error_code=HedExceptions.WIKI_DELIMITERS_INVALID,
+        error_code=HedExceptions.SCHEMA_LOAD_FAILED,
     ):
         self.fatal_errors += schema_util.format_error(line_number, line, warning_message, error_code)
 

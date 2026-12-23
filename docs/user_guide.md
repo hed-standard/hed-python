@@ -387,6 +387,8 @@ A few common schema versions also ship *inside* the hedtools package itself (the
 ```{index} load_schema_version; caching
 ```
 
+A version must always be given: `load_schema_version()` never chooses one, and a missing or empty version raises `HedFileError` with `SCHEMA_LOAD_FAILED`.
+
 When you call `load_schema_version("8.4.0")`, HEDTools looks for that version in the local cache first (including its `prerelease/` subfolder). If it's not there, it downloads just that one version's XML content from GitHub and stores it in the cache directory — a one-time cost per version, per machine:
 
 ```python
