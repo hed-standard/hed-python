@@ -41,6 +41,8 @@ def load_schema_version(xml_version=None, xml_folder=None) -> HedSchema | HedSch
                                            A json str format is also supported,
                                            based on the output of HedSchema.get_formatted_version
                                            Basic format: `[schema_namespace:][library_name_]X.Y.Z`.
+                                           A str may hold several entries separated by commas; spaces around
+                                           an entry of a str are ignored. An entry of a list is read as written.
         xml_folder (str): Path to a folder containing schema.
 
     Returns:
@@ -72,6 +74,8 @@ def load_schema_version(xml_version=None, xml_folder=None) -> HedSchema | HedSch
         name = ",".join([schema.version for schema in schemas])
         return HedSchemaGroup(schemas, name=name)
     else:
+        # Only here: the entries of a list reach _load_schema_version joined by commas, and they are not trimmed.
+        xml_version = ",".join(entry.strip() for entry in xml_version.split(","))
         return _load_schema_version(xml_version=xml_version, xml_folder=xml_folder)
 
 
@@ -314,7 +318,7 @@ def _finish_load(loader, xml_folder):
         HedSchema: The complete schema.
 
     Raises:
-        HedFileError: SCHEMA_LIBRARY_INVALID if the partner cannot be loaded.
+        HedFileError: SCHEMA_LOAD_FAILED if the partner cannot be loaded.
     """
     header = loader.schema
     if loader.appending_to_schema or not header.with_standard:
@@ -346,7 +350,7 @@ def _load_partner(with_standard, xml_folder=None):
         HedSchema: The shared cached standard schema (callers must copy before modifying).
 
     Raises:
-        HedFileError: SCHEMA_LIBRARY_INVALID wrapping the underlying failure.
+        HedFileError: SCHEMA_LOAD_FAILED wrapping the underlying failure.
     """
     try:
         return _load_schema_version(xml_version=with_standard, xml_folder=xml_folder)
@@ -359,7 +363,7 @@ def _load_partner(with_standard, xml_folder=None):
             except HedFileError as e2:
                 error = e2
         raise HedFileError(
-            HedExceptions.SCHEMA_LIBRARY_INVALID,
+            HedExceptions.SCHEMA_LOAD_FAILED,
             message=f"Cannot load withStandard schema '{with_standard}'",
             filename=error.filename,
         ) from error
