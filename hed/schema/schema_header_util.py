@@ -24,10 +24,10 @@ def validate_library_name(library_name):
 
 
 def validate_version_string(version_string):
-    """Check validity of the version.
+    """Check that a value is a semantic version.
 
     Parameters:
-        version_string (str):  A version string.
+        version_string (str):  A version string. A value that is not a string, as a JSON header may hold, is an issue.
 
     Returns:
         Union[bool, str]:  If not False, string indicates the issue.
@@ -35,13 +35,14 @@ def validate_version_string(version_string):
     """
     try:
         Version(version_string)
-    except ValueError as e:
+    except (TypeError, ValueError) as e:
         return str(e)
     return False
 
 
 header_attribute_validators = {
     constants.VERSION_ATTRIBUTE: (validate_version_string, HedExceptions.SCHEMA_LOAD_FAILED),
+    constants.WITH_STANDARD_ATTRIBUTE: (validate_version_string, HedExceptions.SCHEMA_LOAD_FAILED),
     constants.LIBRARY_ATTRIBUTE: (validate_library_name, HedExceptions.SCHEMA_LIBRARY_INVALID),
 }
 
@@ -83,6 +84,7 @@ def validate_attributes(attrib_dict, name):
     Raises:
         HedFileError: If any of the following issues are found:
         - Invalid or missing version (SCHEMA_LOAD_FAILED)
+        - A withStandard value that is not a semantic version (SCHEMA_LOAD_FAILED)
         - Invalid combinations of attributes in header
 
     An attribute the specification does not define is kept, not raised: check_compliance reports it as
@@ -99,7 +101,11 @@ def validate_attributes(attrib_dict, name):
                 # The name still identifies the schema, so it loads.
                 issues.append({"code": error_code, "message": had_error})
             elif had_error:
-                raise HedFileError(error_code, f"The header version is not a semantic version: {had_error}", name)
+                raise HedFileError(
+                    error_code,
+                    f"The header {attribute_name} value {attribute_value!r} is not a semantic version: {had_error}",
+                    name,
+                )
 
     if constants.VERSION_ATTRIBUTE not in attrib_dict:
         raise HedFileError(

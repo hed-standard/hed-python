@@ -128,9 +128,9 @@ class TestSingleLibraryMerge(unittest.TestCase):
             _load_schema_version.cache_clear()
             shutil.rmtree(library_only_dir, ignore_errors=True)
 
-    def test_partner_unavailable_is_library_invalid(self):
+    def test_partner_unavailable_is_load_failed(self):
         # A partner version that exists nowhere (folder, cache, or GitHub) must surface as
-        # SCHEMA_LIBRARY_INVALID, the code single-file loading has always used for this.
+        # SCHEMA_LOAD_FAILED, the code for every schema that cannot be found.
         library_only_dir = tempfile.mkdtemp()
         try:
             with open(self.unmerged_path, encoding="utf-8") as fp:
@@ -140,7 +140,7 @@ class TestSingleLibraryMerge(unittest.TestCase):
                 fp.write(text)
             with self.assertRaises(HedFileError) as context:
                 load_schema(bad_partner_path, xml_folder=library_only_dir)
-            self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LIBRARY_INVALID)
+            self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LOAD_FAILED)
             self.assertIn("1.2.3", context.exception.message)
         finally:
             shutil.rmtree(library_only_dir, ignore_errors=True)

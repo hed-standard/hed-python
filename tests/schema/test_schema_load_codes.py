@@ -1,8 +1,8 @@
 """Every failure to load a schema raises HedFileError with SCHEMA_LOAD_FAILED.
 
 A schema that cannot be found (a version, a file path, a URL), a file whose format is invalid in any of the four
-formats, a file without a section that holds elements or attributes, and a header without a semantic version all fail
-to load with that one code. A file without a prologue, an epilogue, or a Sources, Prefixes or External annotations
+formats, a file without a section that holds elements or attributes, a header without a semantic version, and a library
+header whose withStandard is not a semantic version all fail to load with that one code. A file without a prologue, an epilogue, or a Sources, Prefixes or External annotations
 section loads, and compliance reports SCHEMA_SECTION_MISSING. A section out of order loads and is reported too.
 """
 
@@ -88,6 +88,37 @@ class TestNotFound(LoadCodesBase):
                 self.assert_fails(load_schema_version, version, message="is not a semantic version")
         self.assert_fails(load_schema_version, '["8.5.0", oops]', message="not valid JSON")
 
+    def test_spaces_around_entries_of_a_string(self):
+        # Spaces around the entries of a comma-separated string are ignored.
+        expected = load_schema_version("8.4.0,score_2.1.0")
+        for version in ("8.4.0, score_2.1.0", " 8.4.0 , score_2.1.0 ", '"8.4.0, score_2.1.0"'):
+            with self.subTest(version=version):
+                loaded = load_schema_version(version)
+                self.assertEqual(loaded.version, expected.version)
+                self.assertEqual(loaded, expected)
+        self.assertEqual(load_schema_version(" 8.5.0 ").version, "8.5.0")
+        self.assertEqual(load_schema_version("sc:8.4.0, score_2.1.0").schema_namespace, "sc:")
+
+    def test_spaces_and_empty_entries_that_are_refused(self):
+        # A space inside an entry, any space in an entry of a list, and an empty entry are refused.
+        for version in (
+            "8.5.0,",
+            "8.5.0, ",
+            "8.4.0, ,score_2.1.0",
+            ["8.5.0", ""],
+            "sc: score_2.1.0",
+            "8. 5.0",
+            ["8.4.0", " score_2.1.0"],
+            ["8.4.0, score_2.1.0"],
+            '["8.4.0", " score_2.1.0"]',
+            ["8.5.0 "],
+            [" 8.5.0"],
+            "v8.5.0",
+            ["v8.5.0"],
+        ):
+            with self.subTest(version=version):
+                self.assert_fails(load_schema_version, version)
+
 
 class TestFormatInvalid(LoadCodesBase):
     def test_xml(self):
@@ -160,6 +191,98 @@ class TestHeaderVersion(LoadCodesBase):
                 struct["Attributes"] = struct["Attributes"].str.replace('version="8.5.0"', replacement, regex=False)
                 frames["Structure"] = struct
                 self.assert_fails(from_dataframes, frames)
+
+    def test_version_with_a_prefix_or_spaces(self):
+        for version in ("v8.5.0", " 8.5.0 "):
+            with self.subTest(version=version):
+                text = self.xml.replace('version="8.5.0"', f'version="{version}"', 1)
+                self.assert_fails(from_string, text, schema_format=".xml", message=f"version value '{version}'")
+
+    def test_json_version_that_is_not_a_string(self):
+        for version in (8.5, None, ["8.5.0"]):
+            with self.subTest(version=version):
+                text = json.dumps(json.loads(self.json) | {"version": version})
+                self.assert_fails(from_string, text, schema_format=".json", message="is not a semantic version")
+
+
+class TestHeaderWithStandard(LoadCodesBase):
+    """The withStandard value of a library file, merged and unmerged, in each of the four formats."""
+
+    FORMS = [
+        (schema_format, merged) for schema_format in ("xml", "mediawiki", "json", "tsv") for merged in (True, False)
+    ]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        library = load_schema_version("score_2.2.0")
+        cls.texts = {}
+        for merged in (True, False):
+            cls.texts["xml", merged] = library.get_as_xml_string(save_merged=merged)
+            cls.texts["mediawiki", merged] = library.get_as_mediawiki_string(save_merged=merged)
+            cls.texts["json", merged] = library.get_as_json_string(save_merged=merged)
+            cls.texts["tsv", merged] = library.get_as_dataframes(save_merged=merged)
+
+    def load_with(self, schema_format, merged, with_standard):
+        """Load the library with another withStandard value in its header."""
+        source = self.texts[schema_format, merged]
+        if schema_format == "json":
+            data = json.loads(source)
+            self.assertEqual(data["withStandard"], "8.5.0")
+            data["withStandard"] = with_standard
+            return from_string(json.dumps(data), schema_format=".json")
+        old, new = 'withStandard="8.5.0"', f'withStandard="{with_standard}"'
+        if schema_format == "tsv":
+            frames = dict(source)
+            struct = frames["Structure"].copy()
+            self.assertEqual(struct["Attributes"].str.count(old).sum(), 1)
+            struct["Attributes"] = struct["Attributes"].str.replace(old, new, regex=False)
+            frames["Structure"] = struct
+            return from_dataframes(frames)
+        self.assertEqual(source.count(old), 1)
+        return from_string(source.replace(old, new), schema_format=f".{schema_format}")
+
+    def test_not_semantic_does_not_load(self):
+        for schema_format, merged in self.FORMS:
+            for value in ("8.5", "v8.5.0", " 8.5.0 ", ""):
+                with self.subTest(format=schema_format, merged=merged, value=value):
+                    message = f"withStandard value '{value}' is not a semantic version"
+                    self.assert_fails(self.load_with, schema_format, merged, value, message=message)
+
+    def test_json_value_that_is_not_a_string_does_not_load(self):
+        for merged in (True, False):
+            for value in (8.5, None, ["8.5.0"]):
+                with self.subTest(merged=merged, value=value):
+                    self.assert_fails(self.load_with, "json", merged, value, message="is not a semantic version")
+
+    def test_semantic_but_not_released(self):
+        # A merged file holds its own copy of the standard; an unmerged one needs the partner, which is not found.
+        for schema_format, merged in self.FORMS:
+            with self.subTest(format=schema_format, merged=merged):
+                if merged:
+                    self.assertEqual(self.load_with(schema_format, merged, "8.9.0").with_standard, "8.9.0")
+                else:
+                    message = "Cannot load withStandard schema '8.9.0'"
+                    self.assert_fails(self.load_with, schema_format, merged, "8.9.0", message=message)
+
+    def test_partner_too_old_loads_and_is_reported(self):
+        for schema_format, merged in self.FORMS:
+            with self.subTest(format=schema_format, merged=merged):
+                loaded = self.load_with(schema_format, merged, "8.1.0")
+                self.assertEqual(loaded.with_standard, "8.1.0")
+                if schema_format == "xml":
+                    messages = [
+                        issue["message"]
+                        for issue in loaded.check_compliance()
+                        if issue["code"] == HedExceptions.SCHEMA_LIBRARY_INVALID
+                    ]
+                    self.assertTrue(any("earlier than 8.2.0" in message for message in messages), messages[:3])
+
+    def test_released_partner_loads(self):
+        for schema_format, merged in self.FORMS:
+            with self.subTest(format=schema_format, merged=merged):
+                loaded = self.load_with(schema_format, merged, "8.5.0")
+                self.assertEqual((loaded.library, loaded.with_standard), ("score", "8.5.0"))
 
 
 class TestSections(LoadCodesBase):
