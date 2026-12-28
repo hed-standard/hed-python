@@ -634,6 +634,18 @@ class TestOneErrorPerDefect(unittest.TestCase):
     def test_onset_with_a_def_that_has_no_name(self):
         self.check({"(Onset, Def)": [ValidationErrors.TAG_REQUIRES_CHILD]})
 
+    def test_two_def_expand_tags_in_one_group(self):
+        # Each bad value is reported at its Def-expand tag only. The group matches neither definition.
+        hed_string = "(Def-expand/Acc/abc, Def-expand/Freq/xyz, (Acceleration/abc m-per-s^2, Red), (Frequency/xyz Hz))"
+        self.check({hed_string: [ValidationErrors.DEF_EXPAND_INVALID] * 4})
+
+    def test_bad_unit_of_a_definition_without_placeholder(self):
+        defs = DefinitionDict("(Definition/Fix, (Acceleration/4.5 m-per-s^2, Red))", self.schema)
+        validator = HedValidator(self.schema, def_dicts=defs)
+        string_obj = HedString("(Def-expand/Fix, (Acceleration/4.5 m, Red))", self.schema, def_dict=defs)
+        codes = [issue["code"] for issue in validator.run_basic_checks(string_obj, allow_placeholders=False)]
+        self.assertEqual(codes, [ValidationErrors.UNITS_INVALID])
+
     def test_def_expand_value(self):
         def_expand = ValidationErrors.DEF_EXPAND_INVALID
         self.check(
@@ -653,6 +665,10 @@ class TestOneErrorPerDefect(unittest.TestCase):
                 "(Def-expand/Unknown, (Acceleration/abc m-per-s^2))": [ValidationErrors.VALUE_INVALID, def_expand],
                 "(Def-expand/MyDef/3, (Acceleration/abc m-per-s^2))": [ValidationErrors.VALUE_INVALID, def_expand],
                 "(Def-expand/Acc, (Acceleration/abc m-per-s^2, Red))": [ValidationErrors.VALUE_INVALID, def_expand],
+                # Two defects: a bad value or unit, and other contents that are not those of the definition.
+                "(Def-expand/Acc/4.5, (Acceleration/4.5 m, Blue))": [ValidationErrors.UNITS_INVALID, def_expand],
+                "(Def-expand/Acc/abc, (Acceleration/abc m-per-s^2, Blue))": [def_expand] * 2,
+                "(Def-expand/MyDef, (Red, Acceleration/abc m-per-s^2))": [ValidationErrors.VALUE_INVALID, def_expand],
                 # The bad value outside the Def-expand group is another defect.
                 "(Def-expand/Acc/abc, (Acceleration/abc m-per-s^2, Red)), Acceleration/abc m-per-s^2": [
                     ValidationErrors.VALUE_INVALID,

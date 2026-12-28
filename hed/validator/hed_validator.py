@@ -354,14 +354,13 @@ class HedValidator:
             anchor_tags={DefTagNames.DEFINITION_KEY}, include_groups=TopTagReturnType.GROUPS
         )
         all_definition_groups = [group for sub_group in definition_groups for group in sub_group.get_all_groups()]
-        # The id() of a group -> the bad value of a Def-expand tag in it or in a group that holds it, as written in
-        # the Def-expand tag and as the definition writes it.
+        # The id() of a group -> the bad values of the Def-expand tags in it and in the groups that hold it, each as
+        # written in the Def-expand tag and as the definition writes it.
         bad_def_expand_values = {}
         for group in hed_string_obj.get_all_groups():
             is_definition = group in all_definition_groups
-            bad_value = bad_def_expand_values.get(id(group._parent))
-            if bad_value:
-                bad_def_expand_values[id(group)] = bad_value
+            bad_values = bad_def_expand_values.get(id(group._parent), [])
+            bad_def_expand_values[id(group)] = list(bad_values)
             for hed_tag in group.tags():
                 if not self._definitions_allowed and hed_tag.short_base_tag == DefTagNames.DEFINITION_KEY:
                     validation_issues += error_reporter.ErrorHandler.format_error(
@@ -391,9 +390,8 @@ class HedValidator:
                         if hed_tag.short_base_tag == DefTagNames.DEF_EXPAND_KEY and self._ids_of_tags_with_errors(
                             def_issues
                         ):
-                            bad_def_expand_values[id(group)] = (
-                                hed_tag.extension.partition("/")[2],
-                                self._def_validator.value_in_definition(hed_tag),
+                            bad_def_expand_values[id(group)].append(
+                                (hed_tag.extension.partition("/")[2], self._def_validator.value_in_definition(hed_tag))
                             )
                 elif hed_tag.short_base_tag == DefTagNames.DEFINITION_KEY:
                     validation_issues += self._validate_definition_value(hed_tag, allow_placeholders)
@@ -404,9 +402,9 @@ class HedValidator:
                     validation_issues += self.validate_units(hed_tag, allow_placeholders=allow_placeholders)
                 elif not (allow_placeholders and "#" in hed_tag.extension):
                     validation_issues += self.validate_units(hed_tag, allow_placeholders=allow_placeholders)
-                if bad_value:
+                for bad_value, value_in_definition in bad_values:
                     validation_issues[value_start:] = self._without_repeated_value_errors(
-                        validation_issues[value_start:], hed_tag, *bad_value
+                        validation_issues[value_start:], hed_tag, bad_value, value_in_definition
                     )
 
         return validation_issues
@@ -426,7 +424,7 @@ class HedValidator:
                 UNITS_INVALID for units after the value that are not those of the definition.
         """
         value = hed_tag.extension
-        if value != bad_value and not value.startswith(bad_value + " "):
+        if not bad_value or value != bad_value and not value.startswith(bad_value + " "):
             return issues
         own_units = value not in (bad_value, value_in_definition)
         return [

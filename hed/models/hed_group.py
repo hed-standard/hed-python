@@ -417,16 +417,25 @@ class HedGroup:
     def __bool__(self):
         return bool(self.children)
 
-    def _comparison_key(self) -> tuple:
+    def _comparison_key(self, replaced_tags=None) -> tuple:
         """Return the key by which validation compares two groups as the same group, in any order.
 
         The children are compared by ``HedTag._comparison_key`` (a value keeps its case)
         without regard to their order, counting repeats. ``__eq__`` is order-sensitive and is left as it is.
 
+        Parameters:
+            replaced_tags (dict[int, HedTag] or None): The id() of a tag at any level -> the tag to compare instead.
+
         Returns:
             tuple: Equal for two groups with the same children in any order.
         """
-        children = Counter(child._comparison_key() for child in self.children)
+        replaced_tags = replaced_tags or {}
+        children = Counter(
+            child._comparison_key(replaced_tags)
+            if isinstance(child, HedGroup)
+            else replaced_tags.get(id(child), child)._comparison_key()
+            for child in self.children
+        )
         return ("group" if self.is_group else "string", frozenset(children.items()))
 
     def __eq__(self, other):
