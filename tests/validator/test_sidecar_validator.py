@@ -122,6 +122,24 @@ class Test(unittest.TestCase):
         sidecar = Sidecar(io.StringIO(json.dumps({"code": {"HED": ""}})))
         self.assertEqual([issue["code"] for issue in sidecar.validate(self.hed_schema)], ["PLACEHOLDER_INVALID"])
 
+    def test_empty_braces_beside_malformed_braces(self):
+        # Empty braces are reported whatever else is wrong in the string, but not when they are inside other braces.
+        cases = {
+            "{}, {{b}}": [0],
+            "{b{c}}, {}": [8],
+            "{}, {b": [0],
+            "b}, {}": [4],
+            "{}, {}": [0, 4],
+            "{{}}": [],
+            "{b, {}": [],
+        }
+        for string, expected in cases.items():
+            with self.subTest(string=string):
+                self.assertEqual(SidecarValidator._find_empty_braces(string), expected)
+        for annotation in ("Red, {}, {{}}", "Red, {{}}, {}"):
+            with self.subTest(annotation=annotation):
+                self.assertEqual(self.codes_for_annotation(annotation), ["SIDECAR_BRACES_INVALID"] * 2)
+
     def test_malformed_braces(self):
         hed_strings = [
             "column2}, Event, Action",

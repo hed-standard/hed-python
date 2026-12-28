@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import re
 
 from hed.errors import ColumnErrors, DefinitionErrors, ErrorContext, ErrorHandler, SidecarErrors, ValidationErrors
 from hed.errors.error_reporter import check_for_any_errors, sort_issues
@@ -15,8 +14,6 @@ from hed.models.hed_string import HedString
 from hed.models.model_constants import COLUMN_REF_PATTERN, DefTagNames
 from hed.validator.reserved_checker import ReservedChecker
 from hed.validator.util.dup_util import DuplicateChecker
-
-EMPTY_BRACES_PATTERN = re.compile(r"\{\}")
 
 
 # todo: Add/improve validation for definitions being in known columns(right now it just assumes they aren't)
@@ -284,11 +281,10 @@ class SidecarValidator:
                     )
 
                 # Empty braces inside other braces are part of the nesting already reported.
-                if not invalid_locations:
-                    for match in EMPTY_BRACES_PATTERN.finditer(hed_string):
-                        new_issues += error_handler.format_error_with_context(
-                            ColumnErrors.EMPTY_COLUMN_REF, column_name, match.start()
-                        )
+                for loc in self._find_empty_braces(hed_string):
+                    new_issues += error_handler.format_error_with_context(
+                        ColumnErrors.EMPTY_COLUMN_REF, column_name, loc
+                    )
 
                 sub_matches = COLUMN_REF_PATTERN.findall(hed_string)
                 matches.append(sub_matches)
@@ -346,6 +342,27 @@ class SidecarValidator:
                     actual_error=reserved_checker.get_error_code(tag.short_base_tag),
                 )
         return issues
+
+    @staticmethod
+    def _find_empty_braces(hed_string) -> list[int]:
+        """Return the position of each `{}` in a sidecar string that is not inside other braces.
+
+        Parameters:
+            hed_string (str): A sidecar string.
+
+        Returns:
+            list[int]: The position of the opening brace of each.
+        """
+        locations = []
+        depth = 0
+        for i, char in enumerate(hed_string):
+            if char == "{":
+                if depth == 0 and hed_string.startswith("{}", i):
+                    locations.append(i)
+                depth += 1
+            elif char == "}" and depth > 0:
+                depth -= 1
+        return locations
 
     @staticmethod
     def _find_non_matching_braces(hed_string):
