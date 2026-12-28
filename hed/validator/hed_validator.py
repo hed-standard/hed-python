@@ -344,7 +344,7 @@ class HedValidator:
 
         Notes:
             - A bad value of a Def-expand tag is written again in the group beside it. It is reported once, at the
-              Def-expand tag (DEF_EXPAND_INVALID).
+              Def-expand tag (DEF_EXPAND_INVALID). Other units after it in the group are another error.
 
         """
         from hed.models.model_constants import TopTagReturnType
@@ -354,7 +354,8 @@ class HedValidator:
             anchor_tags={DefTagNames.DEFINITION_KEY}, include_groups=TopTagReturnType.GROUPS
         )
         all_definition_groups = [group for sub_group in definition_groups for group in sub_group.get_all_groups()]
-        # The id() of a group -> the bad value of a Def-expand tag in it or in a group that holds it.
+        # The id() of a group -> the bad value of a Def-expand tag in it or in a group that holds it, as written in
+        # the Def-expand tag and as the definition writes it.
         bad_def_expand_values = {}
         for group in hed_string_obj.get_all_groups():
             is_definition = group in all_definition_groups
@@ -372,6 +373,7 @@ class HedValidator:
                 # When placeholders are not allowed, the tag validator has reported each # outside a definition
                 # as PLACEHOLDER_INVALID; the value checks below would report the same # again. Only units
                 # written after it are still checked.
+                value_start = len(validation_issues)
                 placeholder_reported = not allow_placeholders and not is_definition and "#" in hed_tag.extension
                 if placeholder_reported:
                     validation_issues += self._validate_units_after_reported_placeholder(hed_tag)
@@ -389,9 +391,10 @@ class HedValidator:
                         if hed_tag.short_base_tag == DefTagNames.DEF_EXPAND_KEY and self._ids_of_tags_with_errors(
                             def_issues
                         ):
-                            bad_def_expand_values[id(group)] = hed_tag.extension.partition("/")[2]
-                elif bad_value and (hed_tag.extension == bad_value or hed_tag.extension.startswith(bad_value + " ")):
-                    continue
+                            bad_def_expand_values[id(group)] = (
+                                hed_tag.extension.partition("/")[2],
+                                self._def_validator.value_in_definition(hed_tag),
+                            )
                 elif hed_tag.short_base_tag == DefTagNames.DEFINITION_KEY:
                     validation_issues += self._validate_definition_value(hed_tag, allow_placeholders)
                 elif allow_placeholders and self._placeholder_not_whole_value(hed_tag):
@@ -401,8 +404,37 @@ class HedValidator:
                     validation_issues += self.validate_units(hed_tag, allow_placeholders=allow_placeholders)
                 elif not (allow_placeholders and "#" in hed_tag.extension):
                     validation_issues += self.validate_units(hed_tag, allow_placeholders=allow_placeholders)
+                if bad_value:
+                    validation_issues[value_start:] = self._without_repeated_value_errors(
+                        validation_issues[value_start:], hed_tag, *bad_value
+                    )
 
         return validation_issues
+
+    @staticmethod
+    def _without_repeated_value_errors(issues, hed_tag, bad_value, value_in_definition) -> list[dict]:
+        """Remove the errors of a tag in a Def-expand group that repeat the error of the Def-expand tag's value.
+
+        Parameters:
+            issues (list[dict]): The value and unit issues of the tag.
+            hed_tag (HedTag): A tag in the group beside the Def-expand tag.
+            bad_value (str): The value of the Def-expand tag, which is already reported.
+            value_in_definition (str or None): That value as the definition writes it, with any units.
+
+        Returns:
+            list[dict]: The issues that are not a repeat: all of them if the tag has another value, the warnings, and
+                UNITS_INVALID for units after the value that are not those of the definition.
+        """
+        value = hed_tag.extension
+        if value != bad_value and not value.startswith(bad_value + " "):
+            return issues
+        own_units = value not in (bad_value, value_in_definition)
+        return [
+            issue
+            for issue in issues
+            if issue["severity"] != ErrorSeverity.ERROR
+            or (own_units and issue["code"] == ValidationErrors.UNITS_INVALID)
+        ]
 
     def _validate_units_after_reported_placeholder(self, hed_tag) -> list[dict]:
         """Check the value of a tag whose # has already been reported as PLACEHOLDER_INVALID, without that #.

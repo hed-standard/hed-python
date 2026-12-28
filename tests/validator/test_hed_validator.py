@@ -644,6 +644,15 @@ class TestOneErrorPerDefect(unittest.TestCase):
                 "(Def-expand/Acc/4.5, (Acceleration/4.5 m, Red))": [ValidationErrors.UNITS_INVALID],
                 "(Def-expand/Acc/4.5, (Acceleration/4.5 m-per-s^2, Blue))": [def_expand],
                 "(Def-expand/Acc/4.5, (Acceleration/4.5 m-per-s^2, Red))": [],
+                "(Def-expand/Acc/4.5 m, (Acceleration/4.5 m m-per-s^2, Red))": [def_expand],
+                "(Def-expand/Acc/4.5 m, (Acceleration/4.5 m, Red))": [def_expand],
+                "(Def-expand/Acc/abc, (Acceleration/abc, Red))": [def_expand],
+                # Two defects: units in the group that are not those of the definition, or a name or value that does
+                # not fit a definition beside a bad value in the group.
+                "(Def-expand/Acc/abc, (Acceleration/abc fish, Red))": [def_expand, ValidationErrors.UNITS_INVALID],
+                "(Def-expand/Unknown, (Acceleration/abc m-per-s^2))": [ValidationErrors.VALUE_INVALID, def_expand],
+                "(Def-expand/MyDef/3, (Acceleration/abc m-per-s^2))": [ValidationErrors.VALUE_INVALID, def_expand],
+                "(Def-expand/Acc, (Acceleration/abc m-per-s^2, Red))": [ValidationErrors.VALUE_INVALID, def_expand],
                 # The bad value outside the Def-expand group is another defect.
                 "(Def-expand/Acc/abc, (Acceleration/abc m-per-s^2, Red)), Acceleration/abc m-per-s^2": [
                     ValidationErrors.VALUE_INVALID,
