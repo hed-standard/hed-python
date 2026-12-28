@@ -204,24 +204,27 @@ class SchemaLoader(ABC):
         return self._schema._add_tag_to_dict(entry.name, entry, key_class)
 
     @staticmethod
-    def find_rooted_entry(tag_entry, schema, loading_merged):
+    def find_rooted_entry(tag_entry, schema, loading_merged, full_paths=False):
         """This semi-validates rooted tags, raising an exception on major errors
 
         Parameters:
             tag_entry(HedTagEntry): the possibly rooted tag
             schema(HedSchema): The schema being loaded
             loading_merged(bool): If this schema was already merged before loading
+            full_paths(bool): If the file gives every tag its path in the merged schema, as JSON does. A rooted tag of
+                an unmerged file is then already under its anchor, instead of at the top level.
 
         Returns:
             Union[HedTagEntry, None]: The base tag entry from the standard schema
                 Returns None if this tag isn't rooted
 
         :raises HedFileError:
-            - A rooted attribute is found in a non-paired schema
             - A rooted attribute is not a string
-            - A rooted attribute was found on a non-root node in an unmerged schema.
-            - A rooted attribute is found on a root node in a merged schema.
             - A rooted attribute indicates a tag that doesn't exist in the base schema.
+
+        Notes:
+            - A rooted attribute in a schema with no partner, and a rooted tag in the wrong place, are load issues: the
+              schema loads and check_compliance reports SCHEMA_LIBRARY_INVALID.
         """
         rooted_tag = tag_entry.has_attribute(constants.HedKey.Rooted, return_value=True)
         if rooted_tag is not None:
@@ -241,7 +244,7 @@ class SchemaLoader(ABC):
                     schema.name,
                 )
 
-            if tag_entry.parent_name and not loading_merged:
+            if tag_entry.parent_name and not loading_merged and not full_paths:
                 # Loaded past: the node stays where it is; check_compliance reports it.
                 record_load_issue(
                     schema,
@@ -260,18 +263,19 @@ class SchemaLoader(ABC):
                 return None
 
             if (
-                loading_merged
+                tag_entry.parent_name
                 and tag_entry.parent_name.split("/")[-1].casefold() != rooted_tag.split("/")[-1].casefold()
             ):
-                # In a merged schema a node with rooted=XXX is a direct child of XXX
-                # (SCHEMA_LIBRARY_INVALID). XXX may be written in short or long form, as the anchor lookup
+                # In a merged schema, and in a file that gives full paths, a node with rooted=XXX is a direct child
+                # of XXX (SCHEMA_LIBRARY_INVALID). XXX may be written in short or long form, as the anchor lookup
                 # schema.tags.get accepts both; short names are unique, so the last segments are compared.
                 # Loaded past: the node stays where it is; check_compliance reports it.
                 record_load_issue(
                     schema,
                     HedExceptions.SCHEMA_LIBRARY_INVALID,
                     f"Found rooted tag '{tag_entry.short_tag_name}' with rooted={rooted_tag} under "
-                    f"'{tag_entry.parent_name}' in a merged schema; it must be a direct child of '{rooted_tag}'.",
+                    f"'{tag_entry.parent_name}' in {'a merged' if loading_merged else 'an unmerged'} schema; "
+                    f"it must be a direct child of '{rooted_tag}'.",
                 )
                 return None
 

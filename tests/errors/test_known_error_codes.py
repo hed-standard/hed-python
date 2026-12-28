@@ -23,9 +23,7 @@ HEDTOOLS_OWN_CODES = {
     "SCHEMA_INVALID_CAPITALIZATION",
     "SCHEMA_PRERELEASE_VERSION_USED",
     "SIDECAR_AND_OTHER_COLUMNS",
-    "UNKNOWN_COLUMN_TYPE",
     "Unknown",
-    "WRONG_HED_DATA_TYPE",
 }
 
 BASE_URL = "https://www.hedtags.org/hed-specification/Appendix_B.html#"

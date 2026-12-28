@@ -79,8 +79,16 @@ class SidecarValidator:
 
         # todo: Break this function up
         all_ref_columns = sidecar.get_column_refs()
-        # The annotations of every column, built once: each string with references substitutes from them.
-        refs_strings = {data.column_name: list(data.get_hed_strings()) for data in sidecar}
+        # The annotations of every column, built once: each string with references substitutes from them. An annotation
+        # with a definition may not be in a referenced column at all, so it is reported there and not substituted.
+        refs_strings = {
+            data.column_name: [
+                hed_string
+                for hed_string in data.get_hed_strings()
+                if data.column_name not in all_ref_columns or not self._holds_definition(hed_string)
+            ]
+            for data in sidecar
+        }
         definition_checks = {}
         reported_definitions = set()
         for column_data in sidecar:
@@ -126,7 +134,9 @@ class SidecarValidator:
                     error_handler.pop_error_context()  # Category key
 
             error_handler.pop_error_context()  # Column Name
-        issues += self._check_definitions_bad_spot(definition_checks, error_handler, reported_definitions)
+        issues += self._check_definitions_bad_spot(
+            definition_checks, error_handler, reported_definitions, ref_columns=all_ref_columns
+        )
         # Extracting the definitions validates each string that holds one, and the checks above validate it again,
         # so an extraction issue is added only when those checks did not report it (issue #1528).
         reported = {self._issue_key(issue) for issue in issues}
@@ -270,6 +280,12 @@ class SidecarValidator:
                         ColumnErrors.MALFORMED_COLUMN_REF, column_name, loc, bad_symbol
                     )
 
+                # Empty braces inside other braces are part of the nesting already reported.
+                for loc in self._find_empty_braces(hed_string):
+                    new_issues += error_handler.format_error_with_context(
+                        ColumnErrors.EMPTY_COLUMN_REF, column_name, loc
+                    )
+
                 sub_matches = COLUMN_REF_PATTERN.findall(hed_string)
                 matches.append(sub_matches)
                 for match in sub_matches:
@@ -328,23 +344,59 @@ class SidecarValidator:
         return issues
 
     @staticmethod
+    def _find_empty_braces(hed_string) -> list[int]:
+        """Return the position of each `{}` in a sidecar string that is not inside other braces.
+
+        Parameters:
+            hed_string (str): A sidecar string.
+
+        Returns:
+            list[int]: The position of the opening brace of each.
+        """
+        locations = []
+        depth = 0
+        for i, char in enumerate(hed_string):
+            if char == "{":
+                if depth == 0 and hed_string.startswith("{}", i):
+                    locations.append(i)
+                depth += 1
+            elif char == "}" and depth > 0:
+                depth -= 1
+        return locations
+
+    @staticmethod
     def _find_non_matching_braces(hed_string):
+        """Return the positions of the braces that do not form simple column references.
+
+        Parameters:
+            hed_string (str): A sidecar string.
+
+        Returns:
+            list[int]: One position per problem: the outer opening brace of nested braces (`{{b}}` has one), an
+                opening brace that is not closed, and a closing brace that was not opened.
+        """
         issues = []
-        open_brace_index = -1
+        depth = 0
+        outer_index = -1
+        nested = False
 
         for i, char in enumerate(hed_string):
             if char == "{":
-                if open_brace_index >= 0:  # Nested brace detected
-                    issues.append(open_brace_index)
-                open_brace_index = i
+                if depth == 0:
+                    outer_index = i
+                    nested = False
+                elif not nested:
+                    issues.append(outer_index)
+                    nested = True
+                depth += 1
             elif char == "}":
-                if open_brace_index >= 0:
-                    open_brace_index = -1
+                if depth > 0:
+                    depth -= 1
                 else:
                     issues.append(i)
 
-        if open_brace_index >= 0:
-            issues.append(open_brace_index)
+        if depth > 0 and not nested:
+            issues.append(outer_index)
 
         return issues
 
@@ -412,8 +464,6 @@ class SidecarValidator:
         """Validates a categorical column in a json sidecar."""
         val_issues = []
         raw_hed_dict = dict_for_entry["HED"]
-        if not raw_hed_dict:
-            val_issues += error_handler.format_error_with_context(SidecarErrors.BLANK_HED_STRING)
         for key_name, hed_string in raw_hed_dict.items():
             error_handler.push_error_context(ErrorContext.SIDECAR_KEY_NAME, key_name)
             # A column value matches a key only when identical, so a padded key could only
@@ -426,14 +476,14 @@ class SidecarValidator:
             # value with no annotation is given "n/a". A tab or other whitespace is already CHARACTER_INVALID.
             if isinstance(hed_string, str) and not hed_string.strip(" "):
                 val_issues += error_handler.format_error_with_context(SidecarErrors.SIDECAR_ANNOTATION_EMPTY, key_name)
-            elif not hed_string:
-                val_issues += error_handler.format_error_with_context(SidecarErrors.BLANK_HED_STRING)
             elif not isinstance(hed_string, str):
                 val_issues += error_handler.format_error_with_context(
                     SidecarErrors.WRONG_HED_DATA_TYPE, given_type=type(hed_string), expected_type="str"
                 )
             elif key_name in self.reserved_category_values:
                 val_issues += error_handler.format_error_with_context(SidecarErrors.SIDECAR_NA_USED, column_name)
+            elif key_name in self.reserved_column_names:
+                val_issues += error_handler.format_error_with_context(SidecarErrors.SIDECAR_HED_USED)
             error_handler.pop_error_context()
         return val_issues
 
@@ -494,28 +544,39 @@ class SidecarValidator:
                 return list(definition_tags)
         return []
 
-    def _check_definitions_bad_spot(self, definition_checks, error_handler, reported_definitions=None):
-        """Report the definitions of a column in which some entries have definitions and some do not.
+    def _holds_definition(self, hed_string) -> bool:
+        """Return True if a sidecar string has a Definition tag at any level."""
+        hed_string_obj = HedString(hed_string, hed_schema=self._schema)
+        return bool(hed_string_obj.find_tags({DefTagNames.DEFINITION_KEY}, recursive=True, include_groups=0))
+
+    def _check_definitions_bad_spot(self, definition_checks, error_handler, reported_definitions=None, ref_columns=()):
+        """Report definitions beside other annotations in an entry, and definitions in a referenced entry.
 
         Parameters:
             definition_checks (dict): Column name -> list, per entry, of the Definition tags it holds.
             error_handler (ErrorHandler): Sets the context for the error reporting.
             reported_definitions (set or None): ids of Definition tags already reported for their own entry,
                 which are not reported again.
+            ref_columns (iterable): The names that the sidecar has in curly braces. Such a name is the name of a
+                column, so its entry may not hold a definition (DEFINITION_INVALID).
 
         Returns:
-            list[dict]: BAD_DEFINITION_LOCATION issues.
+            list[dict]: BAD_DEFINITION_LOCATION issues, one per definition.
         """
         issues = []
         reported_definitions = reported_definitions or set()
         for col_name, has_def in definition_checks.items():
             error_handler.push_error_context(ErrorContext.SIDECAR_COLUMN_NAME, col_name)
             def_check = {bool(d) for d in has_def}
-            if len(def_check) != 1:
+            is_ref_column = col_name in ref_columns
+            if is_ref_column or len(def_check) != 1:
                 flat_def_list = [d for defs in has_def for d in defs if id(d) not in reported_definitions]
                 for d in flat_def_list:
                     issues += error_handler.format_error_with_context(
-                        DefinitionErrors.BAD_DEFINITION_LOCATION, d, reason="entry"
+                        DefinitionErrors.BAD_DEFINITION_LOCATION,
+                        d,
+                        reason="reference" if is_ref_column else "entry",
+                        column_name=col_name,
                     )
             error_handler.pop_error_context()
 

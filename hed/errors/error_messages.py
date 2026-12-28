@@ -431,7 +431,7 @@ def sidecar_error_blank_hed_string():
     return "No HED string found for Value or Category column."
 
 
-@hed_error(SidecarErrors.WRONG_HED_DATA_TYPE)
+@hed_error(SidecarErrors.WRONG_HED_DATA_TYPE, actual_code=ValidationErrors.SIDECAR_INVALID)
 def sidecar_error_hed_data_type(expected_type, given_type):
     return f"Invalid datatype in metadata (e.g., a BIDS sidecar or NWB meanings). Should be '{expected_type}', but got '{given_type}'"
 
@@ -446,12 +446,9 @@ def sidecar_error_too_many_pound_signs(pound_sign_count):
     return f"There should be no # characters in an annotation for a category value. Found {pound_sign_count}"
 
 
-@hed_error(SidecarErrors.UNKNOWN_COLUMN_TYPE)
+@hed_error(SidecarErrors.UNKNOWN_COLUMN_TYPE, actual_code=ValidationErrors.SIDECAR_INVALID)
 def sidecar_error_unknown_column(column_name):
-    return (
-        f"Could not automatically identify column '{column_name}' type from file. "
-        "Most likely the column definition in question needs a # sign to replace a number somewhere."
-    )
+    return f"The 'HED' value of column '{column_name}' must be a string or a dictionary whose values are strings."
 
 
 @hed_error(SidecarErrors.SIDECAR_HED_USED, actual_code=ValidationErrors.SIDECAR_INVALID)
@@ -543,6 +540,11 @@ def def_error_bad_location(tag, reason=None, column_name=None):
         return (
             f"'{str(tag)}' is in a sidecar string that also holds annotations that are not definitions; "
             "a string with a definition may hold only definition groups."
+        )
+    if reason == "reference":
+        return (
+            f"'{str(tag)}' is in the sidecar entry of column '{column_name}', which another entry names in braces; "
+            "definitions belong in an entry whose key is not a column name."
         )
     if reason == "entry":
         return (
@@ -637,6 +639,11 @@ def nested_column_ref(column_name, ref_column):
         f"Column {column_name} has a nested reference to {ref_column}. "
         f"Column reference columns cannot contain other column references."
     )
+
+
+@hed_error(ColumnErrors.EMPTY_COLUMN_REF, actual_code=SidecarErrors.SIDECAR_BRACES_INVALID)
+def empty_column_ref(column_name, index):
+    return f"Column {column_name} has empty curly braces at index {index}: a column reference must name a column."
 
 
 @hed_error(ColumnErrors.MALFORMED_COLUMN_REF, actual_code=SidecarErrors.SIDECAR_BRACES_INVALID)

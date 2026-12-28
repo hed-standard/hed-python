@@ -349,6 +349,18 @@ class TestHedSchemaDF(unittest.TestCase):
         self.assertIsNotNone(output_dfs, "Should be able to process schema")
         self.assertIn(df_constants.TAG_KEY, output_dfs, "Should produce tag DataFrame")
 
+    def test_unit_columns_do_not_depend_on_rows(self):
+        columns = [
+            df_constants.hed_id,
+            df_constants.name,
+            df_constants.subclass_of,
+            df_constants.attributes,
+            df_constants.dcdescription,
+            df_constants.has_unit_class,
+        ]
+        self.assertEqual(list(create_empty_dataframes()[df_constants.UNIT_KEY].columns), columns)
+        self.assertEqual(list(self.schema.get_as_dataframes()[df_constants.UNIT_KEY].columns), columns)
+
     def test_unit_columns_with_has_unit_class(self):
         """Test that unit DataFrames have hasUnitClass column populated correctly."""
         from hed.schema.schema_io.schema2df import Schema2DF

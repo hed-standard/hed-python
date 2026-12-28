@@ -54,6 +54,12 @@ class SchemaLoaderXML(SchemaLoader):
                 HedExceptions.SCHEMA_LOAD_FAILED, f"The XML is not well formed: {e.msg}", self.name
             ) from e
 
+        if root.tag != xml_constants.SCHEMA_ROOT_ELEMENT:
+            raise HedFileError(
+                HedExceptions.SCHEMA_LOAD_FAILED,
+                f"The root element is '{root.tag}', not '{xml_constants.SCHEMA_ROOT_ELEMENT}'.",
+                self.name,
+            )
         return root
 
     def _get_header_attributes(self, root_element):
@@ -409,9 +415,11 @@ class SchemaLoaderXML(SchemaLoader):
             str: The value of the element's tag.
 
         Notes:
-            If the element doesn't have the tag then it will return an empty string.
+            - An element with no name element, or an empty one, is SCHEMA_LOAD_FAILED. For any other missing tag the
+              result is an empty string.
 
         """
+        parent_element = element.tag
         element = element.find(tag_name)
         if element is not None:
             if element.text is None and tag_name != "units":
@@ -421,6 +429,12 @@ class SchemaLoaderXML(SchemaLoader):
                     self.name,
                 )
             return element.text
+        if tag_name == xml_constants.NAME_ELEMENT:
+            raise HedFileError(
+                HedExceptions.SCHEMA_LOAD_FAILED,
+                f"A '{parent_element}' element has no '{tag_name}' element.",
+                self.name,
+            )
         return ""
 
     @staticmethod

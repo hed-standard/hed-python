@@ -221,9 +221,14 @@ class TagValidator:
 
         Notes:
             - Invalid placeholder may appear in the extension/value portion of a tag.
+            - A reserved tag that takes no value and may not be extended (``Onset/#``) is not reported here: its
+              extension is already TAG_EXTENSION_INVALID, whatever it holds. ``Duration/#`` is reported here.
 
         """
         validation_issues = []
+        no_extension_tags = ReservedChecker.get_instance().no_extension_tags
+        if original_tag.short_base_tag in no_extension_tags and not original_tag.is_takes_value_tag():
+            return validation_issues
         if not is_definition:
             starting_index = len(original_tag.org_base_tag) + 1
             for i, character in enumerate(original_tag.extension):

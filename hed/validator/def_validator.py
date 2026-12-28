@@ -22,12 +22,12 @@ class DefValidator(DefinitionDict):
         """
         super().__init__(def_dicts, hed_schema=hed_schema)
 
-    def validate_def_tags(self, hed_string_obj) -> list[dict]:
+    def validate_def_tags(self, hed_string_obj, tags_with_errors=frozenset()) -> list[dict]:
         """Validate Def/Def-Expand tags.
 
         Parameters:
             hed_string_obj (HedString): The HED string to process.
-            hed_validator (HedValidator): Used to validate the placeholder replacement.
+            tags_with_errors (set[int]): The id() of each tag that already has an error of its own.
 
         Returns:
             list[dict]: Issues found related to validating defs. Each issue is a dictionary.
@@ -35,6 +35,8 @@ class DefValidator(DefinitionDict):
         Notes:
             - A Def or Def-expand tag inside a definition is not looked up. It may not be there whatever it
               names, and is reported once, as DEFINITION_INVALID.
+            - A bad value or unit in a Def-expand group that already has an error is not reported a second time as a
+              difference from the definition. Any other difference is.
         """
         # This is needed primarily to validate the contents of a def-expand matches the default.
         def_issues = []
@@ -46,7 +48,7 @@ class DefValidator(DefinitionDict):
                     DefinitionErrors.DEF_TAG_IN_DEFINITION, tag=def_tag, def_name=tags_in_definitions[id(def_tag)]
                 )
                 continue
-            def_issues += self._validate_def_contents(def_tag, def_expand_group)
+            def_issues += self._validate_def_contents(def_tag, def_expand_group, tags_with_errors)
 
         return def_issues
 
@@ -90,13 +92,15 @@ class DefValidator(DefinitionDict):
         def_issues += ErrorHandler.format_error(error_code, tag=def_tag)
         return def_issues
 
-    def _validate_def_contents(self, def_tag, def_expand_group) -> list[dict]:
+    def _validate_def_contents(self, def_tag, def_expand_group, tags_with_errors=frozenset()) -> list[dict]:
         """Check for issues with expanding a tag from Def to a Def-expand tag group
 
         Parameters:
             def_tag (HedTag): Source HED tag that may be a Def or Def-expand tag.
             def_expand_group (HedGroup or HedTag): Source group for this def-expand tag.
                                                    Same as def_tag if this is not a def-expand tag.
+            tags_with_errors (set[int]): The id() of each tag that already has an error of its own.
+
         Returns:
             list[dict]: Issues found from validating placeholders.
 
@@ -121,7 +125,9 @@ class DefValidator(DefinitionDict):
         # Check the special case of a definition without contents.
         def_contents = def_entry.get_definition(def_tag, placeholder_value=placeholder, return_copy_of_tag=True)
         # Tag names compare without regard to case and values exactly as written, in any order.
-        if is_def_expand_tag and def_expand_group._comparison_key() != def_contents._comparison_key():
+        if is_def_expand_tag and def_contents._comparison_key() != def_expand_group._comparison_key(
+            self._reported_tags_as_defined(def_tag, def_expand_group, def_contents, tags_with_errors)
+        ):
             return ErrorHandler.format_error(
                 ValidationErrors.HED_DEF_EXPAND_INVALID,
                 tag=def_tag,
@@ -130,6 +136,51 @@ class DefValidator(DefinitionDict):
             )
 
         return []
+
+    @staticmethod
+    def _reported_tags_as_defined(def_tag, def_expand_group, def_contents, tags_with_errors) -> dict[int, HedTag]:
+        """Pair each tag of a Def-expand group whose value is already reported with its tag in the definition.
+
+        Parameters:
+            def_tag (HedTag): The Def-expand tag.
+            def_expand_group (HedGroup): The group that holds it.
+            def_contents (HedGroup): The group as the definition gives it.
+            tags_with_errors (set[int]): The id() of each tag that already has an error of its own.
+
+        Returns:
+            dict[int, HedTag]: The id() of a tag of def_expand_group -> the tag of def_contents with the same name. A
+                tag is included if it has an error, or if it repeats the value of a Def-expand tag that has one.
+        """
+        if not tags_with_errors:
+            return {}
+        found_tags = [tag for tag in def_expand_group.get_all_tags() if tag is not def_tag]
+        found_keys = {tag._comparison_key() for tag in found_tags}
+        unpaired = [tag for tag in def_contents.get_all_tags() if tag._comparison_key() not in found_keys]
+        bad_value = def_tag.extension.partition("/")[2] if id(def_tag) in tags_with_errors else ""
+        replaced = {}
+        for tag in found_tags:
+            repeats_value = bad_value and (tag.extension == bad_value or tag.extension.startswith(bad_value + " "))
+            if id(tag) not in tags_with_errors and not repeats_value:
+                continue
+            defined = next((other for other in unpaired if other.short_base_tag == tag.short_base_tag), None)
+            if defined is not None:
+                unpaired = [other for other in unpaired if other is not defined]
+                replaced[id(tag)] = defined
+        return replaced
+
+    def value_in_definition(self, def_tag) -> str | None:
+        """Return the value of a Def or Def-expand tag as its definition writes it, or None if there is none.
+
+        Parameters:
+            def_tag (HedTag): A Def or Def-expand tag.
+
+        Returns:
+            str or None: ``3 Hz`` for ``Def/Freq/3`` if the definition has ``Frequency/# Hz``.
+        """
+        tag_label, _, value = def_tag.extension.partition("/")
+        def_entry = self.defs.get(tag_label.casefold())
+        template_tag = def_entry.contents.find_placeholder_tag() if def_entry and def_entry.contents else None
+        return template_tag.extension.replace("#", value, 1) if template_tag else None
 
     def validate_def_value_units(self, def_tag, hed_validator, allow_placeholders=False) -> list[dict]:
         """Equivalent to HedValidator.validate_units for the special case of a Def or Def-expand tag"""
@@ -239,6 +290,9 @@ class DefValidator(DefinitionDict):
         return hed_string_obj.find_top_level_tags(anchor_tags=DefTagNames.TEMPORAL_KEYS)
 
     def _handle_onset_or_offset(self, def_tag) -> list[dict]:
+        if not def_tag.extension:
+            # No definition name to look up: reported once, as TAG_REQUIRES_CHILD, by the tag validator.
+            return []
         def_name, _, placeholder = def_tag.extension.partition("/")
 
         def_entry = self.defs.get(def_name.casefold())

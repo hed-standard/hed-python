@@ -71,7 +71,12 @@ class StringValidator:
 
         Returns:
             list: A validation issues list. Each issue is a dictionary.
+
+        Notes:
+            - A comma that seems missing only because a parenthesis has no partner (`)Red(`, `Description/a(b`) is not
+              reported: the parenthesis is already PARENTHESES_MISMATCH. `Red (Blue), (Green` has both errors.
         """
+        unmatched = self._unmatched_parentheses(hed_string)
         last_non_empty_valid_character = ""
         last_non_empty_valid_index = 0
         current_tag = ""
@@ -90,13 +95,17 @@ class StringValidator:
                     continue
                 current_tag = ""
             elif current_character == self.OPENING_GROUP_CHARACTER:
-                if current_tag.strip() == self.OPENING_GROUP_CHARACTER:
+                after_unmatched = last_non_empty_valid_character == ")" and last_non_empty_valid_index in unmatched
+                if current_tag.strip() == self.OPENING_GROUP_CHARACTER or i in unmatched or after_unmatched:
                     current_tag = ""
                 else:
                     issues += ErrorHandler.format_error(ValidationErrors.COMMA_MISSING, tag=current_tag)
             elif last_non_empty_valid_character == "," and current_character == self.CLOSING_GROUP_CHARACTER:
                 issues += ErrorHandler.format_error(ValidationErrors.TAG_EMPTY, source_string=hed_string, char_index=i)
-            elif self._comma_is_missing_after_closing_parentheses(last_non_empty_valid_character, current_character):
+            elif (
+                self._comma_is_missing_after_closing_parentheses(last_non_empty_valid_character, current_character)
+                and last_non_empty_valid_index not in unmatched
+            ):
                 issues += ErrorHandler.format_error(ValidationErrors.COMMA_MISSING, tag=current_tag[:-1])
                 break
             last_non_empty_valid_character = current_character
@@ -106,6 +115,21 @@ class StringValidator:
                 ValidationErrors.TAG_EMPTY, char_index=last_non_empty_valid_index, source_string=hed_string
             )
         return issues
+
+    @staticmethod
+    def _unmatched_parentheses(hed_string) -> set[int]:
+        """Return the positions of the parentheses of a HED string that have no partner."""
+        opened = []
+        unmatched = set()
+        for index, character in enumerate(hed_string):
+            if character == "(":
+                opened.append(index)
+            elif character == ")":
+                if opened:
+                    opened.pop()
+                else:
+                    unmatched.add(index)
+        return unmatched.union(opened)
 
     @staticmethod
     def _comma_is_missing_after_closing_parentheses(last_non_empty_character, current_character):

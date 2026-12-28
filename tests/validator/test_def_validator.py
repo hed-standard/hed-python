@@ -421,9 +421,9 @@ class TestDefValueCharacterIndex(unittest.TestCase):
     def test_def_expand_value_index_is_within_the_def_expand_tag(self):
         issues = self.issues("(Def-expand/Test/a?, (Label/a?))")
         messages = [issue["message"] for issue in issues]
-        self.assertEqual(len(messages), 2)
-        self.assertTrue(any('at index 17 of "Def-expand/Test/a?"' in message for message in messages), messages)
-        self.assertTrue(any('at index 7 of "Label/a?"' in message for message in messages), messages)
+        # The same value in the group is not reported again.
+        self.assertEqual(len(messages), 1)
+        self.assertIn('at index 17 of "Def-expand/Test/a?"', messages[0])
 
     def test_a_plain_tag_is_unchanged(self):
         issues = self.issues("Label/a?")
