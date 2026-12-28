@@ -694,6 +694,7 @@ class SchemaLoaderWiki(SchemaLoader):
         current_section_number = 2
         strings_for_section = {}
         strings_for_section[current_section_name] = []
+        reported_after_end = False
         for line_number, line in enumerate(wiki_lines):
             # Header is handled earlier
             if line_number == 0:
@@ -721,6 +722,12 @@ class SchemaLoaderWiki(SchemaLoader):
                 or current_section_name == wiki_constants.EPILOGUE_SECTION_ELEMENT
             ):
                 strings_for_section[current_section_name].append((line_number + 1, line))
+            elif current_section_name == wiki_constants.END_SCHEMA_STRING:
+                # Nothing belongs between the end of the tags and the next section. The first line is reported.
+                if stripped_line and not reported_after_end:
+                    msg = f"Found text between '{wiki_constants.END_SCHEMA_STRING}' and the next section"
+                    self._add_fatal_error(line_number + 1, line, msg, HedExceptions.SCHEMA_LOAD_FAILED)
+                    reported_after_end = True
             else:
                 line = self._remove_nowiki_tag_from_line(line_number + 1, stripped_line)
                 if line:

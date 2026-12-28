@@ -13,6 +13,7 @@ import unittest
 
 import pandas as pd
 
+from hed.errors import HedExceptions, HedFileError
 from hed.schema import from_string, load_schema, load_schema_version
 from hed.schema.schema_io import df_constants
 
@@ -117,6 +118,33 @@ class TestSchemaFormatRoundtrip(unittest.TestCase):
 
         # Test unmerged format (library tags only)
         self._test_format_roundtrip(schema, "lang_1.1.0", save_merged=False)
+
+    def test_unmerged_json_rooted_tags(self):
+        """A rooted tag of an unmerged JSON file has its full path, under the partner tag that it names."""
+        schema = load_schema_version("lang_1.1.0")
+        path = os.path.join(self.temp_dir, "lang_rooted.json")
+        schema.save_as_json(path, save_merged=False)
+        with open(path, encoding="utf-8") as fp:
+            text = fp.read()
+
+        def rooted_messages(rooted):
+            data = json.loads(text)
+            for key in ("attributes", "explicitAttributes"):
+                self.assertEqual(data["tags"]["Language"][key]["rooted"], "Item")
+                data["tags"]["Language"][key]["rooted"] = rooted
+            loaded = from_string(json.dumps(data), schema_format=".json")
+            self.assertEqual(loaded.tags["Language"].long_tag_name, "Item/Language")
+            issues = loaded.check_compliance()
+            return [issue["message"] for issue in issues if "rooted" in issue["message"]]
+
+        self.assertEqual(rooted_messages("Item"), [])
+        self.assertEqual(rooted_messages("item"), [])
+        messages = rooted_messages("Event")
+        self.assertEqual(len(messages), 1)
+        self.assertIn("must be a direct child of 'Event'", messages[0])
+        with self.assertRaises(HedFileError) as context:
+            rooted_messages("No-such-tag")
+        self.assertEqual(context.exception.code, HedExceptions.SCHEMA_LIBRARY_INVALID)
 
     def test_format_compatibility_standard(self):
         """Test that all formats produce identical schemas for standard schema."""

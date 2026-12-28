@@ -126,6 +126,7 @@ class ValidationErrors:
 
 class SidecarErrors:
     # These are for json sidecar validation errors(sidecars can also produce most normal validation errors)
+    # No longer reported (an empty HED dictionary is valid, null is WRONG_HED_DATA_TYPE); kept so existing imports work.
     BLANK_HED_STRING = "BLANK_HED_STRING"
     WRONG_HED_DATA_TYPE = "WRONG_HED_DATA_TYPE"
     INVALID_POUND_SIGNS_VALUE = "INVALID_POUND_SIGNS_VALUE"
@@ -275,6 +276,7 @@ class ColumnErrors:
     SELF_COLUMN_REF = "SELF_COLUMN_REF"
     NESTED_COLUMN_REF = "NESTED_COLUMN_REF"
     MALFORMED_COLUMN_REF = "MALFORMED_COLUMN_REF"
+    EMPTY_COLUMN_REF = "EMPTY_COLUMN_REF"
 
 
 class TagQualityErrors:

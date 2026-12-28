@@ -491,7 +491,7 @@ class SchemaLoaderJSON(SchemaLoader):
         # after every tag is in, because the order of the members of a JSON object carries no meaning: an anchor
         # may be listed after the nodes rooted under it.
         for entry in rooted_entries:
-            self.find_rooted_entry(entry, self._schema, self._loading_merged)
+            self.find_rooted_entry(entry, self._schema, self._loading_merged, full_paths=True)
 
     def _create_tag_entry(self, long_form, tag_data, is_takes_value_placeholder=False):
         """Create a tag entry from JSON data.

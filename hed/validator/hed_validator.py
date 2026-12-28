@@ -3,7 +3,7 @@
 import re
 
 from hed.errors import error_reporter
-from hed.errors.error_types import DefinitionErrors, ValidationErrors
+from hed.errors.error_types import DefinitionErrors, ErrorSeverity, ValidationErrors
 from hed.models.model_constants import DefTagNames
 from hed.validator.def_validator import DefValidator
 from hed.validator.util import CharRexValidator, GroupValidator, StringValidator, TagValidator, UnitValueValidator
@@ -96,8 +96,9 @@ class HedValidator:
         issues += hed_string._calculate_to_canonical_forms(self._hed_schema)
         if error_reporter.check_for_any_errors(issues):
             return issues
-        issues += self._validate_individual_tags_in_hed_string(hed_string, allow_placeholders=allow_placeholders)
-        issues += self._def_validator.validate_def_tags(hed_string)
+        tag_issues = self._validate_individual_tags_in_hed_string(hed_string, allow_placeholders=allow_placeholders)
+        issues += tag_issues
+        issues += self._def_validator.validate_def_tags(hed_string, self._ids_of_tags_with_errors(tag_issues))
         return issues
 
     def run_full_string_checks(self, hed_string, *, required_tags=True, unique_tags=True) -> list[dict]:
@@ -322,6 +323,15 @@ class HedValidator:
 
         return issues
 
+    @staticmethod
+    def _ids_of_tags_with_errors(issues) -> set[int]:
+        """Return the id() of each tag that the given issues report an error (not a warning) for."""
+        return {
+            id(issue["source_tag"])
+            for issue in issues
+            if "source_tag" in issue and issue["severity"] == ErrorSeverity.ERROR
+        }
+
     def _validate_individual_tags_in_hed_string(self, hed_string_obj, allow_placeholders=False) -> list[dict]:
         """Validate individual tags in a HED string.
 
@@ -332,6 +342,10 @@ class HedValidator:
         Returns:
            list[dict]: The issues associated with the individual tags. Each issue is a dictionary.
 
+        Notes:
+            - A bad value of a Def-expand tag is written again in the group beside it. It is reported once, at the
+              Def-expand tag (DEF_EXPAND_INVALID).
+
         """
         from hed.models.model_constants import TopTagReturnType
 
@@ -340,8 +354,13 @@ class HedValidator:
             anchor_tags={DefTagNames.DEFINITION_KEY}, include_groups=TopTagReturnType.GROUPS
         )
         all_definition_groups = [group for sub_group in definition_groups for group in sub_group.get_all_groups()]
+        # The id() of a group -> the bad value of a Def-expand tag in it or in a group that holds it.
+        bad_def_expand_values = {}
         for group in hed_string_obj.get_all_groups():
             is_definition = group in all_definition_groups
+            bad_value = bad_def_expand_values.get(id(group._parent))
+            if bad_value:
+                bad_def_expand_values[id(group)] = bad_value
             for hed_tag in group.tags():
                 if not self._definitions_allowed and hed_tag.short_base_tag == DefTagNames.DEFINITION_KEY:
                     validation_issues += error_reporter.ErrorHandler.format_error(
@@ -363,9 +382,16 @@ class HedValidator:
                     # A Def or Def-expand inside a definition is DEFINITION_INVALID whatever its value, and is
                     # reported when the definition's contents are checked.
                     if not is_definition:
-                        validation_issues += self._def_validator.validate_def_value_units(
+                        def_issues = self._def_validator.validate_def_value_units(
                             hed_tag, self, allow_placeholders=allow_placeholders
                         )
+                        validation_issues += def_issues
+                        if hed_tag.short_base_tag == DefTagNames.DEF_EXPAND_KEY and self._ids_of_tags_with_errors(
+                            def_issues
+                        ):
+                            bad_def_expand_values[id(group)] = hed_tag.extension.partition("/")[2]
+                elif bad_value and (hed_tag.extension == bad_value or hed_tag.extension.startswith(bad_value + " ")):
+                    continue
                 elif hed_tag.short_base_tag == DefTagNames.DEFINITION_KEY:
                     validation_issues += self._validate_definition_value(hed_tag, allow_placeholders)
                 elif allow_placeholders and self._placeholder_not_whole_value(hed_tag):
@@ -388,18 +414,24 @@ class HedValidator:
             list[dict]: The value, extension and unit issues that do not come from a #: UNITS_INVALID for
                 ``Acceleration/# fish``, CHARACTER_INVALID for the ``?`` in ``Label/a#?``, TAG_EXTENSION_INVALID
                 for the ``?`` in ``Item/a#?``, ELEMENT_DEPRECATED for a deprecated unit after the #. Nothing for
-                ``Label/#``, ``Label/x#``, ``Def/Acc/#`` or ``Acceleration/#3 m-per-s^2``, whose only problem is
-                the # already reported.
+                ``Label/#``, ``Label/x#``, ``Item/Blech/# g``, ``Def/Acc/#`` or ``Acceleration/#3 m-per-s^2``, whose
+                only problem is the # already reported.
         """
         if hed_tag.short_base_tag in (DefTagNames.DEF_KEY, DefTagNames.DEF_EXPAND_KEY):
             return []
         stripped_value, _ = hed_tag.get_stripped_unit_value(hed_tag.extension)
         number_sign = code_point("#")
+        blank = code_point(" ")
         return [
             issue
             for issue in self.validate_units(hed_tag, allow_placeholders=True)
             if issue.get("code_point") != number_sign
             and not (issue["code"] == ValidationErrors.VALUE_INVALID and "#" in stripped_value)
+            and not (
+                issue["code"] == ValidationErrors.TAG_EXTENSION_INVALID
+                and issue.get("code_point") == blank
+                and hed_tag.extension.partition(" ")[0].endswith("#")
+            )
         ]
 
     @staticmethod

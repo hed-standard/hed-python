@@ -92,7 +92,8 @@ class Test(unittest.TestCase):
 
     def test_validate_column_group(self):
         validation_issues = self.errors_sidecar.validate(self.hed_schema)
-        self.assertEqual(len(validation_issues), 4)
+        # An empty "HED" dictionary in the file is valid.
+        self.assertEqual(len(validation_issues), 3)
 
         validation_issues2 = self.errors_sidecar_minor.validate(self.hed_schema)
         self.assertEqual(len(validation_issues2), 1)

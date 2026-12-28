@@ -96,7 +96,7 @@ in_library = (
 
 struct_columns = [hed_id, name, attributes, subclass_of, dcdescription]
 tag_columns = [hed_id, name, level, subclass_of, attributes, dcdescription]
-unit_columns = [hed_id, name, subclass_of, has_unit_class, attributes, dcdescription]
+unit_columns = [hed_id, name, subclass_of, attributes, dcdescription, has_unit_class]
 attribute_columns = [
     hed_id,
     name,

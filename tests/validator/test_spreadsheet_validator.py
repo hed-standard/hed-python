@@ -752,3 +752,18 @@ class TestTabularLines(unittest.TestCase):
         rows = [issue[ErrorContext.ROW] for issue in issues]
         self.assertNotIn(4, rows)
         self.assertEqual([issue[ErrorContext.ROW] for issue in issues if "InvalidTagXYZ" in issue["message"]], [3])
+
+
+class TestDefExpandValueColumn(unittest.TestCase):
+    """The value of a column whose template is a Def-expand group is checked as for a Def template."""
+
+    def test_rows(self):
+        hed_schema = load_schema_version("8.5.0")
+        definitions = {"HED": {"d": "(Definition/Acc/#, (Acceleration/# m-per-s^2, Red))"}}
+        for template in ("(Def-expand/Acc/#, (Acceleration/# m-per-s^2, Red))", "Def/Acc/#"):
+            for value, expected in (("4.5", []), ("abc", ["VALUE_INVALID"]), ("4.5 m", ["UNITS_INVALID"])):
+                with self.subTest(template=template, value=value):
+                    sidecar = Sidecar(io.StringIO(json.dumps({"defs": definitions, "a": {"HED": template}})))
+                    table = TabularInput(io.StringIO(f"onset\tduration\ta\n1.0\tn/a\t{value}\n"), sidecar=sidecar)
+                    issues = table.validate(hed_schema, error_handler=ErrorHandler(check_for_warnings=False))
+                    self.assertEqual([issue["code"] for issue in issues], expected)

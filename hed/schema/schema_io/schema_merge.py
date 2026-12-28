@@ -881,15 +881,14 @@ def _target_tag_name(result, library, entry, rooted_paths):
 
     Merged-form libraries already carry full paths. Library-only schemas keep rooted tags at the
     root, so a root tag with ``rooted=X`` is placed under the standard tag ``X`` and its
-    descendants follow - the placement the loaders perform when the partner is present.
+    descendants follow - the placement the loaders perform when the partner is present. A JSON library-only
+    schema gives a rooted tag its full path, which is kept; the tag it names must still be in the partner.
     """
     if library.merged:
         return entry.name
     first, separator, rest = entry.name.partition("/")
-    if not separator:
-        anchor_name = entry.attributes.get(HedKey.Rooted)
-        if not anchor_name:
-            return entry.name
+    anchor_name = entry.attributes.get(HedKey.Rooted)
+    if anchor_name and (not separator or library.source_format == ".json"):
         anchor = result.tags.get(anchor_name)
         if anchor is None or HedKey.InLibrary in anchor.attributes:
             message = f"Rooted tag '{entry.short_tag_name}' not found in paired standard schema"
@@ -899,6 +898,8 @@ def _target_tag_name(result, library, entry, rooted_paths):
                 library.name,
                 issues=[{"code": HedExceptions.SCHEMA_LIBRARY_INVALID, "message": message, "filename": library.name}],
             )
+        if separator:
+            return entry.name
         # Keyed without regard to case: a descendant may write the rooted tag's name in another case.
         rooted_paths[first.casefold()] = anchor.long_tag_name + "/" + first
         return rooted_paths[first.casefold()]

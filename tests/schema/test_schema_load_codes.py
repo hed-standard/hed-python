@@ -123,9 +123,21 @@ class TestNotFound(LoadCodesBase):
 class TestFormatInvalid(LoadCodesBase):
     def test_xml(self):
         self.assert_fails(load_schema, self.write("bad.xml", "<HED version='8.5.0'><schema>"), message="well formed")
-        self.assert_fails(load_schema, self.write("foo.xml", "<foo/>"), message="No version attribute")
+        self.assert_fails(load_schema, self.write("foo.xml", "<foo/>"), message="not 'HED'")
+        self.assert_fails(load_schema, self.write("bare.xml", "<HED/>"), message="No version attribute")
         empty_name = self.xml.replace("<name>Event</name>", "<name></name>", 1)
         self.assert_fails(load_schema, self.write("empty_name.xml", empty_name), message="node is empty")
+        for element, text in (("node", "<name>Event</name>"), ("attribute", "<name>suggestedTag</name>")):
+            with self.subTest(element=element):
+                no_name = self.xml.replace(text, "", 1)
+                self.assertNotEqual(no_name, self.xml)
+                self.assert_fails(from_string, no_name, message=f"'{element}' element has no 'name' element")
+
+    def test_xml_root_element(self):
+        for root in ("HEDX", "hed"):
+            with self.subTest(root=root):
+                text = self.xml.replace("<HED ", f"<{root} ", 1).replace("</HED>", f"</{root}>")
+                self.assert_fails(from_string, text, message=f"The root element is '{root}'")
 
     def test_json(self):
         self.assert_fails(load_schema, self.write("bad.json", '{"version": '), message="cannot be parsed")
@@ -145,6 +157,19 @@ class TestFormatInvalid(LoadCodesBase):
         for label, text in cases.items():
             with self.subTest(label=label):
                 self.assert_fails(from_string, text, schema_format=".mediawiki")
+
+    def test_mediawiki_text_after_end_schema(self):
+        # Only blank lines may be between the end of the tags and the next section.
+        end = "!# end schema\n"
+        self.assertEqual(self.wiki.count(end), 1)
+        text = self.wiki.replace(end, end + "\n'''My-tag'''\n* My-child\n")
+        error = self.assert_fails(from_string, text, schema_format=".mediawiki")
+        self.assertEqual(len(error.issues), 1)
+        self.assertIn("Found text between", error.issues[0]["message"])
+        start = "!# start schema\n"
+        swapped = self.wiki.replace(end, "?").replace(start, end).replace("?\n", start + "\n")
+        self.assertIsNotNone(from_string(self.wiki.replace(end, end + "\n  \n"), schema_format=".mediawiki"))
+        self.assert_fails(from_string, swapped, schema_format=".mediawiki")
 
     def test_mediawiki_line_errors_keep_their_rows(self):
         lines = self.wiki.split("\n")

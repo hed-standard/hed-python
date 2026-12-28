@@ -6,7 +6,7 @@ from unittest import mock
 
 from hed import schema
 from hed.errors.error_reporter import ErrorHandler
-from hed.errors.error_types import ErrorContext, SidecarErrors
+from hed.errors.error_types import ErrorContext, ErrorSeverity, SidecarErrors
 from hed.models import HedString, Sidecar, TabularInput
 from hed.validator.sidecar_validator import SidecarValidator
 
@@ -130,7 +130,8 @@ class Test(unittest.TestCase):
             "{Event{Action}}",
             "Event, Action}",
         ]
-        error_counts = [1, 1, 3, 2, 1]
+        # Nested braces are one problem, whatever closing braces they leave over.
+        error_counts = [1, 1, 2, 1, 1]
 
         for string, error_count in zip(hed_strings, error_counts, strict=False):
             issues = SidecarValidator._find_non_matching_braces(string)
@@ -602,3 +603,95 @@ class TestDefinitionLocation(unittest.TestCase):
 
     def test_definition_groups_only_valid(self):
         self.assertEqual(self.reasons({"a": "(Definition/A, (Blue)), (Definition/B)"}), [])
+
+
+class TestHedValueStructure(unittest.TestCase):
+    """The value of a "HED" key is a string or a dictionary whose values are strings (SIDECAR_INVALID)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.hed_schema = schema.load_schema_version("8.5.0")
+
+    def codes(self, sidecar_dict):
+        return [issue["code"] for issue in Sidecar(io.StringIO(json.dumps(sidecar_dict))).validate(self.hed_schema)]
+
+    def row_issues(self, sidecar_dict, columns, cells):
+        text = "\t".join(columns) + "\n" + "\t".join(cells) + "\n"
+        table = TabularInput(io.StringIO(text), sidecar=Sidecar(io.StringIO(json.dumps(sidecar_dict))))
+        return table.validate(self.hed_schema, error_handler=ErrorHandler(check_for_warnings=True))
+
+    def test_wrong_type(self):
+        for value in (3, 0, True, False, None, [], ["Red"]):
+            with self.subTest(hed=value):
+                self.assertEqual(self.codes({"a": {"HED": value}}), ["SIDECAR_INVALID"])
+        for value in (3, 0, True, False, None, [], ["Red"], {}, {"x": "Red"}):
+            with self.subTest(annotation=value):
+                self.assertEqual(self.codes({"a": {"HED": {"go": value}}}), ["SIDECAR_INVALID"])
+
+    def test_hed_as_category_key(self):
+        self.assertEqual(self.codes({"a": {"HED": {"HED": "Red"}}}), ["SIDECAR_INVALID"])
+        self.assertEqual(self.codes({"a": {"HED": {"HED": 3}}}), ["SIDECAR_INVALID"])
+        self.assertEqual(self.codes({"a": {"HED": {"hed": "Red"}}}), [])
+
+    def test_empty_dictionary_is_valid(self):
+        empty = {"a": {"HED": {}}}
+        self.assertEqual(self.codes(empty), [])
+        self.assertEqual(self.codes({**empty, "b": {"HED": {"x": "Red, {a}"}}}), [])
+        issues = self.row_issues(empty, ["onset", "duration", "a"], ["1.0", "n/a", "go"])
+        self.assertEqual([issue["code"] for issue in issues], ["SIDECAR_KEY_MISSING"])
+        self.assertEqual(issues[0]["severity"], ErrorSeverity.WARNING)
+        self.assertEqual(self.row_issues(empty, ["onset", "duration", "a"], ["1.0", "n/a", "n/a"]), [])
+
+    def test_empty_and_nested_braces(self):
+        value_column = {"HED": "Label/#"}
+        for text in ("(Red, {})", "{}", "(Red, {{b}})", "(Red, {{}})", "(Red, {b)"):
+            with self.subTest(text=text):
+                self.assertEqual(self.codes({"a": {"HED": {"x": text}}, "b": value_column}), ["SIDECAR_BRACES_INVALID"])
+        self.assertEqual(self.codes({"a": {"HED": {"x": "(Red, {b})"}}, "b": value_column}), [])
+
+
+class TestDefinitionInReferencedEntry(unittest.TestCase):
+    """An entry that another entry names in curly braces may not hold a definition (DEFINITION_INVALID)."""
+
+    DEFINITION = "(Definition/New, (Red))"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.hed_schema = schema.load_schema_version("8.5.0")
+
+    def issues(self, sidecar_dict):
+        return Sidecar(io.StringIO(json.dumps(sidecar_dict))).validate(self.hed_schema)
+
+    def test_reported_once_per_definition(self):
+        entry = {"HED": {"p": self.DEFINITION}}
+        for name, sidecar_dict in {
+            "alone": {"a": {"HED": {"x": "{b}"}}, "b": entry},
+            "beside a tag": {"a": {"HED": {"x": "Blue, {b}"}}, "b": entry},
+            "in a group": {"a": {"HED": {"x": "(Blue, {b})"}}, "b": entry},
+            "two entries name it": {
+                "a": {"HED": {"x": "(Blue, {b})"}},
+                "c": {"HED": {"x": "(Green, {b})"}},
+                "b": entry,
+            },
+            "two columns named": {
+                "a": {"HED": {"x": "(Blue, {b}), {c}"}},
+                "b": entry,
+                "c": {"HED": {"p": "Green"}},
+            },
+            "string entry": {"a": {"HED": {"x": "{b}"}}, "b": {"HED": self.DEFINITION}},
+            "beside an annotation": {"a": {"HED": {"x": "{b}"}}, "b": {"HED": {"p": self.DEFINITION, "q": "Green"}}},
+            "in one string with a tag": {"a": {"HED": {"x": "{b}"}}, "b": {"HED": {"p": self.DEFINITION + ", Green"}}},
+        }.items():
+            with self.subTest(name=name):
+                issues = self.issues(sidecar_dict)
+                self.assertEqual([issue["code"] for issue in issues], ["DEFINITION_INVALID"])
+                self.assertEqual(issues[0][ErrorContext.SIDECAR_COLUMN_NAME], "b")
+
+    def test_two_definitions(self):
+        entry = {"HED": {"p": self.DEFINITION, "q": "(Definition/Other, (Blue))"}}
+        issues = self.issues({"a": {"HED": {"x": "(Blue, {b})"}}, "b": entry})
+        self.assertEqual([issue["code"] for issue in issues], ["DEFINITION_INVALID"] * 2)
+
+    def test_entry_not_referenced_is_valid(self):
+        sidecar_dict = {"a": {"HED": {"x": "Blue, {c}"}}, "b": {"HED": {"p": self.DEFINITION}}, "c": {"HED": "Label/#"}}
+        self.assertEqual(self.issues(sidecar_dict), [])

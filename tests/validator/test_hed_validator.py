@@ -578,5 +578,80 @@ class TestNonAsciiByVersion(unittest.TestCase):
             self.assertEqual(self.codes(version, f"caf{e}"), [ValidationErrors.TAG_INVALID], version)
 
 
+class TestOneErrorPerDefect(unittest.TestCase):
+    """A string with one defect gives one error."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.schema = schema.load_schema_version("8.5.0")
+        cls.defs = DefinitionDict(
+            [
+                "(Definition/MyDef, (Red))",
+                "(Definition/Acc/#, (Acceleration/# m-per-s^2, Red))",
+                "(Definition/Freq/#, (Frequency/# Hz))",
+                "(Definition/Deep/#, ((Acceleration/# m-per-s^2, Red), Blue))",
+            ],
+            cls.schema,
+        )
+        cls.validator = HedValidator(cls.schema, def_dicts=cls.defs)
+
+    def codes(self, hed_string):
+        string_obj = HedString(hed_string, self.schema, def_dict=self.defs)
+        issues = self.validator.run_basic_checks(string_obj, allow_placeholders=False)
+        issues += self.validator.run_full_string_checks(string_obj)
+        return [issue["code"] for issue in issues]
+
+    def check(self, expected):
+        for hed_string, codes in expected.items():
+            with self.subTest(hed_string=hed_string):
+                self.assertEqual(self.codes(hed_string), codes)
+
+    def test_unmatched_parenthesis_is_not_a_missing_comma(self):
+        mismatch, comma = ValidationErrors.PARENTHESES_MISMATCH, ValidationErrors.COMMA_MISSING
+        self.check(
+            {
+                ")Red(": [mismatch],
+                ")(Red)(": [mismatch],
+                "Description/a(b": [mismatch],
+                "Red)Blue": [mismatch],
+                "Red (Blue)": [comma],
+                "(Red) Blue": [comma],
+                "Red (Blue), (Green": [mismatch, comma],
+            }
+        )
+
+    def test_placeholder(self):
+        self.check(
+            {
+                "(Onset/#, Def/MyDef)": [ValidationErrors.TAG_EXTENSION_INVALID],
+                "Item/Blech/# g": [ValidationErrors.PLACEHOLDER_INVALID],
+                "(Duration/# s, (Red))": [ValidationErrors.PLACEHOLDER_INVALID],
+                "Def/Acc/#": [ValidationErrors.PLACEHOLDER_INVALID],
+                "Acceleration/# fish": [ValidationErrors.PLACEHOLDER_INVALID, ValidationErrors.UNITS_INVALID],
+            }
+        )
+
+    def test_onset_with_a_def_that_has_no_name(self):
+        self.check({"(Onset, Def)": [ValidationErrors.TAG_REQUIRES_CHILD]})
+
+    def test_def_expand_value(self):
+        def_expand = ValidationErrors.DEF_EXPAND_INVALID
+        self.check(
+            {
+                "(Def-expand/Freq/3 Hz, (Frequency/3 Hz))": [def_expand],
+                "(Def-expand/Acc/abc, (Acceleration/abc m-per-s^2, Red))": [def_expand],
+                "(Def-expand/Deep/abc, ((Acceleration/abc m-per-s^2, Red), Blue))": [def_expand],
+                "(Def-expand/Acc/4.5, (Acceleration/4.5 m, Red))": [ValidationErrors.UNITS_INVALID],
+                "(Def-expand/Acc/4.5, (Acceleration/4.5 m-per-s^2, Blue))": [def_expand],
+                "(Def-expand/Acc/4.5, (Acceleration/4.5 m-per-s^2, Red))": [],
+                # The bad value outside the Def-expand group is another defect.
+                "(Def-expand/Acc/abc, (Acceleration/abc m-per-s^2, Red)), Acceleration/abc m-per-s^2": [
+                    ValidationErrors.VALUE_INVALID,
+                    def_expand,
+                ],
+            }
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
