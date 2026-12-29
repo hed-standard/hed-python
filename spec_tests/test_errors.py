@@ -3,11 +3,12 @@ import json
 import os
 import unittest
 import urllib.error
+from pathlib import Path
 
 from hed import HedFileError, HedString, Sidecar, load_schema_version
 from hed.errors import ErrorHandler, SchemaWarnings, get_printable_issue_string
 from hed.models import DefinitionDict
-from hed.schema import from_string
+from hed.schema import from_string, hed_cache
 from hed.validator import HedValidator
 
 skip_tests = {
@@ -37,6 +38,13 @@ def vendored_test_libraries(hedxml_dir) -> tuple[str, ...]:
 class MyTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # The released versions are those of the pinned hed-schemas manifest, not of whatever is published today.
+        cls.saved_manifest_url = hed_cache.get_manifest_url()
+        cls.addClassCleanup(hed_cache.set_manifest_url, cls.saved_manifest_url)
+        manifest = Path(__file__).resolve().parent / "hed-schemas" / "schema_versions.json"
+        if manifest.is_file():
+            hed_cache.set_manifest_url(manifest.as_uri())
+
         # New directory structure: hed-tests/json_test_data/
         test_base_dir = os.path.realpath(
             os.path.join(os.path.dirname(os.path.realpath(__file__)), "hed-tests/json_test_data")
@@ -241,8 +249,9 @@ class MyTestCase(unittest.TestCase):
     def report_result(
         self, expected_result, issues, error_code, all_codes, description, name, test, test_type, test_file, test_index
     ):
-        # Filter out pre-release warnings, we don't care about them.
-        issues = [issue for issue in issues if issue["code"] != SchemaWarnings.SCHEMA_PRERELEASE_VERSION_USED]
+        # Most test schemas are never released, so the prerelease warning counts only in the cases that are about it.
+        if SchemaWarnings.SCHEMA_PRERELEASE_VERSION_USED not in all_codes:
+            issues = [issue for issue in issues if issue["code"] != SchemaWarnings.SCHEMA_PRERELEASE_VERSION_USED]
 
         test_location = f"{test_file} [Test #{test_index}]"
 

@@ -171,7 +171,7 @@ def schema_error_unknown_attribute(attribute_name, source_tag):
 def schema_error_SCHEMA_PRERELEASE_VERSION_USED(current_version, known_versions):
     return (
         f"Schema version {current_version} used, which is prerelease or unofficial. "
-        + f"Known versions are: {', '.join(known_versions)}"
+        + f"Released versions are: {', '.join(known_versions) or 'none'}"
     )
 
 

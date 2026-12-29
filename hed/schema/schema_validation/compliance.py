@@ -226,30 +226,24 @@ class SchemaValidator:
         return issues
 
     def check_if_prerelease_version(self):
-        """Warn if this schema version is newer than all known released versions."""
+        """Warn if the version of this schema, or of its standard schema partner, is not a released version."""
         self.summary.start_check(
             "prerelease_version",
-            "Check if schema version is newer than all known released versions.",
+            "Check if the schema version and its withStandard version are released versions.",
         )
         issues = []
-        libraries = self.hed_schema.library.split(",")
-        versions = self.hed_schema.version_number.split(",")
-        for library, version in zip(libraries, versions, strict=False):
-            all_known = hed_cache.get_hed_versions(library_name=library, check_prerelease=False)
-            if not all_known or Version(all_known[0]) < Version(version):
+        versions = list(
+            zip(self.hed_schema.library.split(","), self.hed_schema.version_number.split(","), strict=False)
+        )
+        if self.hed_schema.with_standard:
+            versions.append(("", self.hed_schema.with_standard))
+        for library, version in versions:
+            released_versions = hed_cache._released_hed_versions(library)
+            if version not in released_versions:
                 issues += ErrorHandler.format_error(
                     SchemaWarnings.SCHEMA_PRERELEASE_VERSION_USED,
                     version,
-                    all_known,
-                )
-
-        if self.hed_schema.with_standard:
-            all_known = hed_cache.get_hed_versions(check_prerelease=False)
-            if not all_known or Version(all_known[0]) < Version(self.hed_schema.with_standard):
-                issues += ErrorHandler.format_error(
-                    SchemaWarnings.SCHEMA_PRERELEASE_VERSION_USED,
-                    self.hed_schema.with_standard,
-                    all_known,
+                    released_versions,
                 )
         self.error_handler.add_context_and_filter(issues)
         self.summary.record_issues(len(issues))

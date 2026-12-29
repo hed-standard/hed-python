@@ -728,6 +728,23 @@ def _available_hed_versions(
     return [], False
 
 
+def _released_hed_versions(library_name=None) -> list:
+    """Return the released versions of the standard schema or of one library, newest first.
+
+    Parameters:
+        library_name (str or None): The library, or None or "" for the standard schema.
+
+    Returns:
+        list: The version numbers. When the manifest was read its answer stands, even if it lists no released
+            version, so that the result does not depend on what the local cache holds. The local cache is used
+            only when the manifest could not be read and the REST crawl found nothing either.
+    """
+    versions, from_manifest = _available_hed_versions(library_name=library_name or None)
+    if not versions and not from_manifest:
+        versions = get_hed_versions(library_name=library_name, check_prerelease=False)
+    return versions
+
+
 def _rest_arguments_are_default(hed_base_urls, hed_library_urls, skip_folders):
     """Return True when the deprecated REST discovery arguments have their default values."""
     return (

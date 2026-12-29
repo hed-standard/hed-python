@@ -1,0 +1,79 @@
+"""SCHEMA_PRERELEASE_VERSION_USED: the version of a schema, or of its standard schema partner, is not released."""
+
+import json
+from pathlib import Path
+
+from hed.errors.error_types import ErrorSeverity
+from hed.schema import from_string
+from tests.schema.util_listing_cache import ListingCacheFixture
+
+CODE = "SCHEMA_PRERELEASE_VERSION_USED"
+RELEASED = {"": ["8.5.0", "8.4.0"], "lang": ["1.2.0", "1.1.0"], "newlib": ["1.0.0"], "mylib": []}
+
+
+class TestPrereleaseVersion(ListingCacheFixture):
+    """The released versions are those of the manifest; the local cache is used only when it cannot be read."""
+
+    def setUp(self):
+        super().setUp()
+        libraries = {
+            library: {
+                "released": [{"version": version, "file": f"{version}.xml", "sha": "s"} for version in versions],
+                "prerelease": [{"version": "9.0.0", "file": "9.0.0.xml", "sha": "s"}],
+                "deprecated": [],
+            }
+            for library, versions in RELEASED.items()
+        }
+        self.manifest = Path(self.folder, "manifest", "schema_versions.json")
+        self.manifest.parent.mkdir()
+        self.manifest.write_text(json.dumps({"manifest_format_version": 1, "libraries": libraries}), encoding="utf-8")
+        self.hed_cache.set_manifest_url(self.manifest.as_uri())
+
+    @staticmethod
+    def warnings(header):
+        """Return the prerelease warnings of a schema with this header and empty sections."""
+        lines = [f"HED {header}", "'''Prologue'''", "!# start schema", "!# end schema"]
+        sections = ["Unit classes", "Unit modifiers", "Value classes", "Schema attributes", "Properties", "Epilogue"]
+        lines += [f"'''{name}'''" for name in sections + ["Sources", "Prefixes", "External annotations"]]
+        issues = from_string("\n".join(lines + ["!# end hed"]), schema_format=".mediawiki").check_compliance()
+        return [issue for issue in issues if issue["code"] == CODE]
+
+    def check(self, expected_versions, header):
+        """The header gives one warning for each of these versions, in this order."""
+        issues = self.warnings(header)
+        self.assertEqual([issue["message"].split()[2] for issue in issues], expected_versions, issues)
+        self.assertTrue(all(issue["severity"] == ErrorSeverity.WARNING for issue in issues))
+
+    def test_released_versions_have_no_warning(self):
+        self.check([], 'version="8.5.0"')
+        self.check([], 'version="1.1.0" library="lang" withStandard="8.4.0" unmerged="True"')
+
+    def test_released_version_missing_from_the_cache_has_no_warning(self):
+        self.assertEqual(self.hed_cache.get_hed_versions(library_name="newlib"), [])
+        self.check([], 'version="1.0.0" library="newlib" withStandard="8.5.0" unmerged="True"')
+
+    def test_unreleased_version(self):
+        # Later than every released version, between two of them, earlier than all of them, and a listed prerelease.
+        for version in ("99.0.0", "1.1.5", "0.1.0", "9.0.0"):
+            with self.subTest(version=version):
+                self.check([version], f'version="{version}" library="lang" withStandard="8.5.0" unmerged="True"')
+        self.check(["8.4.5"], 'version="8.4.5"')
+
+    def test_unreleased_partner(self):
+        for partner in ("99.0.0", "8.4.5"):
+            with self.subTest(partner=partner):
+                self.check([partner], f'version="1.2.0" library="lang" withStandard="{partner}"')
+        self.check(["1.1.5", "99.0.0"], 'version="1.1.5" library="lang" withStandard="99.0.0"')
+
+    def test_library_with_no_released_version(self):
+        # The manifest was read, so a copy in the cache does not make the version a released one.
+        self.write_local_schema("HED_mylib_1.0.0.xml")
+        header = 'version="1.0.0" library="mylib" withStandard="8.5.0" unmerged="True"'
+        self.check(["1.0.0"], header)
+        self.assertIn("Released versions are: none", self.warnings(header)[0]["message"])
+
+    def test_cache_is_used_when_the_manifest_cannot_be_read(self):
+        self.write_local_schema("HED_mylib_1.0.0.xml")
+        self.hed_cache.set_manifest_url(Path(self.folder, "missing", "schema_versions.json").as_uri())
+        self.check([], 'version="1.0.0" library="mylib" withStandard="8.5.0" unmerged="True"')
+        self.check(["1.1.5"], 'version="1.1.5" library="lang" withStandard="8.5.0" unmerged="True"')
