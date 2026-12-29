@@ -19,7 +19,7 @@ from semantic_version import Version
 
 from hed.errors.error_reporter import ErrorHandler
 from hed.errors.error_types import SchemaAttributeErrors, SchemaWarnings, ValidationErrors
-from hed.schema.hed_cache import get_hed_versions
+from hed.schema.hed_cache import _released_hed_versions
 from hed.schema.hed_schema_constants import HedKey, HedSectionKey
 from hed.schema.hed_schema_entry import parse_conversion_factor
 from hed.schema.schema_validation.validation_util import schema_version_for_library
@@ -260,7 +260,7 @@ def tag_exists_base_schema_check(hed_schema, tag_entry, attribute_name) -> list:
 
 
 def tag_is_deprecated_check(hed_schema, tag_entry, attribute_name) -> list:
-    """Check if the element has a valid deprecatedFrom attribute, and that any children have it
+    """Check that deprecatedFrom is a released version earlier than this schema, and that any children have it.
 
     Parameters:
         hed_schema (HedSchema): The schema to use for validation
@@ -275,16 +275,12 @@ def tag_is_deprecated_check(hed_schema, tag_entry, attribute_name) -> list:
     library_name = tag_entry.has_attribute(HedKey.InLibrary, return_value=True)
     if not library_name and not hed_schema.with_standard:
         library_name = hed_schema.library
-    all_versions = get_hed_versions(library_name=library_name, check_prerelease=False)
     if deprecated_version:
         library_version = schema_version_for_library(hed_schema, library_name)
-        # Allow the current schema version even if it's prerelease (not yet in known versions)
-        allowed_versions = set(all_versions)
-        if library_version:
-            allowed_versions.add(library_version)
-        # The version must be a known or current version, and not be in the future
-        if deprecated_version not in allowed_versions or (
-            library_version and Version(library_version) < Version(deprecated_version)
+        # The value is the last released version in which the element was not deprecated, so it is never the
+        # version of the schema itself.
+        if deprecated_version not in _released_hed_versions(library_name) or (
+            library_version and Version(library_version) <= Version(deprecated_version)
         ):
             issues += ErrorHandler.format_error(
                 SchemaAttributeErrors.SCHEMA_DEPRECATED_INVALID, tag_entry.name, deprecated_version

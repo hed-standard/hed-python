@@ -1,18 +1,23 @@
-"""SCHEMA_PRERELEASE_VERSION_USED: the version of a schema, or of its standard schema partner, is not released."""
+"""The checks that compare a version with the released versions.
+
+SCHEMA_PRERELEASE_VERSION_USED: the version of a schema, or of its standard schema partner, is not released.
+SCHEMA_DEPRECATION_ERROR: the value of deprecatedFrom is not a released version earlier than the schema.
+"""
 
 import json
 from pathlib import Path
 
 from hed.errors.error_types import ErrorSeverity
 from hed.schema import from_string
+from hed.schema.schema_validation.attribute_validators import tag_is_deprecated_check
 from tests.schema.util_listing_cache import ListingCacheFixture
 
 CODE = "SCHEMA_PRERELEASE_VERSION_USED"
 RELEASED = {"": ["8.5.0", "8.4.0"], "lang": ["1.2.0", "1.1.0"], "newlib": ["1.0.0"], "mylib": []}
 
 
-class TestPrereleaseVersion(ListingCacheFixture):
-    """The released versions are those of the manifest; the local cache is used only when it cannot be read."""
+class _ReleasedVersionsFixture(ListingCacheFixture):
+    """The released versions are those of a local manifest; the local cache is used only when it cannot be read."""
 
     def setUp(self):
         super().setUp()
@@ -29,14 +34,22 @@ class TestPrereleaseVersion(ListingCacheFixture):
         self.manifest.write_text(json.dumps({"manifest_format_version": 1, "libraries": libraries}), encoding="utf-8")
         self.hed_cache.set_manifest_url(self.manifest.as_uri())
 
+    def use_missing_manifest(self):
+        self.hed_cache.set_manifest_url(Path(self.folder, "missing", "schema_versions.json").as_uri())
+
     @staticmethod
-    def warnings(header):
-        """Return the prerelease warnings of a schema with this header and empty sections."""
-        lines = [f"HED {header}", "'''Prologue'''", "!# start schema", "!# end schema"]
+    def schema(header, tags=()):
+        """Return a schema with this header, these tag lines and otherwise empty sections."""
+        lines = [f"HED {header}", "'''Prologue'''", "!# start schema", *tags, "!# end schema"]
         sections = ["Unit classes", "Unit modifiers", "Value classes", "Schema attributes", "Properties", "Epilogue"]
         lines += [f"'''{name}'''" for name in sections + ["Sources", "Prefixes", "External annotations"]]
-        issues = from_string("\n".join(lines + ["!# end hed"]), schema_format=".mediawiki").check_compliance()
-        return [issue for issue in issues if issue["code"] == CODE]
+        return from_string("\n".join(lines + ["!# end hed"]), schema_format=".mediawiki")
+
+
+class TestPrereleaseVersion(_ReleasedVersionsFixture):
+    def warnings(self, header):
+        """Return the prerelease warnings of a schema with this header."""
+        return [issue for issue in self.schema(header).check_compliance() if issue["code"] == CODE]
 
     def check(self, expected_versions, header):
         """The header gives one warning for each of these versions, in this order."""
@@ -74,6 +87,38 @@ class TestPrereleaseVersion(ListingCacheFixture):
 
     def test_cache_is_used_when_the_manifest_cannot_be_read(self):
         self.write_local_schema("HED_mylib_1.0.0.xml")
-        self.hed_cache.set_manifest_url(Path(self.folder, "missing", "schema_versions.json").as_uri())
+        self.use_missing_manifest()
         self.check([], 'version="1.0.0" library="mylib" withStandard="8.5.0" unmerged="True"')
         self.check(["1.1.5"], 'version="1.1.5" library="lang" withStandard="8.5.0" unmerged="True"')
+
+
+class TestDeprecatedFromVersion(_ReleasedVersionsFixture):
+    def check(self, valid, library, version, deprecated_from):
+        """A library of this version accepts, or does not accept, a tag with this deprecatedFrom."""
+        header = f'version="{version}" library="{library}" withStandard="8.5.0" unmerged="True"'
+        schema = self.schema(header, [f"'''Old-tag''' {{deprecatedFrom={deprecated_from}}}"])
+        issues = tag_is_deprecated_check(schema, schema.tags["Old-tag"], "deprecatedFrom")
+        self.assertEqual([issue["code"] for issue in issues], [] if valid else ["SCHEMA_DEPRECATION_ERROR"])
+
+    def test_earlier_released_version_is_valid(self):
+        self.check(True, "lang", "1.2.0", "1.1.0")
+        self.check(True, "lang", "9.0.0", "1.2.0")
+
+    def test_version_of_the_schema_itself_is_invalid(self):
+        self.check(False, "lang", "1.2.0", "1.2.0")
+        self.check(False, "lang", "9.0.0", "9.0.0")
+
+    def test_later_or_unreleased_version_is_invalid(self):
+        self.check(False, "lang", "1.1.0", "1.2.0")
+        self.check(False, "lang", "1.2.0", "1.1.5")
+        self.check(False, "lang", "1.2.0", "99.0.0")
+
+    def test_released_version_missing_from_the_cache_is_valid(self):
+        self.assertEqual(self.hed_cache.get_hed_versions(library_name="newlib"), [])
+        self.check(True, "newlib", "2.0.0", "1.0.0")
+
+    def test_cache_is_used_only_when_the_manifest_cannot_be_read(self):
+        self.write_local_schema("HED_mylib_1.0.0.xml")
+        self.check(False, "mylib", "2.0.0", "1.0.0")
+        self.use_missing_manifest()
+        self.check(True, "mylib", "2.0.0", "1.0.0")

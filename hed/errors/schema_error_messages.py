@@ -228,7 +228,10 @@ def schema_warning_non_placeholder_class(tag_name, invalid_attribute_name):
 
 @hed_error(SchemaAttributeErrors.SCHEMA_DEPRECATED_INVALID, actual_code=SchemaAttributeErrors.SCHEMA_DEPRECATION_ERROR)
 def schema_error_SCHEMA_DEPRECATED_INVALID(tag_name, invalid_deprecated_version):
-    return f"'{tag_name}' has invalid or unknown value in attribute deprecatedFrom: '{invalid_deprecated_version}'."
+    return (
+        f"'{tag_name}' has an invalid value in attribute deprecatedFrom: '{invalid_deprecated_version}'. "
+        + "The value must be a released version earlier than the version of the schema."
+    )
 
 
 @hed_error(SchemaAttributeErrors.SCHEMA_CHILD_OF_DEPRECATED, actual_code=SchemaAttributeErrors.SCHEMA_DEPRECATION_ERROR)
