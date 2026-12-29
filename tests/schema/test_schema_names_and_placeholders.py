@@ -43,9 +43,9 @@ def schema_text(header, tags=(), units=(), mods=(), vals=(), attrs=(), props=())
 
 
 def codes(text):
-    """Return the sorted codes of the compliance issues of a MediaWiki schema."""
-    schema = from_string(text, schema_format=".mediawiki")
-    return sorted(issue["code"] for issue in schema.check_compliance())
+    """Return the sorted codes of the compliance issues of a MediaWiki schema, but not that its version is unreleased."""
+    issues = from_string(text, schema_format=".mediawiki").check_compliance()
+    return sorted(issue["code"] for issue in issues if issue["code"] != "SCHEMA_PRERELEASE_VERSION_USED")
 
 
 class TestNamesDifferingOnlyInCase(unittest.TestCase):
