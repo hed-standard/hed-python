@@ -174,6 +174,9 @@ def hed_to_df(sidecar_dict, col_names=None) -> DataFrame:
 def merge_hed_dict(sidecar_dict, hed_dict):
     """Update a JSON sidecar based on the hed_dict values.
 
+    A spreadsheet edits the description of a BIDS level. Keep other fields such as
+    TermURL on structured levels, and leave levels omitted from the spreadsheet intact.
+
     Parameters:
         sidecar_dict (dict):  Dictionary representation of a BIDS JSON sidecar.
         hed_dict (dict):       Dictionary derived from a dataframe representation of HED in sidecar.
@@ -188,7 +191,13 @@ def merge_hed_dict(sidecar_dict, hed_dict):
         if "HED" in value_dict:
             sidecar_dict[key]["HED"] = value_dict["HED"]
         if "Levels" in value_dict:
-            sidecar_dict[key]["Levels"] = value_dict["Levels"]
+            levels = sidecar_dict[key].setdefault("Levels", {})
+            for code, description in value_dict["Levels"].items():
+                level = levels.get(code)
+                if isinstance(level, dict) and isinstance(description, str):
+                    levels[code] = {**level, "Description": description}
+                else:
+                    levels[code] = description
         elif value_dict.get("Description", "n/a") != "n/a":
             sidecar_dict[key]["Description"] = value_dict["Description"]
 
@@ -344,7 +353,8 @@ def _flatten_cat_col(col_key, col_dict):
         if extracted:
             descriptions.append(_tag_list_to_str(extracted, "Description/"))
         else:
-            descriptions.append(level_dict.get(col_value, "n/a"))
+            level = level_dict.get(col_value, "n/a")
+            descriptions.append(level.get("Description", "n/a") if isinstance(level, dict) else level)
 
     return keys, values, descriptions, tags
 
