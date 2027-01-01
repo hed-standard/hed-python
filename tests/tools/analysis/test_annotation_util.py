@@ -525,6 +525,34 @@ class Test(unittest.TestCase):
         self.assertEqual(cat_dict["HED"]["show_face"], "Blue,Red")
 
 
+class TestStructuredLevels(unittest.TestCase):
+    def test_edit_level_description(self):
+        uri = "https://w3id.org/sstim/vocab#modalityAuditory"
+        sidecar = {
+            "cue": {
+                "Levels": {
+                    "sound": {"Description": "Tone", "TermURL": uri},
+                    "light": "Flash",
+                    "other": "Unannotated cue",
+                },
+                "HED": {"sound": "Auditory-presentation", "light": "Visual-presentation"},
+            }
+        }
+        frame = annotation_util.hed_to_df(sidecar)
+        self.assertEqual(frame["description"].tolist(), ["Tone", "Flash"])
+        frame.loc[frame["column_value"] == "sound", "description"] = "Beep"
+
+        edits = annotation_util.df_to_hed(frame, description_tag=False)
+        annotation_util.merge_hed_dict(sidecar, edits)
+
+        levels = sidecar["cue"]["Levels"]
+        self.assertEqual(levels["sound"], {"Description": "Beep", "TermURL": uri})
+        self.assertEqual(levels["light"], "Flash")
+        self.assertEqual(levels["other"], "Unannotated cue")
+        self.assertEqual(sidecar["cue"]["HED"]["sound"], "Auditory-presentation")
+        self.assertEqual(edits["cue"]["Levels"]["sound"], "Beep")
+
+
 class TestMergeHedDictWithoutHed(unittest.TestCase):
     def test_entries_without_hed(self):
         sidecar = {"a": {"HED": {"x": "Red"}}, "b": {"HED": "Label/#"}}
